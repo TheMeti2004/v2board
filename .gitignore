@@ -8,6 +8,7 @@
 /storage/*.key
 /vendor
 .env
+/.local-admin.txt
 .env.backup
 .phpunit.result.cache
 .idea

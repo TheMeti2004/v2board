@@ -2,51 +2,77 @@ import { writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { legacy, origin, preview, signIn } from './session'
 
+// The same ready signal is used for both implementations of each page.
+const routes = [
+  ['plan','/plan','tbody td','Demo Ultimate'],
+  ['A02','/login','input[type=password]',''],
+  ['A03','/','input[type=password]',''],
+  ['A04','/server/group','tbody','Local Demo'],
+  ['A05','/user','tbody','sample2@example.test'],
+  ['A06','/order','tbody','Demo Premium'],
+  ['A07','/dashboard','.v2board-stats-bar',''],
+  ['A08','/notice','.ant-table-placeholder',''],
+  ['A09','/knowledge','.ant-table-placeholder',''],
+  ['A10','/ticket','tbody','Demo ticket'],
+  ['A11','/ticket/1','main, .js-chat-messages','Sample question'],
+] as const
+
 // Playwright routing turns off the HTTP cache. The test proxy enforces same-origin CSP.
-test('compare cold and warm plan loads in three independent browser contexts per UI', async ({ browser, request }) => {
-  const samples = []
-  for (let run = 1; run <= 3; run++) {
-    const order = run % 2 ? [legacy, preview] : [preview, legacy]
-    for (const path of order) {
-      const context = await browser.newContext({ baseURL:origin, serviceWorkers:'block', viewport:{width:1440,height:900} })
-      try {
-        const unexpected: string[] = []
-        context.on('request', r => {
-          if (new URL(r.url()).origin !== origin) unexpected.push(r.resourceType())
-        })
-        const page = await context.newPage()
-        await signIn(request, page)
-        for (const cache of ['cold','warm']) {
-          if (cache === 'warm') await page.goto('about:blank')
-          await page.goto(path)
-          await page.waitForFunction(() => {
-            const cells = document.querySelectorAll('.ant-table-tbody td')
-            return Array.from(cells).some(cell => cell.textContent?.includes('Demo Ultimate') && cell.getBoundingClientRect().width)
+for (const [id, route, target, content] of routes) {
+  test('compare cold and warm loads for ' + id, async ({ browser, request }) => {
+    const samples = []
+    for (let run = 1; run <= 3; run++) {
+      const order = run % 2 ? [legacy, preview] : [preview, legacy]
+      for (const path of order) {
+        const context = await browser.newContext({ baseURL:origin, serviceWorkers:'block', viewport:{width:1440,height:900} })
+        try {
+          const unexpected: string[] = []
+          context.on('request', r => {
+            if (new URL(r.url()).origin !== origin) unexpected.push(r.resourceType())
           })
-          const sample = await page.evaluate(async () => {
-            await document.fonts.ready
-            await new Promise(resolve => requestAnimationFrame(resolve))
-            const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[]
-            function assets(extension: string) {
-              const files = entries.filter(entry => new URL(entry.name).pathname.endsWith(extension))
-              return {
-                bytes: files.reduce((total, file) => total + file.decodedBodySize, 0),
-                transferred: files.reduce((total, file) => total + file.transferSize, 0),
-                cached: files.filter(file => !file.transferSize && file.decodedBodySize).length,
+          const page = await context.newPage()
+          let documents = 0
+          page.on('request', request => {
+            if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents++
+          })
+          if (id !== 'A02' && id !== 'A03') await signIn(request, page)
+          for (const cache of ['cold','warm']) {
+            if (cache === 'warm') await page.goto('about:blank')
+            // A legacy redirect can replace the document and reset performance.now() in the tab.
+            documents = 0
+            const start = performance.now()
+            await page.goto(path.replace('/plan',route))
+            await page.waitForFunction(([selector, text]) => Array.from(document.querySelectorAll(selector!))
+              .some(node => node.textContent?.includes(text!) && node.getBoundingClientRect().width),[target,content])
+            const sample = await page.evaluate(async () => {
+              await document.fonts.ready
+              await new Promise(resolve => requestAnimationFrame(resolve))
+              const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[]
+              function assets(extension: string) {
+                const files = entries.filter(entry => new URL(entry.name).pathname.endsWith(extension))
+                return {
+                  bytes: files.reduce((total, file) => total + file.decodedBodySize, 0),
+                  transferred: files.reduce((total, file) => total + file.transferSize, 0),
+                  cached: files.filter(file => !file.transferSize && file.decodedBodySize).length,
+                }
               }
+              return { documentMs: Math.round(performance.now()), js: assets('.js'), css: assets('.css') }
+            })
+            const readyMs = Math.round(performance.now() - start)
+            if (run === 1 && cache === 'cold' && id !== 'plan' && path === legacy) {
+              await page.screenshot({path:'test-results/P3-'+id+'-legacy.png',animations:'disabled'})
             }
-            return { readyMs: Math.round(performance.now()), js: assets('.js'), css: assets('.css') }
-          })
-          expect(unexpected).toEqual([])
-          expect(sample.js.bytes).toBeGreaterThan(0)
-          expect(sample.css.bytes).toBeGreaterThan(0)
-          if (cache === 'warm') expect(sample.js.cached + sample.css.cached).toBeGreaterThan(0)
-          samples.push({ run, ui:path === legacy ? 'legacy' : 'preview', cache, ...sample })
+            expect(unexpected).toEqual([])
+            expect(sample.js.bytes).toBeGreaterThan(0)
+            expect(sample.css.bytes).toBeGreaterThan(0)
+            if (cache === 'warm') expect(sample.js.cached + sample.css.cached).toBeGreaterThan(0)
+            samples.push({ run, ui:path === legacy ? 'legacy' : 'preview', cache, readyMs, documents, ...sample })
+          }
+        } finally {
+          await context.close()
         }
-      } finally {
-        await context.close()
       }
     }
-  }
-  writeFileSync('test-results/plan-loads.json', JSON.stringify(samples, null, 2) + '\n')
-})
+    writeFileSync('test-results/'+id+'-loads.json', JSON.stringify(samples, null, 2) + '\n')
+  })
+}

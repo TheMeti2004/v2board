@@ -1,0 +1,57 @@
+.orders .plan-toolbar {
+    gap: .625rem;
+    flex-wrap: wrap;
+}
+
+.orders .ant-table-body {
+    overflow-x: auto;
+}
+
+.orders .ant-table-scroll table {
+    --orders-width: 1050px;
+    width: var(--orders-width);
+    min-width: 100%;
+}
+
+.orders .order-link {
+    position: relative;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font: inherit;
+    white-space: nowrap;
+}
+
+.orders .order-link::before {
+    content: "";
+    position: absolute;
+    inset: -.5rem;
+}
+
+.orders .order-options {
+    position: fixed;
+    inset: auto;
+    border: none;
+    margin: 0;
+}
+
+.orders .order-options button {
+    display: block;
+    width: 100%;
+    background-color: transparent;
+    border: none;
+    text-align: start;
+}
+
+.orders .order-options button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.order-field {
+    display: grid;
+    grid-template-columns: 1fr 3fr;
+    gap: 1rem;
+    padding-block: .5rem;
+    overflow-wrap: anywhere;
+}

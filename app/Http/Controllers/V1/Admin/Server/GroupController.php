@@ -5,8 +5,6 @@ namespace App\Http\Controllers\V1\Admin\Server;
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
 use App\Models\ServerGroup;
-use App\Models\ServerVmess;
-use App\Models\ServerVless;
 use App\Models\User;
 use App\Services\ServerService;
 use Illuminate\Http\Request;
@@ -43,8 +41,10 @@ class GroupController extends Controller
             abort(500, '组名不能为空');
         }
 
-        if ($request->input('id')) {
+        if ($request->has('id')) {
+            $request->validate(['id' => 'required|integer|min:1']);
             $serverGroup = ServerGroup::find($request->input('id'));
+            if (!$serverGroup) abort(404, '组不存在');
         } else {
             $serverGroup = new ServerGroup();
         }
@@ -57,23 +57,13 @@ class GroupController extends Controller
 
     public function drop(Request $request)
     {
-        if ($request->input('id')) {
-            $serverGroup = ServerGroup::find($request->input('id'));
-            if (!$serverGroup) {
-                abort(500, '组不存在');
-            }
-        }
+        $request->validate(['id' => 'required|integer|min:1']);
+        $serverGroup = ServerGroup::find($request->input('id'));
+        if (!$serverGroup) abort(404, '组不存在');
 
-        $servers = ServerVmess::all();
-        foreach ($servers as $server) {
-            if (in_array($request->input('id'), $server->group_id)) {
-                abort(500, '该组已被节点所使用，无法删除');
-            }
-        }
-
-        $servers = ServerVless::all();
-        foreach ($servers as $server) {
-            if (in_array($request->input('id'), $server->group_id)) {
+        // Match every server type counted by fetch().
+        foreach ((new ServerService())->getAllServers() as $server) {
+            if (in_array($serverGroup->id, $server['group_id'])) {
                 abort(500, '该组已被节点所使用，无法删除');
             }
         }

@@ -1,0 +1,15 @@
+.admin-login {
+    --login-width: 450px;
+    --login-shadow: 0 .5rem 2rem rgb(0 0 0 / 5%);
+    max-width: var(--login-width);
+    overflow-wrap: anywhere;
+}
+
+.admin-login .block.block-fx-pop {
+    box-shadow: var(--login-shadow);
+}
+
+dialog.admin-modal.login-help .ant-modal {
+    --modal-width: 416px;
+    overflow-wrap: anywhere;
+}

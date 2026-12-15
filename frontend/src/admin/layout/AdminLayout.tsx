@@ -25,9 +25,11 @@ const menu = [
     { label: '队列监控', href: '#/queue', icon: 'bar-chart' },
 ]
 
-export function AdminLayout({ email, children }: { email: string, children: ReactNode }) {
+export function AdminLayout({ email, children, path = '/plan' }: { email: string, children: ReactNode, path?: string }) {
     const { t, rtl, picker } = window.adminI18n
     const { title, version, theme } = window.settings
+    const activeHref = '#' + (path.startsWith('/ticket/') ? '/ticket' : path)
+    const activeLabel = menu.find(item => item.href === activeHref)?.label ?? '仪表盘'
     const siteName = title || 'V2Board'
     const darkHeader = theme.header === 'dark'
     const [open, setOpen] = useState(false)
@@ -76,7 +78,7 @@ export function AdminLayout({ email, children }: { email: string, children: Reac
                             if (!item.href) {
                                 return <li key={item.label} className="nav-main-heading">{t(item.label)}</li>
                             }
-                            const active = item.href === '#/plan'
+                            const active = item.href === activeHref
                             return (
                                 <li key={item.href} className="nav-main-item">
                                     <a className={active ? 'nav-main-link active' : 'nav-main-link'}
@@ -102,7 +104,7 @@ export function AdminLayout({ email, children }: { email: string, children: Reac
                         <i className="fa fa-fw fa-bars" aria-hidden="true" />
                     </button>
                     <div id="plan-title" role="heading" aria-level={1} className={`v2board-container-title ${darkHeader ? 'text-white' : 'text-black'}`}>
-                        {t('订阅管理')}
+                        {t(activeLabel)}
                     </div>
                     {picker(createElement)}
                     {email && (

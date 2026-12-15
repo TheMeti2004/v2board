@@ -1,23 +1,23 @@
-.admin-plans #page-container.main-content-boxed > #page-header .content-header {
+.admin-preview #page-container.main-content-boxed > #page-header .content-header {
     max-width: none;
 }
 
-.admin-plans #page-header .preview-user {
+.admin-preview #page-header .preview-user {
     max-width: 35vw;
     margin-inline-start: .625rem;
     font-weight: 600;
 }
 
-.admin-plans #sidebar {
+.admin-preview #sidebar {
     display: flex;
     flex-direction: column;
 }
 
-.admin-plans #sidebar .content-side {
+.admin-preview #sidebar .content-side {
     overflow-y: auto;
 }
 
-.admin-plans #sidebar .v2board-copyright {
+.admin-preview #sidebar .v2board-copyright {
     position: static;
     flex-shrink: 0;
     margin-block-start: auto;
@@ -25,27 +25,27 @@
 }
 
 @media (max-width: 991.98px) {
-    .admin-plans #page-container:not(.sidebar-o-xs) #sidebar {
+    .admin-preview #page-container:not(.sidebar-o-xs) #sidebar {
         visibility: hidden;
     }
 }
 
-.admin-plans #page-container :focus-visible {
+.admin-preview #page-container :focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 3px;
 }
 
-.admin-plans .plan-toolbar {
+.admin-preview .plan-toolbar {
     padding: 15px;
 }
 
 /* The body owns horizontal scroll. Let its focus outline extend past the table. */
-.admin-plans .ant-table-scroll {
+.admin-preview .ant-table-scroll {
     overflow: visible;
 }
 
 /* i18n.css already pins the single RTL actions column to the left. */
-.admin-plans .plan-fixed-right {
+.admin-preview .plan-fixed-right {
     position: sticky;
     right: 0;
     z-index: 1;
@@ -53,6 +53,65 @@
     box-shadow: -6px 0 6px -4px rgba(0, 0, 0, .15);
 }
 
-.admin-plans .ant-table-tbody .plan-fixed-right {
+.admin-preview .ant-table-tbody .plan-fixed-right {
     background-color: inherit;
+}
+
+.admin-preview:has(dialog[open]) {
+    overflow: hidden;
+}
+
+.admin-preview .record-pager {
+    padding: 1rem;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.admin-preview .record-pager ul {
+    row-gap: .5rem;
+}
+
+.admin-preview dialog.records-drawer {
+    position: fixed;
+    inset: 0 0 0 auto;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    width: min(600px, 95vw);
+    height: 100%;
+    max-height: 100%;
+    color: inherit;
+}
+
+.records-drawer::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+.records-drawer .ant-drawer-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.records-drawer .ant-drawer-body {
+    flex: 1;
+    margin-bottom: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.records-drawer .ant-drawer-header {
+    padding-inline-end: 3.5rem;
+}
+
+.records-drawer .v2board-drawer-action {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .5rem;
+}
+
+.admin-preview #page-container dialog button:focus-visible {
+    outline-color: CanvasText;
 }

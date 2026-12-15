@@ -14,7 +14,7 @@ class KnowledgeController extends Controller
     public function fetch(Request $request)
     {
         if ($request->input('id')) {
-            $knowledge = Knowledge::find($request->input('id'))->toArray();
+            $knowledge = Knowledge::find($request->input('id'));
             if (!$knowledge) abort(500, '知识不存在');
             return response([
                 'data' => $knowledge
@@ -44,7 +44,7 @@ class KnowledgeController extends Controller
             }
         } else {
             try {
-                Knowledge::find($request->input('id'))->update($params);
+                Knowledge::findOrFail($request->input('id'))->update($params);
             } catch (\Exception $e) {
                 abort(500, '保存失败');
             }
@@ -79,7 +79,7 @@ class KnowledgeController extends Controller
         DB::beginTransaction();
         try {
             foreach ($request->input('knowledge_ids') as $k => $v) {
-                $knowledge = Knowledge::find($v);
+                $knowledge = Knowledge::findOrFail($v);
                 $knowledge->timestamps = false;
                 $knowledge->update(['sort' => $k + 1]);
             }

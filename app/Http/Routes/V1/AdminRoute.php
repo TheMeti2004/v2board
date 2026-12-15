@@ -112,6 +112,9 @@ class AdminRoute
             $router->post('/user/dumpCSV', 'V1\\Admin\\UserController@dumpCSV');
             $router->post('/user/sendMail', 'V1\\Admin\\UserController@sendMail');
             $router->post('/user/ban', 'V1\\Admin\\UserController@ban');
+            $router->post('/user/previewScope', 'V1\\Admin\\UserController@previewScope');
+            $router->post('/user/bulk/{operation}', 'V1\\Admin\\UserController@applyScope')
+                ->where('operation', 'ban|allDel|sendMail');
             $router->post('/user/resetSecret', 'V1\\Admin\\UserController@resetSecret');
             $router->post('/user/delUser', 'V1\\Admin\\UserController@delUser');
             $router->post('/user/allDel', 'V1\\Admin\\UserController@allDel');

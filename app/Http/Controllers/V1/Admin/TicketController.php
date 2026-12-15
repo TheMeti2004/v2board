@@ -21,7 +21,7 @@ class TicketController extends Controller
             if (!$ticket) {
                 abort(500, '工单不存在');
             }
-            $ticket['message'] = TicketMessage::where('ticket_id', $ticket->id)->get();
+            $ticket['message'] = TicketMessage::where('ticket_id', $ticket->id)->orderBy('id')->get();
             for ($i = 0; $i < count($ticket['message']); $i++) {
                 if ($ticket['message'][$i]['user_id'] !== $ticket->user_id) {
                     $ticket['message'][$i]['is_me'] = true;
@@ -44,7 +44,7 @@ class TicketController extends Controller
         }
         if ($request->input('email') !== NULL) {
             $user = User::where('email', $request->input('email'))->first();
-            if ($user) $model->where('user_id', $user->id);
+            $model->where('user_id', $user ? $user->id : 0);
         }
         $total = $model->count();
         $res = $model->forPage($current, $pageSize)

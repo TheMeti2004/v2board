@@ -1,0 +1,14 @@
+.admin-plans .ant-table-body .users-table {
+    --users-table-width: 1500px;
+    min-width: var(--users-table-width);
+}
+
+.admin-plans .users-menu {
+    max-height: 100dvh;
+    overflow-y: auto;
+}
+
+.admin-plans .users-table th .plan-link {
+    color: inherit;
+    text-align: start;
+}

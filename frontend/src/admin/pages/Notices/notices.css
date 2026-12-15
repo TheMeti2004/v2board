@@ -1,0 +1,33 @@
+.notices .ant-table-scroll table {
+    --notice-table-width: 950px;
+    width: var(--notice-table-width);
+    min-width: 100%;
+}
+
+.notices bdi {
+    overflow-wrap: anywhere;
+}
+
+.notices .admin-modal {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.notices .notice-tags {
+    height: auto;
+    row-gap: .25rem;
+}
+
+.notices .notice-tags input {
+    flex: 1;
+    min-width: 40%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.notices .notice-tags .ant-tag {
+    max-width: 100%;
+    white-space: normal;
+    cursor: pointer;
+}

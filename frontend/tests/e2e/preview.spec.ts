@@ -103,8 +103,8 @@ test('hash navigation, back, refresh, explicit exit and independent customer ent
   await expect(rows(page)).toHaveCount(3)
   await page.reload()
   await expect(link(page)).toBeVisible()
-  await page.locator('#sidebar a[href="#/order"]').click()
-  await expect(page).toHaveURL(/#\/order$/)
+  await page.locator('#sidebar a[href="#/config/payment"]').click()
+  await expect(page).toHaveURL(/#\/config\/payment$/)
   await expect(page.locator('script[src*="/admin/umi.js"]')).toHaveCount(1)
   await expect(link(page)).toHaveCount(0)
   await page.goBack()
@@ -123,6 +123,8 @@ test('hash navigation, back, refresh, explicit exit and independent customer ent
 test('guest returns to login and a missing bundle falls back once without writes', async ({ request, page }) => {
   await page.goto(preview)
   await expect(page).toHaveURL(/#\/login$/)
+  // Login now shares the preview document. A cold load is needed to exercise a missing entry bundle.
+  await page.goto('about:blank')
   await signIn(request, page)
   const writes: string[] = []
   page.on('request', r => { if (r.method() !== 'GET') writes.push(r.url()) })

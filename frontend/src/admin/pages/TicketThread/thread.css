@@ -1,0 +1,57 @@
+.ticket-thread {
+    --thread-header: 3.75rem;
+    --thread-composer: 3.4375rem;
+    --thread-heading: 1.125rem;
+    height: 100vh;
+    height: 100dvh;
+}
+
+.ticket-thread > header {
+    min-height: var(--thread-header);
+}
+
+.ticket-thread .ticket-subject {
+    flex: 1;
+    padding-inline: .625rem;
+    font-size: var(--thread-heading);
+}
+
+.ticket-thread > header .btn {
+    width: 2rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    font-size: var(--thread-heading);
+}
+
+.ticket-thread > header .ant-divider {
+    margin: 0;
+}
+
+.ticket-thread .js-chat-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.ticket-thread .ticket-body {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-align: start;
+    unicode-bidi: plaintext;
+}
+
+.ticket-thread .js-chat-form {
+    min-height: var(--thread-composer);
+    flex-shrink: 0;
+}
+
+.ticket-thread .js-chat-input {
+    resize: none;
+    text-align: start;
+}
+
+.ticket-thread :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}

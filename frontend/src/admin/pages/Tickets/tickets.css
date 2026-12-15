@@ -1,0 +1,66 @@
+.tickets .ticket-toolbar {
+    gap: .5rem;
+}
+
+.tickets .ticket-toolbar .ant-input {
+    --ticket-search-width: 183px;
+    width: var(--ticket-search-width);
+    max-width: 100%;
+}
+
+.tickets .ant-table-scroll table {
+    --ticket-table-width: 900px;
+    width: var(--ticket-table-width);
+    min-width: 100%;
+}
+
+.tickets .ticket-subject {
+    overflow-wrap: anywhere;
+}
+
+.tickets .ant-table-thead th.ticket-status {
+    position: relative;
+    padding-inline-end: 2rem;
+}
+
+.tickets .ticket-link,
+.tickets .ticket-filter {
+    border: 0;
+    background: transparent;
+    padding: 0;
+}
+
+.tickets .ticket-link {
+    position: relative;
+    font: inherit;
+}
+
+.tickets .ticket-link::before {
+    content: "";
+    position: absolute;
+    inset: -.5rem;
+}
+
+.tickets .ticket-link:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+.tickets .ticket-options {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    text-align: start;
+}
+
+[dir="rtl"] .tickets .ant-table-thead th .ticket-filter {
+    right: auto;
+    left: 0;
+}
+
+[dir="rtl"] .tickets .ant-radio-group {
+    display: flex;
+    flex-direction: row-reverse;
+}

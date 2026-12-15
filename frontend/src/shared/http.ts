@@ -5,25 +5,25 @@ export class HttpError extends Error {
 }
 
 // Callers narrow the response to the data type expected by their own page.
-async function request(path: string, signal: AbortSignal, body?: object): Promise<unknown> {
+export async function send(path: string, signal?: AbortSignal, body?: object,
+  authorization = localStorage.getItem('authorization')): Promise<Response> {
   const url = new URL('/api/v1/' + path, location.origin)
   if (url.origin !== location.origin || !url.pathname.startsWith('/api/v1/')) {
     throw new TypeError('Invalid API path')
   }
 
-  const authorization = localStorage.getItem('authorization')
-  if (!authorization) throw new HttpError(401)
+  if (!authorization && path !== 'passport/auth/login' && !path.startsWith('passport/auth/token2Login?verify=')) throw new HttpError(401)
   const response = await fetch(url, {
     method: body ? 'POST' : 'GET',
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000),
     credentials: 'same-origin',
     redirect: 'error',
     cache: 'no-store',
     headers: {
       ...(body && { 'Content-Type': 'application/json' }),
       Accept: 'application/json',
-      Authorization: authorization,
+      ...(authorization && { Authorization: authorization }),
       'Content-Language': window.adminI18n.locale === 'zh-CN' ? 'zh-CN' : 'en-US',
     },
   })
@@ -33,11 +33,19 @@ async function request(path: string, signal: AbortSignal, body?: object): Promis
       typeof error.message === 'string' ? error.message : ''
     throw new HttpError(response.status, message)
   }
+  return response
+}
+
+export async function envelope(response: Response) {
   const payload: unknown = await response.json()
   if (!payload || typeof payload !== 'object' || !('data' in payload)) {
     throw new HttpError(502)
   }
-  return payload.data
+  return payload
+}
+
+async function request(path: string, signal: AbortSignal, body?: object) {
+  return (await envelope(await send(path, signal, body))).data
 }
 
 export function get(path: string, signal: AbortSignal): Promise<unknown> {

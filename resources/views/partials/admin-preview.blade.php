@@ -1,8 +1,8 @@
 <script>
 (function () {
     const assets = @json($preview);
-    const isPlan = () => /^#\/plan\/?(?:\?|$)/.test(location.hash);
-    const preview = isPlan();
+    const inPreview = () => /^(?:#\/?|#\/(?:login|plan|server\/group|user|order|dashboard|notice|knowledge|ticket(?:\/\d+)?)\/?)?(?:\?|$)/.test(location.hash);
+    const preview = inPreview();
     let leaving = false;
 
     function fallback() {
@@ -15,15 +15,18 @@
 
     // Hashes never reach PHP. Reload only when switching between the two applications.
     window.addEventListener('hashchange', function (event) {
-        if (isPlan() !== preview) {
+        if (preview && !window.dispatchEvent(new Event('admin:leave-plans', { cancelable: true }))) {
             event.stopImmediatePropagation();
-            if (preview && !window.dispatchEvent(new Event('admin:leave-plans', { cancelable: true }))) {
-                history.replaceState(history.state, '', event.oldURL);
-                syncPlanPage();
-                return;
-            }
+            history.replaceState(history.state, '', event.oldURL);
+            syncPlanPage();
+            return;
+        }
+        if (inPreview() !== preview) {
+            event.stopImmediatePropagation();
             leaving = true;
             location.reload();
+        } else if (preview) {
+            window.dispatchEvent(new Event('admin:navigate'));
         }
     }, true);
 
@@ -48,7 +51,7 @@
 
     const styles = assets.css.map(function (url) { return load('link', 'href', url); });
     Promise.all([import(assets.entry), ...styles]).then(function ([app]) {
-        if (!leaving && isPlan()) app.mount();
+        if (!leaving && inPreview()) app.mount();
     }).catch(fallback);
 })();
 </script>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UserFetch;
+use App\Http\Requests\Admin\UserScope;
 use App\Http\Requests\Admin\UserGenerate;
 use App\Http\Requests\Admin\UserSendMail;
 use App\Http\Requests\Admin\UserUpdate;
@@ -98,6 +99,7 @@ class UserController extends Controller
                     }
                 }
             }
+            $res[$i]->makeHidden(['password', 'password_salt', 'password_algo']);
             $res[$i]['alive_ip'] = $countalive;
             $res[$i]['ips'] = implode(', ', $ips);
             $res[$i]['subscribe_url'] = Helper::getSubscribeUrl($res[$i]['token']);
@@ -114,8 +116,11 @@ class UserController extends Controller
             abort(500, '参数错误');
         }
         $user = User::find($request->input('id'));
+        if (!$user) abort(404, '用户不存在');
+        $hidden = ['password', 'password_salt', 'password_algo'];
+        $user->makeHidden($hidden);
         if ($user->invite_user_id) {
-            $user['invite_user'] = User::find($user->invite_user_id);
+            $user['invite_user'] = optional(User::find($user->invite_user_id))->makeHidden($hidden);
         }
         return response([
             'data' => $user
@@ -191,7 +196,7 @@ class UserController extends Controller
             $balance = $user['balance'] / 100;
             $commissionBalance = $user['commission_balance'] / 100;
             $transferEnable = $user['transfer_enable'] ? $user['transfer_enable'] / 1073741824 : 0;
-            $deviceLimit = $user['devce_limit'] ? $user['devce_limit'] : NULL;
+            $deviceLimit = $user['device_limit'] ? $user['device_limit'] : NULL;
             $notUseFlow = (($user['transfer_enable'] - ($user['u'] + $user['d'])) / 1073741824) ?? 0;
             $planName = $user['plan_name'] ?? '无订阅';
             $subscribeUrl =  Helper::getSubscribeUrl($user['token']);
@@ -278,12 +283,53 @@ class UserController extends Controller
         echo $data;
     }
 
+    // The preview confirms the entire result, not just the visible page.
+    public function previewScope(UserScope $request)
+    {
+        $targets = User::orderBy('id');
+        $this->filter($request, $targets);
+        $ids = $targets->pluck('id')->all();
+        $scope = bin2hex(random_bytes(24));
+        $digest = $request->digest($ids);
+        if ($ids) Cache::put('admin-scope:' . $scope, $digest, 120);
+        return response(['data' => ['total' => count($ids), 'scope' => $ids ? $scope : null]]);
+    }
+
+    public function applyScope(UserScope $request, string $operation)
+    {
+        return DB::transaction(function () use ($request, $operation) {
+            $key = 'admin-scope:' . $request->input('scope');
+            $expected = Cache::get($key);
+            if (!$expected) abort(409, 'Refresh the user selection');
+
+            $targets = User::orderBy('id');
+            $this->filter($request, $targets);
+            $ids = $targets->lockForUpdate()->pluck('id')->all();
+            if (!$ids || count($ids) !== (int)$request->input('total') ||
+                !hash_equals($expected, $request->digest($ids)) ||
+                !Cache::add($key . ':used', true, 120)) {
+                abort(409, 'Refresh the user selection');
+            }
+            Cache::forget($key);
+            // Related records can change during deletion. Pin the verified IDs first.
+            $confirmed = User::whereIntegerInRaw('id', $ids)->orderBy('id');
+            if ($operation === 'ban') return $this->banTargets($confirmed);
+            if ($operation === 'allDel') return $this->deleteTargets($confirmed);
+            return $this->queueMail($confirmed, $request);
+        });
+    }
+
     public function sendMail(UserSendMail $request)
     {
         $sortType = in_array($request->input('sort_type'), ['ASC', 'DESC']) ? $request->input('sort_type') : 'DESC';
         $sort = $request->input('sort') ? $request->input('sort') : 'created_at';
         $builder = User::orderBy($sort, $sortType);
         $this->filter($request, $builder);
+        return $this->queueMail($builder, $request);
+    }
+
+    private function queueMail($builder, $request)
+    {
         foreach ($builder->cursor() as $user) {
             SendEmailJob::dispatch([
                 'email' => $user->email,
@@ -308,8 +354,13 @@ class UserController extends Controller
         $sort = $request->input('sort') ? $request->input('sort') : 'created_at';
         $builder = User::orderBy($sort, $sortType);
         $this->filter($request, $builder);
+        return $this->banTargets($builder);
+    }
+
+    private function banTargets($builder)
+    {
         try {
-            $builder->each(function ($user){
+            (clone $builder)->each(function ($user){
                 $authService = new AuthService($user);
                 $authService->removeAllSession();
             });
@@ -331,10 +382,15 @@ class UserController extends Controller
         $sort = $request->input('sort') ? $request->input('sort') : 'created_at';
         $builder = User::orderBy($sort, $sortType);
         $this->filter($request, $builder);
+        return $this->deleteTargets($builder);
+    }
+
+    private function deleteTargets($builder)
+    {
 
         DB::beginTransaction();
         try {
-            $builder->each(function ($user){
+            (clone $builder)->each(function ($user){
                 $authService = new AuthService($user);
                 $authService->removeAllSession();
                 Order::where('user_id', $user->id)->delete();

@@ -1,0 +1,64 @@
+.dashboard-stat-label {
+    width: 120px;
+}
+
+@media (max-width: 991.98px) {
+    .admin-preview #main-container .dashboard-rankings.row {
+        margin-inline: 0;
+    }
+
+    .dashboard-rankings.row > .col-lg-6 {
+        padding-inline: 0;
+    }
+}
+
+.admin-preview .v2board-stats-bar .d-flex > div {
+    flex-shrink: 0;
+}
+
+.dashboard-chart {
+    display: flex;
+    flex-direction: column;
+    height: 400px;
+}
+
+.dashboard-legend {
+    gap: .25rem .75rem;
+    padding-inline: .25rem;
+    font-size: .75rem;
+}
+
+.dashboard-legend button {
+    font: inherit;
+    line-height: 1.5rem;
+}
+
+.dashboard-legend button[aria-pressed=false] {
+    opacity: .55;
+    text-decoration: line-through;
+}
+
+.dashboard-plot {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    font-size: .75rem;
+}
+
+.dashboard-plot svg {
+    position: absolute;
+    inset: 0;
+    direction: ltr;
+}
+
+.dashboard-plot text {
+    fill: currentColor;
+}
+
+.dashboard-hint {
+    position: absolute;
+    top: 1rem;
+    max-width: 95%;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+}

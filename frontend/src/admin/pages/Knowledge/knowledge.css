@@ -1,0 +1,73 @@
+.knowledge .ant-table-body {
+    overflow-x: auto;
+}
+
+.knowledge .ant-table-scroll table {
+    --article-table-width: 750px;
+    width: var(--article-table-width);
+    min-width: 100%;
+}
+
+.knowledge td bdi {
+    overflow-wrap: anywhere;
+}
+
+.knowledge .knowledge-sort,
+.knowledge .knowledge-link,
+.knowledge .rc-md-navigation .button {
+    position: relative;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    font: inherit;
+}
+
+.knowledge .knowledge-sort {
+    color: inherit;
+    cursor: move;
+}
+
+.knowledge .knowledge-sort .si {
+    pointer-events: none;
+}
+
+.knowledge .knowledge-sort::before,
+.knowledge .knowledge-link::before,
+.knowledge .ant-switch::before {
+    content: "";
+    position: absolute;
+    inset: -.5rem;
+}
+
+.knowledge button:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+.admin-preview .knowledge dialog.records-drawer {
+    width: 80%;
+}
+
+.knowledge .rc-md-editor {
+    --editor-height: 500px;
+    height: var(--editor-height);
+}
+
+.knowledge .rc-md-editor .html-wrap {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.knowledge .v2board-drawer-action .ant-alert {
+    margin-inline-end: auto;
+}
+
+@media (max-width: 767.98px) {
+    .admin-preview .knowledge dialog.records-drawer {
+        width: 95vw;
+    }
+
+    .knowledge .editor-container {
+        flex-direction: column;
+    }
+}

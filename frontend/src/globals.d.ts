@@ -4,6 +4,7 @@ interface Window {
     secure_path: string
     version: string
     logo: string
+    background_url?: string | null
     theme: { sidebar: string; header: string; color: string }
   }
   adminI18n: {

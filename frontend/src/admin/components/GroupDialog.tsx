@@ -15,7 +15,7 @@ interface DialogProps {
 }
 
 interface ModalProps extends DialogProps {
-    kind: 'group' | 'confirm'
+    kind: 'group' | 'confirm' | 'notice'
     title: string
     children: ReactNode
     submit: string
@@ -50,7 +50,7 @@ export function AdminModal({ kind, title, children, feedback, submit, danger, bu
                             data-testid={`${kind}-cancel`}>{t('取消')}</button>
                         <button className={danger ? 'ant-btn ant-btn-danger' : 'ant-btn ant-btn-primary'}
                             type="button" disabled={busy || disabled} onClick={onSubmit}
-                            data-testid={kind === 'group' ? 'group-save' : 'confirm-accept'}>
+                            data-testid={kind === 'confirm' ? 'confirm-accept' : kind + '-save'}>
                             {busy ? t('正在加载') : submit}
                         </button>
                     </div>
@@ -61,15 +61,16 @@ export function AdminModal({ kind, title, children, feedback, submit, danger, bu
 }
 
 interface GroupProps extends DialogProps {
+    initialName?: string
     onSave: (name: string) => void
     onDirtyChange: (dirty: boolean) => void
 }
 
-export function GroupDialog({ onSave, onDirtyChange, ...props }: GroupProps) {
+export function GroupDialog({ initialName, onSave, onDirtyChange, ...props }: GroupProps) {
     const { t } = window.adminI18n
     const field = useRef<HTMLInputElement>(null)
     const id = useId()
-    const [name, setName] = useState('')
+    const [name, setName] = useState(initialName ?? '')
     const [invalid, setInvalid] = useState(false)
 
     function submit() {
@@ -83,7 +84,8 @@ export function GroupDialog({ onSave, onDirtyChange, ...props }: GroupProps) {
     }
 
     return (
-        <AdminModal {...props} title={t('创建组')} kind="group" submit={t('提交')} onSubmit={submit}>
+        <AdminModal {...props} title={t(initialName === undefined ? '创建组' : '编辑组')}
+            kind="group" submit={t('提交')} onSubmit={submit}>
             <div className="form-group">
                 <label htmlFor={id}>{t('组名')}</label>
                 <input className="ant-input" ref={field} id={id} name="name" data-testid="group-name"
@@ -92,7 +94,7 @@ export function GroupDialog({ onSave, onDirtyChange, ...props }: GroupProps) {
                     onChange={event => {
                         setName(event.target.value)
                         setInvalid(false)
-                        onDirtyChange(event.target.value !== '')
+                        onDirtyChange(event.target.value !== (initialName ?? ''))
                     }} />
                 {invalid && <div role="alert" id={id + '-error'} className="text-danger">{t('组名不能为空')}</div>}
             </div>

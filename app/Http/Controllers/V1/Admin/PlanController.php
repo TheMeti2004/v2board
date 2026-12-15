@@ -33,6 +33,8 @@ class PlanController extends Controller
     public function save(PlanSave $request)
     {
         $params = $request->validated();
+        $updateSubscribers = $request->boolean('force_update');
+        unset($params['force_update']);
         if ($request->input('id')) {
             $plan = Plan::find($request->input('id'));
             if (!$plan) {
@@ -41,7 +43,7 @@ class PlanController extends Controller
             DB::beginTransaction();
             // update user group id and transfer
             try {
-                if ($request->input('force_update')) {
+                if ($updateSubscribers) {
                     User::where('plan_id', $plan->id)->update([
                         'group_id' => $params['group_id'],
                         'transfer_enable' => $params['transfer_enable'] * 1073741824,

@@ -1,0 +1,28 @@
+/* Only scroll when columns exceed the available width. */
+.admin-plans #main-container .ant-table-scroll .ant-table-body {
+    overflow-x: auto !important;
+}
+
+/* The original table has a fixed inline width of 1300px. */
+.admin-plans #main-container .ant-table-scroll table {
+    width: 100% !important;
+    min-width: max-content;
+}
+
+.admin-plans #main-container .ant-table-thead > tr > th,
+.admin-plans #main-container .ant-table-tbody > tr > td {
+    padding: 16px 9px;
+    font-family: system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.admin-plans #main-container .ant-table-thead > tr > th,
+.admin-plans #main-container .ant-table-scroll td:nth-child(4) {
+    font-weight: 600;
+}
+
+.admin-plans #main-container .ant-table :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}

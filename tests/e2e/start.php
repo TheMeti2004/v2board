@@ -1,0 +1,30 @@
+<?php
+// This script runs only in an empty test container. It does not import the local .env or cache.
+if (getenv('APP_ENV') !== 'testing' || !is_dir('/settings') || getcwd() !== '/var/www/html') {
+    throw new RuntimeException('Run using compose.testing.yaml');
+}
+foreach (['bootstrap/cache', 'config/theme', 'storage/logs', 'storage/framework/views',
+          'storage/framework/cache', 'storage/framework/sessions'] as $dir) {
+    if (!is_dir($dir)) mkdir($dir, 0775, true);
+}
+foreach (glob('/settings/*.php') as $file) {
+    if (basename($file) !== 'v2board.php') copy($file, 'config/' . basename($file));
+}
+file_put_contents('config/v2board.php', "<?php return ['secure_path' => 'test-admin'];");
+$theme = json_decode(file_get_contents('public/theme/default/config.json'), true, 512, JSON_THROW_ON_ERROR);
+$values = [];
+foreach ($theme['configs'] as $field) $values[$field['field_name']] = $field['default_value'] ?? '';
+file_put_contents('config/theme/default.php', '<?php return ' . var_export($values, true) . ';');
+
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+require __DIR__ . '/guard.php';
+assertTestStack();
+if ($argv[1] === 'worker') {
+    pcntl_exec(PHP_BINARY, ['artisan', 'queue:work', 'redis', '--queue=ui_e2e']);
+} else {
+    require __DIR__ . '/seed.php';
+    pcntl_exec(PHP_BINARY, ['-S', '0.0.0.0:8000', '-t', 'public', 'tests/e2e/router.php']);
+}
+throw new RuntimeException('Could not launch test process');

@@ -1,0 +1,15 @@
+interface Window {
+  settings: {
+    title: string
+    secure_path: string
+    version: string
+    logo: string
+    theme: { sidebar: string; header: string; color: string }
+  }
+  adminI18n: {
+    t(key: string): string
+    locale: 'fa-IR' | 'zh-CN' | 'en-US'
+    rtl: boolean
+    picker(h: typeof import('react').createElement): import('react').ReactElement
+  }
+}

@@ -1,0 +1,209 @@
+.admin-language {
+    display: inline-flex;
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    gap: .45rem;
+    min-width: 36px;
+    min-height: 36px;
+    margin: 0;
+    margin-inline-end: .25rem;
+    padding: 0 .65rem;
+    border-radius: .25rem;
+    font-size: .875rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: inherit;
+}
+
+.page-header-dark .admin-language {
+    color: white;
+}
+
+.admin-language:hover {
+    background: rgba(130, 155, 190, .18);
+}
+
+.admin-language:focus-within {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+}
+
+.admin-language select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.v2board-auth-box .admin-language {
+    margin-top: .5rem;
+    color: #475569;
+}
+
+#page-header .v2board-container-title {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 575px) {
+    #page-header .admin-language {
+        padding: 0;
+    }
+
+    #page-header .admin-language span,
+    #page-header .admin-language .fa-angle-down {
+        display: none;
+    }
+}
+
+/* The built-in sidebar-r layout positions the sidebar and header. */
+html[dir="rtl"] body {
+    text-align: right;
+    font-family: Tahoma, system-ui, sans-serif;
+}
+
+[dir="rtl"] .nav-main-link .nav-main-link-icon {
+    margin: 0 0 0 .625rem;
+}
+
+[dir="rtl"] .nav-main-link,
+[dir="rtl"] .nav-main-heading {
+    letter-spacing: normal;
+}
+
+[dir="rtl"] #page-header .dropdown-menu-right {
+    left: 0;
+    right: auto;
+}
+
+[dir="rtl"] .dropdown-menu,
+[dir="rtl"] .ant-table-thead > tr > th,
+[dir="rtl"] .ant-table-tbody > tr > td,
+[dir="rtl"] .ant-drawer,
+[dir="rtl"] .ant-select,
+[dir="rtl"] .ant-form-item-label,
+[dir="rtl"] .ant-modal,
+[dir="rtl"] .ant-notification-notice {
+    text-align: right;
+}
+
+[dir="rtl"] .ant-table {
+    font-family: inherit !important;
+}
+
+/* Ant Design 3 clones fixed columns. Keep one copy and pin it on the left. */
+[dir="rtl"] .ant-table-fixed-right {
+    display: none;
+}
+
+[dir="rtl"] .ant-table-scroll table .ant-table-fixed-columns-in-body:not([colspan]) {
+    color: inherit;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #fff;
+    box-shadow: 1px 0 0 #e8e8e8;
+}
+
+[dir="rtl"] .ant-table-scroll table .ant-table-fixed-columns-in-body:not([colspan]) > * {
+    visibility: visible;
+}
+
+[dir="rtl"] .ant-table-scroll th.ant-table-fixed-columns-in-body:not([colspan]) {
+    background: #fafafa;
+}
+
+[dir="rtl"] #page-header-user-dropdown .ml-1 {
+    margin-left: 0 !important;
+    margin-right: .25rem;
+}
+
+[dir="rtl"] .ant-btn > .anticon + span {
+    margin-right: 8px;
+    margin-left: 0;
+}
+
+@media (min-width: 768px) {
+    [dir="rtl"] .ant-drawer .ant-col {
+        float: right;
+    }
+
+    html[lang="en-US"] #plan .ant-col-md-4 {
+        width: 33.333333%;
+    }
+}
+
+[dir="rtl"] .ant-drawer .ant-input-group {
+    direction: ltr;
+}
+
+[dir="rtl"] .ant-drawer .ant-input-group input {
+    text-align: right;
+}
+
+@media (max-width: 767px) {
+    #plan .ant-col-md-4 {
+        float: left;
+        width: 50%;
+    }
+
+    [dir="rtl"] #plan .ant-col-md-4 {
+        float: right;
+    }
+
+    #plan .ant-drawer-body {
+        margin-bottom: 100px;
+    }
+}
+
+[dir="rtl"] .ant-drawer-close,
+[dir="rtl"] .ant-modal-close,
+[dir="rtl"] .ant-select-arrow,
+[dir="rtl"] .ant-select-selection__clear {
+    left: 12px;
+    right: auto;
+}
+
+[dir="rtl"] .ant-select-selection__rendered {
+    margin: 0 11px 0 28px;
+}
+
+[dir="rtl"] .ant-drawer-header {
+    padding: 16px 24px 16px 55px;
+}
+
+[dir="rtl"] .v2board-drawer-action,
+[dir="rtl"] .ant-modal-footer {
+    text-align: left;
+}
+
+[dir="rtl"] .v2board-drawer-action .ant-btn {
+    margin-right: 0 !important;
+    margin-left: 8px;
+}
+
+[dir="rtl"] input[type="number"],
+[dir="rtl"] input[type="email"],
+[dir="rtl"] input[type="url"],
+[dir="rtl"] .ant-input-number,
+[dir="rtl"] .ant-calendar,
+[dir="rtl"] .ant-switch,
+[dir="rtl"] pre,
+[dir="rtl"] code {
+    direction: ltr;
+}
+
+[dir="rtl"] .ant-drawer-content-wrapper {
+    max-width: 100vw;
+}
+
+[dir="rtl"] .ant-table-pagination.ant-pagination {
+    float: left;
+    direction: ltr;
+}

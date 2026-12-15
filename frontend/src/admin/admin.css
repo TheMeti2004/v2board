@@ -1,0 +1,58 @@
+.admin-plans #page-container.main-content-boxed > #page-header .content-header {
+    max-width: none;
+}
+
+.admin-plans #page-header .preview-user {
+    max-width: 35vw;
+    margin-inline-start: .625rem;
+    font-weight: 600;
+}
+
+.admin-plans #sidebar {
+    display: flex;
+    flex-direction: column;
+}
+
+.admin-plans #sidebar .content-side {
+    overflow-y: auto;
+}
+
+.admin-plans #sidebar .v2board-copyright {
+    position: static;
+    flex-shrink: 0;
+    margin-block-start: auto;
+    padding: 0 15px 10px;
+}
+
+@media (max-width: 991.98px) {
+    .admin-plans #page-container:not(.sidebar-o-xs) #sidebar {
+        visibility: hidden;
+    }
+}
+
+.admin-plans #page-container :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+
+.admin-plans .plan-toolbar {
+    padding: 15px;
+}
+
+/* The body owns horizontal scroll. Let its focus outline extend past the table. */
+.admin-plans .ant-table-scroll {
+    overflow: visible;
+}
+
+/* i18n.css already pins the single RTL actions column to the left. */
+.admin-plans .plan-fixed-right {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    text-align: right;
+    box-shadow: -6px 0 6px -4px rgba(0, 0, 0, .15);
+}
+
+.admin-plans .ant-table-tbody .plan-fixed-right {
+    background-color: inherit;
+}

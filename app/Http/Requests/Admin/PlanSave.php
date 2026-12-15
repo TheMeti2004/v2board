@@ -6,6 +6,15 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class PlanSave extends FormRequest
 {
+    protected function prepareForValidation()
+    {
+        // The legacy form serializes a checkbox as the literal strings "true" / "false".
+        $flag = $this->input('force_update');
+        if ($flag === 'true' || $flag === 'false') {
+            $this->merge(['force_update' => $flag === 'true']);
+        }
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -13,12 +22,17 @@ class PlanSave extends FormRequest
      */
     public function rules()
     {
+        $limit = $this->input('id') && $this->boolean('force_update')
+            ? 'present|nullable|integer'
+            : 'nullable|integer';
+
         return [
+            'force_update' => 'sometimes|boolean',
             'name' => 'required',
             'content' => '',
             'group_id' => 'required',
             'transfer_enable' => 'required',
-            'device_limit' => 'nullable|integer',
+            'device_limit' => $limit,
             'month_price' => 'nullable|integer',
             'quarter_price' => 'nullable|integer',
             'half_year_price' => 'nullable|integer',
@@ -29,7 +43,7 @@ class PlanSave extends FormRequest
             'reset_price' => 'nullable|integer',
             'reset_traffic_method' => 'nullable|integer|in:0,1,2,3,4',
             'capacity_limit' => 'nullable|integer',
-            'speed_limit' => 'nullable|integer'
+            'speed_limit' => $limit
         ];
     }
 

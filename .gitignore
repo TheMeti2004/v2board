@@ -1,4 +1,10 @@
 /node_modules
+/frontend/node_modules/
+/frontend/test-results/
+/frontend/playwright-report/
+/frontend/coverage/
+/frontend/.vite/
+/public/build/v2board/
 /config/v2board.php
 /public/hot
 /public/storage
@@ -9,6 +15,7 @@
 /vendor
 .env
 /.local-admin.txt
+/.local-demo.txt
 .env.backup
 .phpunit.result.cache
 .idea

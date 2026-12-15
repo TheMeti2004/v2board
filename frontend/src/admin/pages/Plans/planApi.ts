@@ -1,4 +1,4 @@
-import { get } from '../../../shared/http'
+import { get, post } from '../../../shared/http'
 
 export const priceColumns = {
     month_price: '月付',
@@ -9,7 +9,10 @@ export const priceColumns = {
     three_year_price: '三年付',
     onetime_price: '一次性',
     reset_price: '重置包',
-}
+} as const
+
+export type PriceKey = keyof typeof priceColumns
+export const priceKeys = Object.keys(priceColumns) as PriceKey[]
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -34,37 +37,69 @@ function flag(value: unknown) {
 
 function readPlan(row: unknown) {
     if (!isRecord(row) || typeof row.name !== 'string') throw new TypeError('Invalid plan')
+    if (row.content != null && typeof row.content !== 'string') throw new TypeError('Invalid description')
     return {
         id: integer(row.id),
         sort: nullableInteger(row.sort),
         show: flag(row.show),
         renew: flag(row.renew),
         name: row.name,
+        content: row.content ?? '',
         count: integer(row.count),
         transfer: integer(row.transfer_enable),
         deviceLimit: nullableInteger(row.device_limit),
-        prices: Object.keys(priceColumns).map(key => ({ key, amount: nullableInteger(row[key]) })),
+        // A missing limit must not be interpreted as permission to clear it.
+        speedLimit: nullableInteger(row.speed_limit),
+        capacityLimit: nullableInteger(row.capacity_limit),
+        resetMethod: nullableInteger(row.reset_traffic_method),
+        prices: priceKeys.map(key => ({ key, amount: nullableInteger(row[key]) })),
         groupId: integer(row.group_id),
     }
 }
 
-export async function fetchPlans(signal: AbortSignal) {
-    const base = window.settings.secure_path
-    const [user, plans, groups] = await Promise.all([
-        get('user/info', signal),
-        get(`${base}/plan/fetch`, signal),
-        get(`${base}/server/group/fetch`, signal),
-    ])
-    if (!isRecord(user) || typeof user.email !== 'string' || !Array.isArray(plans) || !Array.isArray(groups)) {
-        throw new TypeError('Invalid plan list response')
-    }
+export async function fetchRows(signal: AbortSignal) {
+    const plans = await get(`${window.settings.secure_path}/plan/fetch`, signal)
+    if (!Array.isArray(plans)) throw new TypeError('Invalid plan list')
+    const rows = plans.map(readPlan)
+    if (new Set(rows.map(p => p.id)).size !== rows.length) throw new TypeError('Duplicate plan IDs')
+    return rows
+}
+
+export async function fetchGroups(signal: AbortSignal) {
+    const groups = await get(`${window.settings.secure_path}/server/group/fetch`, signal)
+    if (!Array.isArray(groups)) throw new TypeError('Invalid group list')
     const groupNames = new Map<number, string>()
     for (const group of groups) {
         if (!isRecord(group) || typeof group.name !== 'string') throw new TypeError('Invalid group')
         groupNames.set(integer(group.id), group.name)
     }
-    return { email: user.email, plans: plans.map(readPlan), groupNames }
+    return groupNames
 }
 
+export async function fetchPlans(signal: AbortSignal) {
+    const [user, plans, groupNames, config] = await Promise.all([
+        get('user/info', signal),
+        fetchRows(signal),
+        fetchGroups(signal),
+        get(`${window.settings.secure_path}/config/fetch?key=site`, signal),
+    ])
+    if (!isRecord(user) || typeof user.email !== 'string' || !isRecord(config) ||
+        !isRecord(config.site) || typeof config.site.currency !== 'string' ||
+        typeof config.site.currency_symbol !== 'string') {
+        throw new TypeError('Invalid admin or site response')
+    }
+    return { email: user.email, plans, groupNames,
+        currency: config.site.currency, symbol: config.site.currency_symbol }
+}
+
+export async function write(
+    endpoint: 'plan/save' | 'plan/update' | 'plan/drop' | 'plan/sort' | 'server/group/save',
+    body: object, signal: AbortSignal,
+) {
+    const accepted = await post(`${window.settings.secure_path}/${endpoint}`, body, signal)
+    if (accepted !== true) throw new Error('Unconfirmed write')
+}
+
+export type Plan = ReturnType<typeof readPlan>
 export type PlanData = Awaited<ReturnType<typeof fetchPlans>>
 export type PlanState = { status: 'loading' } | { status: 'error' } | { status: 'ready', data: PlanData }

@@ -17,6 +17,11 @@
     window.addEventListener('hashchange', function (event) {
         if (isPlan() !== preview) {
             event.stopImmediatePropagation();
+            if (preview && !window.dispatchEvent(new Event('admin:leave-plans', { cancelable: true }))) {
+                history.replaceState(history.state, '', event.oldURL);
+                syncPlanPage();
+                return;
+            }
             leaving = true;
             location.reload();
         }

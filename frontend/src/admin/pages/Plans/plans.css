@@ -1,0 +1,193 @@
+.admin-plans .plan-toolbar .ant-btn-icon-only {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.admin-plans .plan-sort,
+.admin-plans .plan-link {
+    position: relative;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+}
+
+.admin-plans .plan-sort {
+    color: inherit;
+    cursor: move;
+}
+
+.admin-plans .plan-sort .si {
+    pointer-events: none;
+}
+
+/* Preserve the compact table row while keeping the handles easy to tap. */
+.admin-plans .plan-sort::before,
+.admin-plans .plan-link::before,
+.admin-plans .ant-switch::before {
+    content: "";
+    position: absolute;
+    inset: -.5rem;
+}
+
+.admin-plans .plan-link .fa-caret-down {
+    width: 1em;
+}
+
+.admin-plans #plan .form-group > .plan-link {
+    margin-inline-start: .25rem;
+}
+
+.admin-plans .plan-row-menu {
+    position: fixed;
+    font-family: system-ui, sans-serif;
+}
+
+.admin-plans .plan-row-menu button {
+    display: block;
+    width: 100%;
+    text-align: start;
+    border: 0;
+    background-color: transparent;
+}
+
+.admin-plans .plan-row-menu button:disabled,
+.admin-plans .plan-sort:disabled,
+.admin-plans .ant-switch:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+.admin-plans:has(dialog[open]) {
+    overflow: hidden;
+}
+
+/* Keep the existing Ant shells in the browser's modal layer. */
+dialog.admin-modal,
+.admin-plans #plan dialog.ant-drawer-content-wrapper {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-height: 100%;
+    color: inherit;
+}
+
+dialog.admin-modal {
+    width: 100%;
+    max-width: 100%;
+}
+
+dialog.admin-modal::backdrop {
+    background: transparent;
+}
+
+dialog.admin-modal .ant-modal {
+    --modal-width: 520px;
+    width: min(var(--modal-width), 100% - 1rem);
+}
+
+dialog.admin-modal .ant-modal-title {
+    padding-inline-end: 2rem;
+}
+
+dialog.admin-modal .ant-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+}
+
+dialog.admin-modal .ant-modal-footer button {
+    margin: 0;
+}
+
+.admin-plans #plan dialog.ant-drawer-content-wrapper {
+    left: auto;
+    width: 80%;
+}
+
+.admin-plans #plan dialog::backdrop {
+    --drawer-mask: rgba(0, 0, 0, .45);
+    background: var(--drawer-mask);
+}
+
+.admin-plans #plan .ant-drawer-content {
+    display: flex;
+    flex-direction: column;
+}
+
+.admin-plans #plan .plan-fields {
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.admin-plans #plan .ant-drawer-body {
+    margin-bottom: 0;
+}
+
+.admin-plans #plan .ant-row {
+    --price-gutter: 10px;
+    margin-inline: calc(var(--price-gutter) / -2);
+}
+
+.admin-plans #plan .ant-col {
+    padding-inline: calc(var(--price-gutter) / 2);
+}
+
+.admin-plans #plan select.ant-input {
+    appearance: none;
+    padding-inline-end: 2rem;
+}
+
+.admin-plans #plan select.plan-empty:not(:focus) {
+    color: transparent;
+}
+
+.admin-plans #plan .ant-select-selection__placeholder {
+    inset-inline: .75rem 2rem;
+    text-align: start;
+    pointer-events: none;
+}
+
+.admin-plans #plan select:focus + .ant-select-selection__placeholder {
+    display: none;
+}
+
+.admin-plans #plan .ant-select-arrow {
+    pointer-events: none;
+}
+
+.admin-plans #plan .v2board-drawer-action {
+    position: static;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+.admin-plans #plan .plan-buttons {
+    display: flex;
+    margin-inline-start: auto;
+    gap: .5rem;
+}
+
+.admin-plans #plan .plan-buttons .ant-btn {
+    margin: 0;
+}
+
+.admin-plans #page-container .ant-checkbox-input:focus-visible + .ant-checkbox-inner {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+
+.admin-plans .ant-alert .ant-btn {
+    margin-inline-start: .5rem;
+}
+
+/* Use the system foreground on the light footer, even on buttons with white text. */
+.admin-plans #page-container dialog :is(.ant-modal-footer, .plan-buttons) .ant-btn:focus-visible {
+    outline-color: CanvasText;
+}

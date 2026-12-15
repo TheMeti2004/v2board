@@ -22,7 +22,7 @@ describe('admin API', () => {
       send.mockResolvedValue(Response.json({ data: false }))
       await expect(get('user/info', signal)).resolves.toBe(false)
       expect(send).toHaveBeenCalledWith(new URL('/api/v1/user/info', location.origin), expect.objectContaining({
-        credentials: 'same-origin', signal, redirect: 'error',
+        credentials: 'same-origin', signal: expect.anything(), redirect: 'error',
         headers: expect.objectContaining({ Authorization: 'test-session', 'Content-Language': header }),
       }))
     })

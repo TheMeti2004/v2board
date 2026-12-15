@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { HttpError } from '../shared/http'
+import { expired } from './pages/Plans/usePlanActions'
 import { AdminLayout } from './layout/AdminLayout'
 import { Plans } from './pages/Plans'
 import { fetchPlans, type PlanState } from './pages/Plans/planApi'
@@ -18,10 +18,7 @@ function Preview() {
         }).catch((error: unknown) => {
             if (signal.aborted) return
             controller.abort()
-            if (error instanceof HttpError && (error.status === 401 || error.status === 403)) {
-                window.location.replace('#/login')
-                return
-            }
+            if (expired(error)) return
             setState({ status: 'error' })
         })
         return () => controller.abort()
@@ -46,5 +43,17 @@ export function mount() {
     document.head.appendChild(stylesheet)
     document.documentElement.classList.add('admin-plans')
     const app = createRoot(root)
+    const leaveSession = () => {
+        window.removeEventListener('admin:session-ended', leaveSession)
+        const url = new URL(location.href)
+        url.hash = '#/login'
+        root.hidden = true
+        app.unmount()
+        location.replace(url.href)
+    }
+    window.addEventListener('admin:session-ended', leaveSession)
+    window.addEventListener('storage', event => {
+        if (event.key === 'authorization' || event.key === null) leaveSession()
+    })
     flushSync(() => app.render(<Preview />))
 }

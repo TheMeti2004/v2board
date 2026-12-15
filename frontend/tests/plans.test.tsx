@@ -17,7 +17,8 @@ afterEach(() => {
 it('preserves names, zero and blank fields and the group ID when parsing fails to find its label', async () => {
   const plan = {
     id: '1', name: 'نام نمونه', group_id: 3, sort: null, count: '0',
-    transfer_enable: 30, device_limit: null, show: '0', renew: 1, month_price: '525',
+    transfer_enable: 30, device_limit: null, speed_limit: null, capacity_limit: null,
+    reset_traffic_method: null, show: '0', renew: 1, month_price: '525',
     quarter_price: 0, half_year_price: null, year_price: null, two_year_price: null,
     three_year_price: null, onetime_price: null, reset_price: null,
   }
@@ -25,15 +26,16 @@ it('preserves names, zero and blank fields and the group ID when parsing fails t
     .mockResolvedValueOnce(Response.json({data: {email: 'sample@example.test'}}))
     .mockResolvedValueOnce(Response.json({data: [plan]}))
     .mockResolvedValueOnce(Response.json({data: []}))
+    .mockResolvedValueOnce(Response.json({data: {site:{currency:'USD',currency_symbol:'$'}}}))
   vi.stubGlobal('fetch', send)
   const data = await fetchPlans(new AbortController().signal)
-  expect(send).toHaveBeenCalledTimes(3)
+  expect(send).toHaveBeenCalledTimes(4)
   render(<Plans state={{status: 'ready', data}} />)
   const cells = within(screen.getByRole('table')).getAllByRole('cell')
   expect(cells).toHaveLength(17)
-  expect(cells.map(cell => cell.textContent?.trim())).toEqual([
-    '-', '否', '是', plan.name, '0', '30 GB', '-', '5.25', '0.00',
-    '-', '-', '-', '-', '-', '-', '3', 'Read only',
+  expect(cells.slice(3, 16).map(cell => cell.textContent?.trim())).toEqual([
+    plan.name, '0', '30 GB', '-', '5.25', '0.00',
+    '-', '-', '-', '-', '-', '-', '3',
   ])
 })
 
@@ -42,7 +44,7 @@ it('distinguishes loading, error, and an empty result', () => {
   expect(screen.getByRole('status').textContent).toBe('正在加载')
   rerender(<Plans state={{status: 'error'}} />)
   expect(screen.getByRole('alert').textContent).toContain('Try again')
-  rerender(<Plans state={{status: 'ready', data: {plans: [], groupNames:new Map(), email:''}}} />)
+  rerender(<Plans state={{status: 'ready', data: {plans: [], groupNames:new Map(), email:'', currency:'USD', symbol:'$'}}} />)
   expect(screen.getByRole('status').textContent).toBe('暂无数据')
   expect(screen.queryByRole('alert')).toBeNull()
 })

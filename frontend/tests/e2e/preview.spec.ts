@@ -1,38 +1,7 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { isolate, legacy, link, origin, preview, rows, signIn, state } from './session'
 
-const origin = 'http://127.0.0.1:18080'
-const preview = '/test-admin?ui=preview#/plan'
-const legacy = '/test-admin?ui=legacy#/plan'
-const link = (page: Page) => page.getByTestId('exit-preview')
-const rows = (page: Page) => page.locator('.ant-table-scroll .ant-table-body tbody tr')
-
-async function state(request: APIRequestContext) {
-  const data = await (await request.get('/__e2e', { maxRedirects: 0 })).json()
-  if (!process.env.E2E_RUN || data.run !== process.env.E2E_RUN) throw Error('Wrong test stack')
-  return data
-}
-
-async function signIn(request: APIRequestContext, page: Page) {
-  await state(request)
-  const response = await request.post('/api/v1/passport/auth/login', {
-    maxRedirects: 0, form: { email: 'sample0@example.test', password: process.env.E2E_PASSWORD! },
-  })
-  expect(response.status()).toBe(200)
-  const { data } = await response.json()
-  expect(typeof data.auth_data).toBe('string')
-  await page.context().addInitScript(token => {
-    if (location.origin === 'http://127.0.0.1:18080' && !localStorage.getItem('authorization')) {
-      localStorage.setItem('authorization', token)
-    }
-  }, data.auth_data)
-  return data.auth_data as string
-}
-
-test.beforeEach(async ({ page }) => {
-  await page.context().route('**/*', route =>
-    new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
-  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00Z'))
-})
+test.beforeEach(isolate)
 
 test('starts with the same independent data and renders the real plan table', async ({ request, page }) => {
   const data = await state(request)

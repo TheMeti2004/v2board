@@ -1,0 +1,52 @@
+.user-dashboard {
+  --usage-height: .375rem;
+  --notice-width: 520px;
+  --confirmation-width: 416px;
+  --subscription-width: 300px;
+  overflow-wrap: anywhere;
+}
+.user-dashboard .progress { height: var(--usage-height) }
+.user-dashboard .dashboard-inline {
+  color: inherit;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.user-dashboard :where(.v2board-shortcuts-item, .item___yrtOv) {
+  width: 100%;
+  color: inherit;
+  font-weight: inherit;
+  text-align: start;
+  border-inline: 0;
+  border-top: 0;
+  background-color: transparent;
+}
+.user-dashboard .v2board-shortcuts-item { display: block; padding-inline-end: 4rem }
+.user-dashboard .v2board-shortcuts-item:disabled { opacity: .5; cursor: default }
+[dir=rtl] .user-dashboard .v2board-shortcuts-item i { right: auto; left: 1.25rem }
+.user-dashboard :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: -2px }
+.user-dashboard .slick-dots button:focus-visible { outline-color: white; outline-offset: 2px }
+.user-dashboard .dashboard-dialog {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  text-align: inherit;
+  overscroll-behavior: contain;
+}
+.user-dashboard .dashboard-dialog::backdrop { background: transparent }
+.dashboard-dialog .ant-modal { width: var(--notice-width); text-align: start }
+.dashboard-dialog .ant-modal-confirm { width: var(--confirmation-width) }
+.dashboard-dialog.ant-modal-centered { text-align: center }
+.dashboard-dialog.ant-modal-centered .ant-modal { width: var(--subscription-width); text-align: start }
+.dashboard-dialog.dashboard-sheet[open] { display: flex; flex-direction: column }
+.dashboard-dialog.dashboard-sheet .ant-modal { top: 0; width: 100%; max-width: none; padding: 0; margin: auto 0 0 }
+.dashboard-dialog .ant-modal-title { padding-inline-end: 2rem }
+.dashboard-dialog .ant-modal-close { right: auto; inset-inline-end: 0 }
+.dashboard-dialog .ant-btn-block { white-space: normal; height: auto; padding-block: .5rem }
+[dir=rtl] .dashboard-dialog .ant-modal-confirm-body > .anticon { float: right; margin-inline: 0 1rem }
+[dir=rtl] .dashboard-dialog .ant-modal-confirm-body .ant-modal-confirm-content { margin: .5rem 2.375rem 0 0 }
+[dir=rtl] .dashboard-dialog .ant-modal-confirm-btns { float: left }
+[dir=rtl] .dashboard-dialog .ant-modal-confirm-btns button + button { margin-inline: .5rem 0 }

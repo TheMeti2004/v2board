@@ -6,13 +6,15 @@ export class HttpError extends Error {
 
 // Callers narrow the response to the data type expected by their own page.
 export async function send(path: string, signal?: AbortSignal, body?: object,
-  authorization = localStorage.getItem('authorization')): Promise<Response> {
+  authorization = localStorage.getItem('authorization'), userLocale?: string): Promise<Response> {
   const url = new URL('/api/v1/' + path, location.origin)
   if (url.origin !== location.origin || !url.pathname.startsWith('/api/v1/')) {
     throw new TypeError('Invalid API path')
   }
 
-  if (!authorization && path !== 'passport/auth/login' && !path.startsWith('passport/auth/token2Login?verify=')) throw new HttpError(401)
+  const guest = !!userLocale && ['guest/comm/config', 'passport/auth/register', 'passport/auth/forget',
+    'passport/comm/sendEmailVerify'].includes(url.pathname.slice('/api/v1/'.length))
+  if (!guest && !authorization && path !== 'passport/auth/login' && !path.startsWith('passport/auth/token2Login?verify=')) throw new HttpError(401)
   const response = await fetch(url, {
     method: body ? 'POST' : 'GET',
     body: body ? JSON.stringify(body) : undefined,
@@ -24,7 +26,7 @@ export async function send(path: string, signal?: AbortSignal, body?: object,
       ...(body && { 'Content-Type': 'application/json' }),
       Accept: 'application/json',
       ...(authorization && { Authorization: authorization }),
-      'Content-Language': window.adminI18n.locale === 'zh-CN' ? 'zh-CN' : 'en-US',
+      'Content-Language': userLocale ?? (window.adminI18n.locale === 'zh-CN' ? 'zh-CN' : 'en-US'),
     },
   })
   if (!response.ok) {

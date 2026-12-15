@@ -41,7 +41,7 @@
 <script src="/assets/admin/i18n/en-US.js?v={{filemtime(public_path('assets/admin/i18n/en-US.js'))}}"></script>
 <script src="/assets/admin/i18n/fa-IR.js?v={{filemtime(public_path('assets/admin/i18n/fa-IR.js'))}}"></script>
 @php
-    $preview = \App\Support\AdminPreview::assets();
+    $preview = \App\Support\FrontendPreview::assets('admin');
     $legacyScripts = [
         '/assets/admin/vendors.async.js?v=' . $version,
         '/assets/admin/components.async.js?v=' . $version,

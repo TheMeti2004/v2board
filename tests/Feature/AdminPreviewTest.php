@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Support\AdminPreview;
+use App\Support\FrontendPreview;
 use Tests\TestCase;
 
 class AdminPreviewTest extends TestCase
@@ -12,14 +12,27 @@ class AdminPreviewTest extends TestCase
         request()->query->set('ui', 'preview');
         foreach (['legacy', 'new', 'unknown'] as $setting) {
             config(['frontend.admin' => $setting]);
-            $this->assertNull(AdminPreview::assets());
+            $this->assertNull(FrontendPreview::assets('admin'));
         }
         config(['frontend.admin' => 'preview']);
         request()->query->remove('ui');
-        $this->assertNull(AdminPreview::assets());
+        $this->assertNull(FrontendPreview::assets('admin'));
         request()->query->set('ui', 'preview');
         $this->app->instance('env', 'production');
-        $this->assertNull(AdminPreview::assets());
+        $this->assertNull(FrontendPreview::assets('admin'));
+    }
+
+    public function testUserPreviewIsIndependentAndRestricted()
+    {
+        request()->query->set('ui', 'preview');
+        config(['frontend.admin' => 'preview', 'frontend.user' => 'legacy']);
+        $this->assertNull(FrontendPreview::assets('user'));
+        config(['frontend.user' => 'preview']);
+        request()->query->remove('ui');
+        $this->assertNull(FrontendPreview::assets('user'));
+        request()->query->set('ui', 'preview');
+        $this->app->instance('env', 'production');
+        $this->assertNull(FrontendPreview::assets('user'));
     }
 
     public function testIncompleteBuildFallsBackToLegacy()
@@ -33,21 +46,21 @@ class AdminPreviewTest extends TestCase
         ];
         try {
             mkdir($base);
-            $this->assertNull(AdminPreview::manifest($base));
+            $this->assertNull(FrontendPreview::manifest($base, 'admin'));
             file_put_contents("$base/manifest.json", '{');
-            $this->assertNull(AdminPreview::manifest($base));
+            $this->assertNull(FrontendPreview::manifest($base, 'admin'));
             file_put_contents("$base/manifest.json", json_encode($manifest));
             foreach ($files as $file) {
-                $this->assertNull(AdminPreview::manifest($base));
+                $this->assertNull(FrontendPreview::manifest($base, 'admin'));
                 mkdir($base . '/' . dirname($file));
                 file_put_contents("$base/$file", '/* test */');
             }
             $this->assertSame([
                 'entry' => '/build/v2board/admin/entry.js', 'css' => ['/build/v2board/assets/entry.css'],
-            ], AdminPreview::manifest($base));
+            ], FrontendPreview::manifest($base, 'admin'));
             $manifest['client']['file'] = 'shared/../admin/entry.js';
             file_put_contents("$base/manifest.json", json_encode($manifest));
-            $this->assertNull(AdminPreview::manifest($base));
+            $this->assertNull(FrontendPreview::manifest($base, 'admin'));
         } finally {
             foreach ($files as $file) {
                 if (is_file("$base/$file")) unlink("$base/$file");

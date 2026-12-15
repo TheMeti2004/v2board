@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { legacy, origin, preview, signIn } from './session'
+import { customer, legacy as userLegacy, preview as userPreview } from './customer'
 
 // The same ready signal is used for both implementations of each page.
 const routes = [
@@ -23,6 +24,14 @@ const routes = [
   ['A17','/queue','.block-header','Overview'],
   ['A18','/server/route','.ant-table-placeholder',''],
   ['A19','/server/manage','.ant-table-placeholder',''],
+  ['U01','/login','input[type=password]',''],
+  ['U02','/','input[type=password]',''],
+  ['U03','/register','input[type=password]',''],
+  ['U04','/forgetpassword','input[type=password]',''],
+  ['U05','/dashboard','.progress',''],
+  ['U06','/profile','input[type=password]',''],
+  ['U07','/node','.alert-dark',''],
+  ['U08','/traffic','.ant-table-placeholder',''],
 ] as const
 
 // Playwright routing turns off the HTTP cache. The test proxy enforces same-origin CSP.
@@ -32,6 +41,7 @@ for (const [id, route, target, content] of routes) {
     for (let run = 1; run <= 3; run++) {
       const order = run % 2 ? [legacy, preview] : [preview, legacy]
       for (const path of order) {
+        const user = id.startsWith('U')
         const context = await browser.newContext({ baseURL:origin, serviceWorkers:'block', viewport:{width:1440,height:900} })
         try {
           const unexpected: string[] = []
@@ -47,17 +57,22 @@ for (const [id, route, target, content] of routes) {
             if (new URL(r.url()).origin !== origin) unexpected.push('external response')
           })
           const page = await context.newPage()
+          if (user) await page.addInitScript(() => {
+            if (location.origin === 'http://127.0.0.1:18080') localStorage.setItem('umi_locale','en-US')
+          })
           let documents = 0
           page.on('request', request => {
             if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents++
           })
-          if (id !== 'A02' && id !== 'A03') await signIn(request, page)
+          if (user) {
+            if (id >= 'U05') await customer(request,page)
+          } else if (id !== 'A02' && id !== 'A03') await signIn(request, page)
           for (const cache of ['cold','warm']) {
             if (cache === 'warm') await page.goto('about:blank')
             // A legacy redirect can replace the document and reset performance.now() in the tab.
             documents = 0
             const start = performance.now()
-            await page.goto(path.replace('/plan',route))
+            await page.goto(user ? (path === legacy ? userLegacy : userPreview) + route.slice(1) : path.replace('/plan',route))
             await page.waitForFunction(([selector, text]) => Array.from(document.querySelectorAll(selector!))
               .some(node => node.textContent?.includes(text!) && node.getBoundingClientRect().width),[target,content])
             const sample = await page.evaluate(async () => {
@@ -75,7 +90,7 @@ for (const [id, route, target, content] of routes) {
               return { documentMs: Math.round(performance.now()), js: assets('.js'), css: assets('.css') }
             })
             const readyMs = Math.round(performance.now() - start)
-            if (run === 1 && cache === 'cold' && id !== 'plan' && path === legacy) {
+            if (!user && run === 1 && cache === 'cold' && id !== 'plan' && path === legacy) {
               const phase = id >= 'A12' ? 'P4' : 'P3'
               await page.screenshot({path:'test-results/'+phase+'-'+id+'-legacy.png',animations:'disabled'})
             }

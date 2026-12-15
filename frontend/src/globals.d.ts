@@ -1,6 +1,9 @@
 interface Window {
   settings: {
     title: string
+    description?: string
+    homepage?: string
+    i18n?: Record<string, Record<string, string>>
     secure_path: string
     version: string
     logo: string

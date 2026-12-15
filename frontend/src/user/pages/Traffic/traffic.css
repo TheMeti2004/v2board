@@ -1,0 +1,52 @@
+.user-traffic .ant-table {
+  --traffic-divider: #e8e8e8;
+  border-top: 1px solid var(--traffic-divider);
+}
+.user-traffic .ant-table-scroll table {
+  --traffic-table-width: 800px;
+  width: var(--traffic-table-width);
+  text-align: end;
+}
+.user-traffic .ant-table-thead > tr > th { text-align: end }
+.user-traffic .ant-table tr > :first-child,
+.user-traffic .ant-tooltip-inner { text-align: start }
+.user-traffic .ant-table tr > :last-child {
+  position: sticky;
+  inset-inline-end: 0;
+  background-color: inherit;
+}
+.user-traffic .ant-table td { white-space: nowrap }
+.user-traffic .ant-empty-description { color:var(--gray-dark, #343a40) }
+@media (max-width:855px), (min-width:992px) and (max-width:1105px) {
+  .user-traffic .ant-table tr > :last-child { box-shadow:-.375rem 0 .375rem -.25rem #0002 }
+  [dir=rtl] .user-traffic .ant-table tr > :last-child { box-shadow:.375rem 0 .375rem -.25rem #0002 }
+}
+.user-traffic .ant-tag {
+  --traffic-rate-width: 60px;
+  min-width: var(--traffic-rate-width);
+}
+[dir=rtl] .user-traffic .ant-tag { margin: 0 0 0 .5rem }
+.user-traffic .ant-table button {
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  white-space: nowrap;
+  cursor: help;
+}
+.user-traffic :focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
+.user-traffic .ant-table-body:focus-visible { outline-offset: -2px }
+.user-traffic .ant-tooltip[popover] {
+  display: none;
+  position: fixed;
+  inset: auto;
+  border: 0;
+  margin: 0;
+  overflow: visible;
+  background: transparent;
+  font-family: inherit;
+  font-weight: normal;
+  white-space: normal;
+}
+.user-traffic .ant-tooltip[popover]:popover-open { display: block }

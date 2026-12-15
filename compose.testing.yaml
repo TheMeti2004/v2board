@@ -23,7 +23,7 @@ x-test-app: &test-app
     APP_URL: http://127.0.0.1:18080
     APP_KEY: ${E2E_APP_KEY:?Start with npm run test:e2e}
     ADMIN_UI: preview
-    USER_UI: legacy
+    USER_UI: preview
     DB_CONNECTION: mysql
     DB_HOST: test-mysql
     DB_DATABASE: v2board_e2e

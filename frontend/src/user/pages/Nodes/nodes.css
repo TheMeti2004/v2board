@@ -1,0 +1,39 @@
+.user-nodes .ant-table-scroll table {
+  --node-table-width: 900px;
+  width: var(--node-table-width);
+  text-align: start;
+}
+.user-nodes .ant-table-thead > tr > th,
+.user-nodes .ant-tooltip-inner { text-align: start }
+.user-nodes .ant-table-tbody > tr > td { overflow-wrap: anywhere }
+.user-nodes .user-node-rate {
+  --node-rate-width: 60px;
+  min-width: var(--node-rate-width);
+}
+[dir=rtl] .user-nodes .ant-tag { margin: 0 0 0 .5rem }
+.user-nodes .user-node-help {
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  white-space: nowrap;
+  cursor: help;
+}
+.user-nodes :focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
+.user-nodes .ant-table-body:focus-visible { outline-offset: -2px }
+.user-nodes .ant-tooltip[popover] {
+  display: none;
+  position: fixed;
+  inset: auto;
+  border: 0;
+  margin: 0;
+  overflow: visible;
+  background: transparent;
+  font-family: inherit;
+  font-weight: normal;
+}
+.user-nodes .ant-tooltip[popover]:popover-open { display: block }
+@media (prefers-reduced-motion: reduce) {
+  .user-nodes .ant-badge-status-processing::after { animation: none }
+}

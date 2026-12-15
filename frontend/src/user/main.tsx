@@ -1,9 +1,81 @@
+import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import type { ReactNode } from 'react'
+import { get, userError } from './api'
+import { locale, rtl, t } from './i18n'
+import { AccountContext, type Account } from './layout/Account'
+import { darkMode, isDark, UserLayout } from './layout/UserLayout'
+import { Entry } from './pages/Entry'
+import { ForgetPassword } from './pages/ForgetPassword'
+import { Login } from './pages/Login'
+import { Register } from './pages/Register'
+import { hasSession, loginTarget } from './session'
+import { customerPage } from './routes'
+import './user.css'
 
-// Build the separate customer entry now. Its Blade template still loads only the original app.
-export function mount(container: HTMLElement, app: ReactNode) {
-  const root = createRoot(container)
-  root.render(app)
-  return () => root.unmount()
+function PrivatePage({path}: {path:string}) {
+  const [account,setAccount] = useState<Account>()
+  const [error,setError] = useState('')
+  useEffect(() => {
+    if (!hasSession()) {
+      location.replace(loginTarget(location.hash.slice(1)))
+      return
+    }
+    const controller = new AbortController()
+    const {signal} = controller
+    get<Account>('user/info',signal).then(data => {
+      if (!data || !data.email) throw Error('Missing account')
+      if (!signal.aborted) setAccount(data)
+    }).catch(reason => {
+      if (!signal.aborted) setError(userError(reason))
+    })
+    return () => controller.abort()
+  },[path])
+
+  if (error) return <div role="alert" className="alert alert-danger">{error}
+    <button className="btn btn-link" onClick={() => location.reload()}>{t('retry')}</button></div>
+  if (!account) return <div role="status" className="spinner-grow text-primary m-4"><span className="sr-only">{t('loading')}</span></div>
+  return <AccountContext.Provider value={account}>
+    <UserLayout path={path}>{customerPage(path)}</UserLayout>
+  </AccountContext.Provider>
+}
+
+function Route({hash}: {hash:string}) {
+  const path = hash.split('?')[0]!.slice(1).replace(/\/$/, '') || '/'
+  switch (path) {
+    case '/': return <Entry />
+    case '/login': return <Login />
+    case '/register': return <Register />
+    case '/forgetpassword': return <ForgetPassword />
+    default: return <PrivatePage path={path} />
+  }
+}
+
+export function mount() {
+  const root = createRoot(document.getElementById('root')!)
+  document.documentElement.lang = locale
+  document.documentElement.dir = rtl ? 'rtl' : 'ltr'
+  localStorage.setItem('umi_locale',locale)
+  if (isDark()) darkMode(true)
+  function clear() { flushSync(() => root.render(null)) }
+  function navigate() {
+    // The preview loader accepts both #dashboard and #/dashboard.
+    const hash = location.hash.replace(/^#\/*/, '#/')
+    if (hash !== location.hash) history.replaceState(history.state, '', hash)
+    window.scrollTo(0,0)
+    root.render(<Route key={hash} hash={hash} />)
+  }
+  window.addEventListener('user:navigate',navigate)
+  window.addEventListener('user:logout',event => {
+    clear()
+    if (location.hash === (event as CustomEvent<string>).detail) navigate()
+  })
+  window.addEventListener('storage',event => {
+    if (event.storageArea !== localStorage || (event.key && event.key !== 'authorization')) return
+    clear()
+    sessionStorage.removeItem('v2board:profile:pending-deposit')
+    navigate()
+  })
+  window.addEventListener('pageshow', event => { if (event.persisted) { clear(); navigate() } })
+  navigate()
 }

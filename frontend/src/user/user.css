@@ -1,0 +1,34 @@
+/* Extend the default theme only inside the customer preview. */
+#main-container dialog:not([open]) { display:none!important }
+#main-container dialog.ant-modal-mask::backdrop { background:transparent }
+.user-auth-links .ant-divider-vertical { border-inline-start:1px solid currentColor }
+[dir=rtl] .user-auth .btn i.mr-1 { margin-right:0!important; margin-left:.25rem }
+.user-auth { width:100%; max-width:450px; margin:auto }
+.user-auth > div > .block { box-shadow:0 .5rem 2rem #0000000d }
+.user-auth-links,.user-tools,.user-header-start,.user-language { display:flex; align-items:center }
+.user-auth-links { gap:.5rem; justify-content:space-between; flex-wrap:wrap }
+.user-language { position:relative; margin-bottom:0; gap:.25rem; flex-shrink:0; font-weight:400 }
+.user-language select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+.user-language:focus-within { outline:2px solid currentColor; outline-offset:2px }
+.user-header-start,.user-language { min-width:0 }
+.user-header-start .v2board-container-title,.user-email { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.user-email { max-width:24vw; vertical-align:middle }
+.user-tools { flex-shrink:0 }
+.user-tools .btn { white-space:nowrap }
+.user-auth .form-row .btn { overflow-wrap:anywhere; white-space:normal }
+.user-auth input:not([type=checkbox]) { direction:ltr; text-align:start }
+[dir=rtl] .user-auth :is(input,textarea)::placeholder { text-align:right; direction:rtl }
+[dir=rtl] .user-auth-links,[dir=rtl] .user-tools .dropdown-item,[dir=rtl] #main-container { text-align:right!important }
+[dir=rtl] #sidebar { text-align:right }
+[dir=rtl] .nav-main-link-icon { margin-left:.625rem; margin-right:0 }
+[dir=rtl] .user-tools .dropdown-menu { left:0; right:auto }
+[dir=rtl] #main-container .ant-modal-close { left:0; right:auto }
+[dir=rtl] #main-container .ant-modal-footer { text-align:left }
+[dir=rtl] #main-container .ant-modal-confirm .ant-modal-confirm-btns { float:left }
+[dir=rtl] #main-container .ant-modal-confirm-btns button + button { margin-right:.5rem; margin-left:0 }
+[dir=rtl] .user-tools .mr-1,[dir=rtl] .user-header-start .mr-1 { margin-left:.25rem!important; margin-right:0!important }
+[dir=rtl] .user-email { margin-right:.25rem; margin-left:0!important }
+@media (max-width:575px) {
+  .user-tools .btn { padding-inline:.5rem }
+  .user-auth-links .ant-divider-vertical { margin-inline:.25rem }
+}

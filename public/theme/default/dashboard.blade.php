@@ -56,11 +56,16 @@
 <body>
 <div id="root"></div>
 {!! $theme_config['custom_html'] !!}
+@php ($preview = $theme === 'default' ? \App\Support\FrontendPreview::assets('user') : null)
+@if ($preview)
+    @include('partials.user-preview')
+@else
 <script src="/theme/{{$theme}}/assets/vendors.async.js?v={{$version}}"></script>
 <script src="/theme/{{$theme}}/assets/components.async.js?v={{$version}}"></script>
 <script src="/theme/{{$theme}}/assets/umi.js?v={{$version}}"></script>
 @if (file_exists(public_path("/theme/{$theme}/assets/custom.js")))
     <script src="/theme/{{$theme}}/assets/custom.js?v={{$version}}"></script>
+@endif
 @endif
 </body>
 

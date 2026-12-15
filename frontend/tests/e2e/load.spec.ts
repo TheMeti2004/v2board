@@ -15,6 +15,14 @@ const routes = [
   ['A09','/knowledge','.ant-table-placeholder',''],
   ['A10','/ticket','tbody','Demo ticket'],
   ['A11','/ticket/1','main, .js-chat-messages','Sample question'],
+  ['A12','/coupon','.ant-table-placeholder',''],
+  ['A13','/giftcard','.ant-table-placeholder',''],
+  ['A14','/config/system','.form-control',''],
+  ['A15','/config/theme','.bg-image.bg-primary',''],
+  ['A16','/config/payment','.ant-table-placeholder',''],
+  ['A17','/queue','.block-header','Overview'],
+  ['A18','/server/route','.ant-table-placeholder',''],
+  ['A19','/server/manage','.ant-table-placeholder',''],
 ] as const
 
 // Playwright routing turns off the HTTP cache. The test proxy enforces same-origin CSP.
@@ -28,7 +36,15 @@ for (const [id, route, target, content] of routes) {
         try {
           const unexpected: string[] = []
           context.on('request', r => {
-            if (new URL(r.url()).origin !== origin) unexpected.push(r.resourceType())
+            const url = new URL(r.url())
+            // The old A15 bundle hardcodes this photo. The gateway CSP blocks it
+            // before transfer. Fail for any other origin or any external response.
+            if (id === 'A15' && path === legacy && r.resourceType() === 'image' &&
+              url.origin === 'https://images.unsplash.com' && url.pathname === '/photo-1567095761054-7a02e69e5c43') return
+            if (url.origin !== origin) unexpected.push(r.resourceType())
+          })
+          context.on('response', r => {
+            if (new URL(r.url()).origin !== origin) unexpected.push('external response')
           })
           const page = await context.newPage()
           let documents = 0
@@ -60,7 +76,8 @@ for (const [id, route, target, content] of routes) {
             })
             const readyMs = Math.round(performance.now() - start)
             if (run === 1 && cache === 'cold' && id !== 'plan' && path === legacy) {
-              await page.screenshot({path:'test-results/P3-'+id+'-legacy.png',animations:'disabled'})
+              const phase = id >= 'A12' ? 'P4' : 'P3'
+              await page.screenshot({path:'test-results/'+phase+'-'+id+'-legacy.png',animations:'disabled'})
             }
             expect(unexpected).toEqual([])
             expect(sample.js.bytes).toBeGreaterThan(0)

@@ -22,7 +22,25 @@ export function goFiltered(path: string, filters: Filter[]) {
     location.hash = '#' + path + query
 }
 
+export function EmptyTable() {
+    const { t } = window.adminI18n
+    return <div className="ant-table-placeholder" role="status">
+        <div className="ant-empty ant-empty-normal">
+            <div className="ant-empty-image" aria-hidden="true">
+                <svg viewBox="0 0 64 40" width="64" fill="none">
+                    <ellipse cx="32" cy="33" rx="31" ry="7" fill="currentColor" opacity=".15" />
+                    <path d="M10 14 20 2Q21 1 24 1H40Q43 1 44 2L54 14V31Q54 35 50 35H14Q10 35 10 31Z"
+                        stroke="currentColor" fill="white" />
+                    <path d="M10 14H20Q22 14 23 17T27 20H37Q40 20 41 17T44 14H54" stroke="currentColor" />
+                </svg>
+            </div>
+            <p className="ant-empty-description">{t('暂无数据')}</p>
+        </div>
+    </div>
+}
+
 interface PagerProps {
+    pageSizes?: number[]
     compact?: boolean
     current: number
     total: number
@@ -30,7 +48,7 @@ interface PagerProps {
     onChange: (page: number, size: number) => void
 }
 
-export function Pager({ current, pageSize, total, onChange, compact }: PagerProps) {
+export function Pager({ current, pageSize, total, onChange, compact, pageSizes }: PagerProps) {
     const pages = Math.max(1, Math.ceil(total / pageSize))
     const start = Math.max(1, Math.min(pages - 4, current - 2))
     const shown = Array.from({ length: Math.min(5, pages) }, (_, n) => start + n)
@@ -55,10 +73,10 @@ export function Pager({ current, pageSize, total, onChange, compact }: PagerProp
                 <button type="button" className="ant-btn px-2" disabled={current >= pages}
                     aria-label={tr('Next','بعدی','下一页')} onClick={() => onChange(current + 1, pageSize)}>›</button>
             </li>
-            {!compact && <li>
+            {(!compact || pageSizes) && <li>
                 <select className="ant-input" aria-label={tr('Page size','تعداد در صفحه','每页条数')}
                     value={pageSize} onChange={event => onChange(1, Number(event.target.value))}>
-                    {[10, 20, 50, 100, 150].map(size =>
+                    {(pageSizes ?? [10, 20, 50, 100, 150]).map(size =>
                         <option key={size} value={size}>{size} / {tr('page','صفحه','页')}</option>)}
                 </select>
             </li>}

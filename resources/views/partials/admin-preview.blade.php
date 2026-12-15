@@ -1,7 +1,7 @@
 <script>
 (function () {
     const assets = @json($preview);
-    const inPreview = () => /^(?:#\/?|#\/(?:login|plan|server\/group|user|order|dashboard|notice|knowledge|ticket(?:\/\d+)?)\/?)?(?:\?|$)/.test(location.hash);
+    const inPreview = () => /^(?:#\/?|#\/(?:login|plan|coupon|giftcard|queue|config\/(?:payment|system|theme)|server\/(?:group|manage|route)|user|order|dashboard|notice|knowledge|ticket(?:\/\d+)?)\/?)?(?:\?|$)/.test(location.hash);
     const preview = inPreview();
     let leaving = false;
 

@@ -1,0 +1,197 @@
+.nodes .plan-toolbar,
+.nodes .node-order {
+    gap: .5rem;
+}
+
+.nodes .node-order {
+    margin-inline-start: auto;
+}
+
+.nodes .node-search {
+    --node-search-width: 200px;
+    width: var(--node-search-width);
+    max-width: 100%;
+}
+
+.nodes .ant-table-body {
+    scroll-padding-inline-end: 8rem;
+}
+
+.nodes .ant-table-scroll .node-table {
+    --node-table-width: 1300px;
+    width: var(--node-table-width);
+    min-width: 100%;
+}
+
+.nodes .node-id {
+    --node-id-width: 150px;
+    width: var(--node-id-width);
+}
+
+.nodes .node-users,
+.nodes .node-handle {
+    --node-users-width: 130px;
+    width: var(--node-users-width);
+}
+
+.nodes .node-actions {
+    --node-actions-width: 100px;
+    width: var(--node-actions-width);
+}
+
+.nodes .node-filter {
+    float: inline-end;
+    font-size: .75rem;
+}
+
+.nodes .plan-link:not(.ant-btn-link) {
+    color: inherit;
+    text-align: start;
+}
+
+.nodes .node-table tr.child_node,
+.nodes bdi {
+    overflow-wrap: anywhere;
+}
+
+.nodes .plan-row-menu {
+    max-height: 100dvh;
+    max-width: 100vw;
+    overflow-y: auto;
+}
+
+.nodes .plan-row-menu .ant-tag {
+    margin: 0;
+}
+
+.nodes .admin-modal {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.admin-preview .nodes dialog.records-drawer {
+    --node-drawer-width: 500px;
+    width: min(var(--node-drawer-width), 95vw);
+}
+
+.nodes .form-group > label {
+    margin-inline-end: .5rem;
+}
+
+.nodes .form-group select[multiple] {
+    height: auto;
+}
+
+.nodes .form-group input[type="password"],
+.nodes .form-group textarea {
+    direction: ltr;
+}
+
+.nodes .ant-input-group {
+    direction: ltr;
+}
+
+.nodes .v2board-drawer-action [role="alert"] {
+    flex-basis: 100%;
+}
+
+.nodes .form-group .ant-tag {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.nodes .node-tag-remove {
+    background: transparent;
+    border: 0;
+    padding-inline: .5rem;
+}
+
+@media (max-width: 767.98px) {
+    .nodes .node-search {
+        flex: 1;
+        min-width: 8rem;
+    }
+
+    .nodes .ant-table-scroll .node-table {
+        width: 100%;
+    }
+
+    /* Keep the same filter and sort targets when rotating between list and table. */
+    .nodes .node-table thead {
+        display: block;
+    }
+
+    .nodes .node-table thead tr {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .nodes .node-table thead tr th {
+        flex: 1 0 auto;
+        width: auto;
+        padding: .5rem;
+        text-align: center;
+    }
+
+    .nodes .node-table thead th:not(:has(button)) {
+        display: none;
+    }
+
+    .nodes .node-table .node-filter {
+        margin-inline-start: .5rem;
+        float: none;
+    }
+
+    .nodes .node-table tbody,
+    .nodes .node-table {
+        display: block;
+    }
+
+    .nodes .node-table tbody tr {
+        display: grid;
+        padding: 1rem;
+        border-block-end: 1px solid var(--light);
+        gap: .5rem;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    .nodes .node-table tbody tr > td {
+        padding: 0;
+        border: 0;
+        align-self: center;
+        overflow-wrap: anywhere;
+    }
+
+    .nodes .node-table td:nth-child(3) {
+        grid-area: 1 / 1;
+    }
+
+    .nodes .node-table td:nth-child(2) {
+        grid-area: 1 / 2;
+    }
+
+    .nodes .node-table td:nth-child(4) {
+        grid-area: 2 / 1 / 3 / -1;
+    }
+
+    .nodes .node-table .node-actions {
+        grid-area: 1 / 3;
+        box-shadow: none;
+        position: static;
+        width: auto;
+    }
+
+    .nodes .node-table td:nth-child(7) {
+        grid-column: 1 / -1;
+        grid-row: 4;
+    }
+
+    .nodes .node-table td:nth-child(7):empty {
+        display: none;
+    }
+
+    .nodes .record-pager {
+        padding: .5rem;
+    }
+}

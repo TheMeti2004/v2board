@@ -48,7 +48,13 @@ class PaymentController extends Controller
 
     public function getPaymentForm(Request $request)
     {
-        $paymentService = new PaymentService($request->input('payment'), $request->input('id'));
+        $method = $request->input('payment');
+        $id = $request->input('id');
+        // Editing another method must start with its own defaults.
+        if ($id && !Payment::where('id', $id)->where('payment', $method)->exists()) {
+            $id = null;
+        }
+        $paymentService = new PaymentService($method, $id);
         return response([
             'data' => $paymentService->form()
         ]);
@@ -76,7 +82,7 @@ class PaymentController extends Controller
             'payment' => 'required',
             'config' => 'required',
             'notify_domain' => 'nullable|url',
-            'handling_fee_fixed' => 'nullable|integer',
+            'handling_fee_fixed' => 'nullable|integer|min:0',
             'handling_fee_percent' => 'nullable|numeric|between:0.1,100'
         ], [
             'name.required' => '显示名称不能为空',

@@ -113,9 +113,14 @@ class ConfigSave extends FormRequest
     public function rules()
     {
         $rules = self::RULES;
+        // A time-limited subscription link needs a nonzero interval, even on a partial save.
+        if ((int) $this->input('show_subscribe_method', config('v2board.show_subscribe_method', 0)) === 2) {
+            $current = (int) config('v2board.show_subscribe_expire', 5);
+            $rules['show_subscribe_expire'] = ($current > 0 ? 'sometimes|' : '') . 'required|integer|min:1';
+        }
 
         $rules['deposit_bounus'][] = function ($attribute, $value, $fail) {
-            foreach ($value as $tier) {
+            foreach ((array) $value as $tier) {
                 if (!preg_match('/^\d+(\.\d+)?:\d+(\.\d+)?$/', $tier)) {
                     if($tier == '') {
                         continue;

@@ -1,0 +1,41 @@
+.coupons .ant-table-scroll table {
+    --coupon-table-width: 1050px;
+    width: var(--coupon-table-width);
+    min-width: 100%;
+}
+
+.coupons bdi {
+    overflow-wrap: anywhere;
+}
+
+.coupons button.ant-tag {
+    white-space: normal;
+    cursor: pointer;
+}
+
+.coupons .admin-modal {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.coupons .coupon-dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.coupons .coupon-dates input {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.coupons select[multiple] {
+    height: auto;
+}
+
+.coupons .ant-input-group-addon select {
+    width: auto;
+    max-width: 40vw;
+    border: 0;
+    background: transparent;
+}

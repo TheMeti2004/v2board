@@ -1,0 +1,76 @@
+.system-settings {
+    --setting-space: 1.25rem;
+    --setting-caption-gap: .3125rem;
+    --setting-caption-size: .75rem;
+    --setting-caption-color: #666;
+    --setting-rule: #eee;
+}
+
+.system-settings .ant-tabs-nav-scroll {
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.system-settings .ant-tabs-nav button {
+    border: 0;
+    background: transparent;
+}
+
+.system-settings .ant-tabs-nav button:not(.ant-tabs-tab-active, :hover, :active) {
+    color: inherit;
+}
+
+.system-settings .ant-tabs-tab-arrow-show {
+    top: 0;
+}
+
+.admin-preview #page-container .system-settings .ant-tabs-bar button:focus-visible {
+    outline-offset: -.3125rem;
+}
+
+.system-settings .system-row {
+    padding: var(--setting-space);
+    border-bottom: 1px solid var(--setting-rule);
+}
+
+.system-settings .system-label,
+.system-settings .system-description {
+    margin-bottom: var(--setting-caption-gap);
+}
+
+.system-settings .system-description {
+    font-size: var(--setting-caption-size);
+    color: var(--setting-caption-color);
+    overflow-wrap: anywhere;
+}
+
+.system-settings .system-actions {
+    position: sticky;
+    bottom: 0;
+    padding: 1rem var(--setting-space);
+    gap: .5rem;
+    flex-wrap: wrap;
+    z-index: 3;
+}
+
+.system-settings .system-actions .ant-alert {
+    margin-inline-end: auto;
+}
+
+.admin-preview #page-container .system-settings .ant-btn-primary:focus-visible {
+    outline-color: CanvasText;
+}
+
+[dir="rtl"] .system-settings .ant-tabs-nav .ant-tabs-tab:not(:last-child) {
+    margin-left: 2rem;
+    margin-right: 0;
+}
+
+[dir="rtl"] .system-settings .v2board-config-children {
+    border-right: 12px solid var(--setting-rule);
+    border-left: 0;
+    padding-right: 6px;
+    padding-left: var(--setting-space) !important;
+}
+
+.system-settings .system-label { font-weight: bold; }

@@ -1,0 +1,6 @@
+.queue-status-icon {
+    --queue-icon-size: 6.25rem;
+    font-size: var(--queue-icon-size);
+    inset-inline-end: -.2em;
+    bottom: -.2em;
+}

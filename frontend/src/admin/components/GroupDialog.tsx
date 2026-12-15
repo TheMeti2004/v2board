@@ -15,7 +15,7 @@ interface DialogProps {
 }
 
 interface ModalProps extends DialogProps {
-    kind: 'group' | 'confirm' | 'notice'
+    kind: 'group' | 'confirm' | 'notice' | 'coupon' | 'giftcard' | 'route' | 'payment' | 'node' | 'theme'
     title: string
     children: ReactNode
     submit: string

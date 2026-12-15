@@ -1,0 +1,8 @@
+.server-routes .admin-modal {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.server-routes bdi {
+    overflow-wrap: anywhere;
+}

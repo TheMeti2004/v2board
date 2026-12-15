@@ -1,0 +1,36 @@
+.giftcards .ant-table-scroll table {
+    --giftcard-table-width: 1050px;
+    width: var(--giftcard-table-width);
+    min-width: 100%;
+}
+
+.giftcards bdi {
+    overflow-wrap: anywhere;
+}
+
+.giftcards button.ant-tag {
+    white-space: normal;
+    cursor: pointer;
+}
+
+.giftcards .admin-modal {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.giftcards .ant-input-group-addon select {
+    width: min(10rem, 38vw);
+    height: auto;
+    border: 0;
+    background: transparent;
+}
+
+.giftcards .giftcard-range {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: .5rem;
+}
+
+.giftcards .giftcard-range input {
+    min-width: 0;
+}

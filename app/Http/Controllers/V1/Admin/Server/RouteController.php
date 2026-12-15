@@ -37,12 +37,15 @@ class RouteController extends Controller
         if (($params['action'] ?? '') === 'default_out') {
             $normalizedMatch = [];
         } else {
-            $normalizedMatch = array_filter((array)($params['match'] ?? []));
+            $normalizedMatch = array_values(array_filter($params['match'], static function ($line) {
+                return is_string($line) && trim($line) !== '';
+            }));
+            if (!$normalizedMatch) abort(422, '匹配值不能为空');
         }
         $params['match'] = json_encode($normalizedMatch);
         if ($request->input('id')) {
             try {
-                $route = ServerRoute::find($request->input('id'));
+                $route = ServerRoute::findOrFail($request->input('id'));
                 $route->update($params);
                 return [
                     'data' => true

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\GiftcardGenerate;
 use App\Models\Giftcard;
 use App\Utils\Helper;
+use App\Support\CodeExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -31,11 +32,12 @@ class GiftcardController extends Controller
     public function generate(GiftcardGenerate $request)
     {
         if ($request->input('generate_count')) {
-            $this->multiGenerate($request);
-            return;
+            return $this->multiGenerate($request);
         }
 
         $params = $request->validated();
+        unset($params['generate_count']);
+        if ($request->input('id') && !isset($params['code'])) unset($params['code']);
         if (!$request->input('id')) {
             if (!isset($params['code'])) {
                 $params['code'] = Helper::randomChar(16);
@@ -92,11 +94,13 @@ class GiftcardController extends Controller
             $endTime = date('Y-m-d H:i:s', $giftcard['ended_at']);
             $limitUse = $giftcard['limit_use'] ?? '不限制';
             $createTime = date('Y-m-d H:i:s', $giftcard['created_at']);
-            $data .= "{$giftcard['name']},{$type},{$value},{$startTime},{$endTime},{$limitUse},{$giftcard['code']},{$createTime}\r\n";
+            $data .= CodeExport::row([
+                $giftcard['name'], $type, $value, $startTime, $endTime, $limitUse,
+                $giftcard['code'], $createTime
+            ]);
         }
 
-        // Return the CSV data as a response
-       echo($data);
+        return response($data, 200, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function drop(Request $request)

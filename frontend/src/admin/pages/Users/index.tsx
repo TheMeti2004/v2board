@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { adminDownload, adminGet, adminList, tr } from '../../api'
 import { Pager, goFiltered, readFilters, type Filter } from '../../components/Records'
 import { previewLabels } from '../../locales/preview'
@@ -65,19 +65,27 @@ export function Users() {
         if (JSON.stringify(readFilters()) === JSON.stringify(filter)) refresh({ ...query, filter, current: 1 })
         else goFiltered('/user', filter)
     }
-    async function run(task: () => Promise<void>) {
+    const active = useRef<AbortController | null>(null)
+    useEffect(() => () => active.current?.abort(), [])
+    async function run(task: (signal: AbortSignal) => Promise<void>) {
+        if (active.current) return
+        const controller = new AbortController()
+        active.current = controller
         setBusy(true)
         setNotice('')
         try {
-            await task()
+            await task(controller.signal)
             setNotice(tr('Done', 'انجام شد', '完成'))
         } catch { setNotice(t('请求失败')) }
-        finally { setBusy(false) }
+        finally {
+            active.current = null
+            setBusy(false)
+        }
     }
     function choices(user?: Account): Choice[] {
         if (!user) return [
             { key: 'export', label: ' 导出CSV', icon: 'cloud-download', disabled: dirty,
-                choose: () => run(() => adminDownload('user/dumpCSV', { filter: applied }, 'users.csv')) },
+                choose: () => run(signal => adminDownload('user/dumpCSV', { filter: applied }, 'users.csv', signal)) },
             ...(['sendMail', 'ban', 'allDel'] as const).map((action, index) => ({
                 key: action, label: bulkLabels[action], icon: ['envelope', 'ban', 'trash'][index]!,
                 choose: () => setPanel({ kind: 'bulk', action }), disabled: !canBulk,

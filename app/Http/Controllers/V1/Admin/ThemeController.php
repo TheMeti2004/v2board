@@ -3,9 +3,8 @@
 namespace App\Http\Controllers\V1\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Services\ThemeService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Artisan;
+use App\Support\SettingsFile;
 use Illuminate\Support\Facades\File;
 
 class ThemeController extends Controller
@@ -30,14 +29,11 @@ class ThemeController extends Controller
             $themeConfig = json_decode(File::get($themeConfigFile), true);
             if (!isset($themeConfig['configs']) || !is_array($themeConfig)) continue;
             $themeConfigs[$theme] = $themeConfig;
-            if (config("theme.{$theme}")) continue;
-            $themeService = new ThemeService($theme);
-            $themeService->init();
         }
         return response([
             'data' => [
                 'themes' => $themeConfigs,
-                'active' => config('v2board.frontend_theme', 'v2board')
+                'active' => config('v2board.frontend_theme', 'default')
             ]
         ]);
     }
@@ -47,9 +43,18 @@ class ThemeController extends Controller
         $payload = $request->validate([
             'name' => 'required|in:' . join(',', $this->themes)
         ]);
-        return response([
-            'data' => config("theme.{$payload['name']}")
-        ]);
+        // Listing or opening a theme should not create or overwrite configuration files.
+        $settings = config("theme.{$payload['name']}");
+        if ($settings === null) {
+            $file = $this->path . "{$payload['name']}/config.json";
+            if (!File::exists($file)) abort(404);
+            $definition = json_decode(File::get($file), true);
+            $settings = [];
+            foreach ($definition['configs'] ?? [] as $field) {
+                $settings[$field['field_name']] = $field['default_value'] ?? '';
+            }
+        }
+        return response(['data' => $settings]);
     }
 
     public function saveThemeConfig(Request $request)
@@ -65,24 +70,16 @@ class ThemeController extends Controller
         $themeConfig = json_decode(File::get($themeConfigFile), true);
         if (!isset($themeConfig['configs']) || !is_array($themeConfig)) abort(500, '主题配置文件有误');
         $validateFields = array_column($themeConfig['configs'], 'field_name');
-        $config = [];
+        $config = (array) config("theme.{$payload['name']}", []);
         foreach ($validateFields as $validateField) {
-            $config[$validateField] = isset($payload['config'][$validateField]) ? $payload['config'][$validateField] : '';
+            if (array_key_exists($validateField, $payload['config'])) {
+                $config[$validateField] = $payload['config'][$validateField];
+            }
         }
 
         File::ensureDirectoryExists(base_path() . '/config/theme/');
 
-        $data = var_export($config, 1);
-        if (!File::put(base_path() . "/config/theme/{$payload['name']}.php", "<?php\n return $data ;")) {
-            abort(500, '修改失败');
-        }
-
-        try {
-            Artisan::call('config:cache');
-//            sleep(2);
-        } catch (\Exception $e) {
-            abort(500, '保存失败');
-        }
+        SettingsFile::save(config_path("theme/{$payload['name']}.php"), $config);
 
         return response([
             'data' => $config

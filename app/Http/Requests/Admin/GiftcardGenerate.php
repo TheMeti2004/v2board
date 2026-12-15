@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class GiftcardGenerate extends FormRequest
 {
@@ -14,15 +15,15 @@ class GiftcardGenerate extends FormRequest
     public function rules()
     {
         return [
-            'generate_count' => 'nullable|integer|max:500',
-            'name' => 'required',
+            'generate_count' => 'nullable|integer|min:1|max:500',
+            'name' => 'required|string|max:255',
             'type' => 'required|in:1,2,3,4,5',
             'value' => ['required_if:type,1,2,3,5', 'nullable', 'integer'],
             'plan_id' => ['required_if:type,5', 'nullable','integer'],
             'started_at' => 'required|integer',
-            'ended_at' => 'required|integer',
+            'ended_at' => 'required|integer|gt:started_at',
             'limit_use' => 'nullable|integer',
-            'code' => ''
+            'code' => ['nullable', 'string', 'max:255', Rule::unique('v2_giftcard', 'code')->ignore((int) $this->input('id'))]
         ];
     }
 

@@ -10,7 +10,7 @@ foreach (['bootstrap/cache', 'config/theme', 'storage/logs', 'storage/framework/
 foreach (glob('/settings/*.php') as $file) {
     if (basename($file) !== 'v2board.php') copy($file, 'config/' . basename($file));
 }
-file_put_contents('config/v2board.php', "<?php return ['secure_path' => 'test-admin'];");
+file_put_contents('config/v2board.php', "<?php return ['secure_path' => 'test-admin', 'app_url' => 'http://127.0.0.1:18080'];");
 $theme = json_decode(file_get_contents('public/theme/default/config.json'), true, 512, JSON_THROW_ON_ERROR);
 $values = [];
 foreach ($theme['configs'] as $field) $values[$field['field_name']] = $field['default_value'] ?? '';

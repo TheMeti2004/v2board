@@ -14,6 +14,8 @@ if ($_SERVER['REQUEST_URI'] === '/__e2e' && $_SERVER['REQUEST_METHOD'] === 'GET'
     header('Content-Type: application/json');
     echo json_encode([
         'run' => getenv('E2E_RUN'),
+        'siteName' => (require $root . '/config/v2board.php')['app_name'] ?? 'V2Board',
+        'effectiveName' => config('v2board.app_name', 'V2Board'),
         'plans' => DB::table('v2_plan')->orderBy('sort')->pluck('name'),
         'users' => DB::table('v2_user')->orderBy('id')->get([
             'plan_id', 'group_id', 'transfer_enable', 'device_limit', 'speed_limit'

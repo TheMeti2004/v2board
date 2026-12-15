@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class CouponGenerate extends FormRequest
 {
@@ -14,17 +15,17 @@ class CouponGenerate extends FormRequest
     public function rules()
     {
         return [
-            'generate_count' => 'nullable|integer|max:500',
-            'name' => 'required',
+            'generate_count' => 'nullable|integer|min:1|max:500',
+            'name' => 'required|string|max:255',
             'type' => 'required|in:1,2',
             'value' => 'required|integer',
             'started_at' => 'required|integer',
-            'ended_at' => 'required|integer',
+            'ended_at' => 'required|integer|gt:started_at',
             'limit_use' => 'nullable|integer',
             'limit_use_with_user' => 'nullable|integer',
             'limit_plan_ids' => 'nullable|array',
             'limit_period' => 'nullable|array',
-            'code' => ''
+            'code' => ['nullable', 'string', 'max:255', Rule::unique('v2_coupon', 'code')->ignore((int) $this->input('id'))]
         ];
     }
 

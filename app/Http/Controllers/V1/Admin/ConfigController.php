@@ -8,8 +8,7 @@ use App\Jobs\SendEmailJob;
 use App\Services\TelegramService;
 use App\Utils\Dict;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\File;
+use App\Support\SettingsFile;
 use Illuminate\Support\Facades\Cache;
 
 class ConfigController extends Controller
@@ -48,9 +47,15 @@ class ConfigController extends Controller
                 'url' => config('v2board.app_url')
             ]
         ]);
+        $log = $obj->handle();
+        // Keep the summary used by the legacy panel without returning mail credentials.
         return response([
             'data' => true,
-            'log' => $obj->handle()
+            'log' => [
+                'email' => $log['email'],
+                'error' => empty($log['error']) ? null : 'Email delivery failed',
+                'config' => array_intersect_key($log['config'], array_flip(['host', 'port', 'encryption', 'username']))
+            ]
         ]);
     }
 
@@ -100,7 +105,7 @@ class ConfigController extends Controller
                 'subscribe_url' => config('v2board.subscribe_url'),
                 'subscribe_path' => config('v2board.subscribe_path'),
                 'try_out_plan_id' => (int)config('v2board.try_out_plan_id', 0),
-                'try_out_hour' => (int)config('v2board.try_out_hour', 1),
+                'try_out_hour' => (float)config('v2board.try_out_hour', 1),
                 'tos_url' => config('v2board.tos_url'),
                 'currency' => config('v2board.currency', 'CNY'),
                 'currency_symbol' => config('v2board.currency_symbol', '¥'),
@@ -118,7 +123,7 @@ class ConfigController extends Controller
                 'show_subscribe_expire' => (int)config('v2board.show_subscribe_expire', 5),
             ],
             'frontend' => [
-                'frontend_theme' => config('v2board.frontend_theme', 'v2board'),
+                'frontend_theme' => config('v2board.frontend_theme', 'default'),
                 'frontend_theme_sidebar' => config('v2board.frontend_theme_sidebar', 'light'),
                 'frontend_theme_header' => config('v2board.frontend_theme_header', 'dark'),
                 'frontend_theme_color' => config('v2board.frontend_theme_color', 'default'),
@@ -188,27 +193,8 @@ class ConfigController extends Controller
 
     public function save(ConfigSave $request)
     {
-        $data = $request->validated();
-        $config = config('v2board');
-        foreach (ConfigSave::RULES as $k => $v) {
-            if (!in_array($k, array_keys(ConfigSave::RULES))) {
-                unset($config[$k]);
-                continue;
-            }
-            if (array_key_exists($k, $data)) {
-                $config[$k] = $data[$k];
-            }
-        }
-        $data = var_export($config, 1);
-        if (!File::put(base_path() . '/config/v2board.php', "<?php\n return $data ;")) {
-            abort(500, '修改失败');
-        }
-        if (function_exists('opcache_reset')) {
-            if (opcache_reset() === false) {
-                abort(500, '缓存清除失败，请卸载或检查opcache配置状态');
-            }
-        }
-        Artisan::call('config:cache');
+        $config = array_replace(config('v2board'), $request->validated());
+        SettingsFile::save(config_path('v2board.php'), $config);
         if(Cache::has('WEBMANPID')) {
             $pid = Cache::get('WEBMANPID');
             Cache::forget('WEBMANPID');

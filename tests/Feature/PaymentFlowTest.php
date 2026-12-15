@@ -1,0 +1,101 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\V1\User\OrderController;
+use App\Jobs\OrderHandleJob;
+use App\Support\CodeExport;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Tests\TestCase;
+
+// Loaded only by PHPUnit. This driver is never installed or listed as a real gateway.
+class CheckoutStub
+{
+    private $config;
+
+    public function __construct($config)
+    {
+        $this->config = $config;
+    }
+
+    public function pay($order)
+    {
+        if ((float) $order['total_amount'] !== 1075.0 ||
+            parse_url($order['return_url'], PHP_URL_PATH) !== '/' ||
+            parse_url($order['return_url'], PHP_URL_FRAGMENT) !== '/order/example-1' ||
+            parse_url($order['notify_url'], PHP_URL_PATH) !== '/api/v1/guest/payment/notify/CheckoutStub/test-id') {
+            throw new \LogicException('Unexpected checkout payload');
+        }
+        return $this->config['result'];
+    }
+}
+
+class PaymentFlowTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Queue::fake();
+        if (!class_exists('App\Payments\CheckoutStub', false)) {
+            class_alias(CheckoutStub::class, 'App\Payments\CheckoutStub');
+        }
+        config([
+            'database.default' => 'checkout_test',
+            'database.connections.checkout_test' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']
+        ]);
+        DB::statement('CREATE TABLE v2_payment (id INTEGER PRIMARY KEY, enable INTEGER, payment TEXT,
+            uuid TEXT, config TEXT, handling_fee_percent REAL, handling_fee_fixed INTEGER, notify_domain TEXT)');
+        DB::statement('CREATE TABLE v2_order (id INTEGER PRIMARY KEY, trade_no TEXT, status INTEGER, user_id INTEGER,
+            total_amount INTEGER, payment_id INTEGER, handling_amount INTEGER, callback_no TEXT, paid_at INTEGER, updated_at INTEGER)');
+        DB::table('v2_order')->insert([
+            'trade_no' => 'example-1', 'user_id' => 1, 'status' => 0, 'total_amount' => 1000
+        ]);
+        $this->app['router']->post('/_test/checkout', [OrderController::class, 'checkout']);
+        $this->app['router']->get('/_test/check', [OrderController::class, 'check']);
+    }
+
+    public function results(): array
+    {
+        return [
+            'QR' => [0, 'test-payment-code'],
+            'redirect' => [1, 'https://gateway.invalid/example'],
+            'PaytaroQR standalone return' => [1, 'https://shop.invalid/paytaro-qr/pay.php?uuid=example'],
+            'StripeCredit success' => [2, true],
+            'StripeCredit failure' => [2, false]
+        ];
+    }
+
+    /** @dataProvider results */
+    public function test_gateway_responses_leave_order_pending_until_confirmed($type, $data): void
+    {
+        $result = compact('type', 'data');
+        DB::table('v2_payment')->insert([
+            'id' => 1, 'payment' => 'CheckoutStub', 'enable' => 1, 'uuid' => 'test-id',
+            'handling_fee_percent' => 2.5, 'handling_fee_fixed' => 50,
+            'config' => json_encode(['result' => $result])
+        ]);
+        $this->postJson('/_test/checkout', [
+            'trade_no' => 'example-1', 'user' => ['id' => 1], 'method' => 1
+        ])->assertOk()->assertJson($result);
+        $this->getJson('/_test/check?trade_no=example-1&user[id]=1')->assertOk()->assertJson(['data' => 0]);
+        $this->assertEquals(75, DB::table('v2_order')->value('handling_amount'));
+        Queue::assertNothingPushed();
+    }
+
+    public function test_free_order_does_not_contact_gateway_or_dispatch_twice(): void
+    {
+        DB::table('v2_order')->update(['total_amount' => 0]);
+        $data = ['trade_no' => 'example-1', 'user' => ['id' => 1]];
+        $this->postJson('/_test/checkout', $data)->assertOk()->assertJson(['type' => -1, 'data' => true]);
+        $this->getJson('/_test/check?trade_no=example-1&user[id]=1')->assertOk()->assertJson(['data' => 1]);
+        $this->postJson('/_test/checkout', $data)->assertStatus(500);
+        Queue::assertPushed(OrderHandleJob::class, 1);
+    }
+
+    public function test_export_quotes_bilingual_names_and_does_not_evaluate_formulas(): void
+    {
+        $row = CodeExport::row(['تست, "P4"', '=1+1', '500']);
+        $this->assertSame(['تست, "P4"', "'=1+1", '500'], str_getcsv(trim($row)));
+    }
+}

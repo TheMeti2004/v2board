@@ -1,0 +1,37 @@
+.payments .ant-table-scroll table {
+    --payment-table-width: 1300px;
+    width: var(--payment-table-width);
+    min-width: 100%;
+}
+
+.payments .ant-table-scroll th:last-child {
+    width: 10%;
+}
+
+@media (max-width: 991.98px) {
+    .payments .ant-table-scroll th:last-child {
+        width: 1%;
+    }
+}
+
+.payments .ant-table-body {
+    scroll-padding-inline-end: 8rem;
+}
+
+.payments bdi {
+    overflow-wrap: anywhere;
+}
+
+.payments .plan-link:not(.ant-btn-link) {
+    color: inherit;
+    text-align: start;
+}
+
+.payments .plan-link:not(.ant-btn-link):hover {
+    text-decoration: underline;
+}
+
+.payments .admin-modal {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}

@@ -50,9 +50,19 @@ export async function adminList<T>(path: string, params: object, signal?: AbortS
     return { data: payload.data as T[], total: Number(payload.total) }
 }
 
-export async function adminDownload(path: string, body: object, filename: string) {
-    const response = await adminRequest(path, undefined, body)
-    const href = URL.createObjectURL(await response.blob())
+export async function testAdminEmail(signal: AbortSignal): Promise<boolean> {
+    const payload = await envelope(await adminRequest('config/testSendMail', signal, {}))
+    const log = 'log' in payload ? payload.log : null
+    return payload.data === true && !(log && typeof log === 'object' && 'error' in log && log.error)
+}
+
+export async function adminDownload(path: string, body: object, filename: string, signal: AbortSignal) {
+    const owner = localStorage.getItem('authorization')
+    const response = await adminRequest(path, signal, body)
+    const file = await response.blob()
+    if (signal.aborted || owner !== localStorage.getItem('authorization')) throw new DOMException('Session changed', 'AbortError')
+    if (!file.size) throw new HttpError(502)
+    const href = URL.createObjectURL(file)
     const anchor = document.createElement('a')
     anchor.href = href
     anchor.download = filename
@@ -83,7 +93,7 @@ export function continueToAdmin() {
     for (const key of [...params.keys()]) {
         if (/^(redirect|verify|auth_data|authorization|token|password)$/i.test(key)) params.delete(key)
     }
-    const safeRedirect = redirect && /^(?:dashboard|user|plan|order|notice|knowledge|server\/group|ticket(?:\/\d+)?)$/.test(redirect)
+    const safeRedirect = redirect && /^(?:dashboard|user|plan|order|notice|knowledge|coupon|giftcard|queue|config\/(?:payment|system|theme)|server\/(?:group|manage|route)|ticket(?:\/\d+)?)$/.test(redirect)
     location.replace(typeof destination === 'string' && /^#\/(?!\/|login(?:[/?]|$))/.test(destination)
         ? destination : '#/' + (safeRedirect ? redirect : 'dashboard') + (params.size ? '?' + params : ''))
 }

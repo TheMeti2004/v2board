@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\CouponGenerate;
 use App\Http\Requests\Admin\CouponSave;
 use App\Models\Coupon;
 use App\Utils\Helper;
+use App\Support\CodeExport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -50,11 +51,12 @@ class CouponController extends Controller
     public function generate(CouponGenerate $request)
     {
         if ($request->input('generate_count')) {
-            $this->multiGenerate($request);
-            return;
+            return $this->multiGenerate($request);
         }
 
         $params = $request->validated();
+        unset($params['generate_count']);
+        if ($request->input('id') && !isset($params['code'])) unset($params['code']);
         if (!$request->input('id')) {
             if (!isset($params['code'])) {
                 $params['code'] = Helper::randomChar(8);
@@ -64,7 +66,7 @@ class CouponController extends Controller
             }
         } else {
             try {
-                Coupon::find($request->input('id'))->update($params);
+                Coupon::findOrFail($request->input('id'))->update($params);
             } catch (\Exception $e) {
                 abort(500, '保存失败');
             }
@@ -110,9 +112,12 @@ class CouponController extends Controller
             $limitUse = $coupon['limit_use'] ?? '不限制';
             $createTime = date('Y-m-d H:i:s', $coupon['created_at']);
             $limitPlanIds = isset($coupon['limit_plan_ids']) ? implode("/", $coupon['limit_plan_ids']) : '不限制';
-            $data .= "{$coupon['name']},{$type},{$value},{$startTime},{$endTime},{$limitUse},{$limitPlanIds},{$coupon['code']},{$createTime}\r\n";
+            $data .= CodeExport::row([
+                $coupon['name'], $type, $value, $startTime, $endTime, $limitUse,
+                $limitPlanIds, $coupon['code'], $createTime
+            ]);
         }
-        echo $data;
+        return response($data, 200, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function drop(Request $request)

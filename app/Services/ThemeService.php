@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Artisan;
+use App\Support\SettingsFile;
 use Illuminate\Support\Facades\File;
 
 class ThemeService
@@ -28,22 +28,7 @@ class ThemeService
             $data[$config['field_name']] = isset($config['default_value']) ? $config['default_value'] : '';
         }
 
-        $data = var_export($data, 1);
-        try {
-            if (!File::put(base_path() . "/config/theme/{$this->theme}.php", "<?php\n return $data ;")) {
-                abort(500, "{$this->theme}初始化失败");
-            }
-        } catch (\Exception $e) {
-            abort(500, '请检查V2Board目录权限');
-        }
-
-        try {
-            Artisan::call('config:cache');
-            while (true) {
-                if (config("theme.{$this->theme}")) break;
-            }
-        } catch (\Exception $e) {
-            abort(500, "{$this->theme}初始化失败");
-        }
+        SettingsFile::save(config_path("theme/{$this->theme}.php"), $data);
+        config(["theme.{$this->theme}" => $data]);
     }
 }

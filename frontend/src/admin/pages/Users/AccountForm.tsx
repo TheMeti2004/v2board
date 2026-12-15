@@ -46,7 +46,7 @@ export function AccountForm({ user, plans, actions }: Props) {
         if (!account) {
             const payload = { ...common, email_suffix: value('email_suffix') }
             actions.run(signal => count
-                ? adminDownload('user/generate', { ...payload, generate_count: Number(count) }, 'accounts.csv')
+                ? adminDownload('user/generate', { ...payload, generate_count: Number(count) }, 'accounts.csv', signal)
                 : write('generate', { ...payload, email_prefix: prefix }, signal))
             return
         }

@@ -1,0 +1,52 @@
+# Disposable upgrade checks. No published ports, shared vendor or application .env.
+services:
+  mysql85:
+    image: mysql:8.4
+    networks: [private]
+    tmpfs: [/var/lib/mysql]
+    environment:
+      MYSQL_DATABASE: upgrade_test
+      MYSQL_USER: upgrade_only
+      MYSQL_PASSWORD: ${UPGRADE_DB_PASSWORD:?Run node scripts/test-php85.mjs}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -u"$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1"']
+      interval: 2s
+      timeout: 5s
+      retries: 45
+
+  redis85:
+    image: redis:7-alpine
+    networks: [private]
+    tmpfs: [/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 15
+
+  verify:
+    image: v2board-upgrade:php85
+    build: .
+    networks: [private, downloads]
+    depends_on:
+      mysql85:
+        condition: service_healthy
+      redis85:
+        condition: service_healthy
+    environment:
+      UPGRADE_DB_PASSWORD: ${UPGRADE_DB_PASSWORD:?Run node scripts/test-php85.mjs}
+    entrypoint: ["sh", "tests/php85/install.sh"]
+    volumes:
+      - ./composer.json:/var/www/html/composer.json:ro
+      - ./composer.lock:/var/www/html/composer.lock:ro
+      - ../../app:/var/www/html/app:ro
+      - ../../library:/var/www/html/library:ro
+      - ../../routes:/var/www/html/routes:ro
+      - ../../database/factories:/var/www/html/database/factories:ro
+      - ../../database/seeds:/var/www/html/database/seeds:ro
+      - ../../tests:/var/www/html/tests:ro
+
+networks:
+  private:
+    internal: true
+  downloads: {}

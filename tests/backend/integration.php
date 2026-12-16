@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Symfony\Component\Process\Process;
 use Tests\Integration\QueueProbe;
+use Tests\Integration\SyntheticReceipt;
 
 if (getenv('APP_ENV') !== 'testing' || !getenv('E2E_RUN') || !is_dir('/settings')) exit(1);
 require 'vendor/autoload.php';
@@ -108,15 +109,6 @@ check($cancelled->refresh()->status === 2 && $balance() === 150 && $cancelled->c
     'single refund');
 check(!(new OrderService($cancelled))->cancel() && $balance() === 150, 'refund retry');
 
-class SyntheticReceipt
-{
-    public static $trade;
-
-    public function notify($payload)
-    {
-        return ['trade_no' => self::$trade, 'callback_no' => 'fixture-receipt'];
-    }
-}
 class_alias(SyntheticReceipt::class, 'App\Payments\SyntheticReceipt');
 DB::table('v2_payment')->insert($time + ['uuid' => 'fixture', 'payment' => 'SyntheticReceipt',
     'name' => 'Fixture', 'enable' => 1, 'config' => '{}']);

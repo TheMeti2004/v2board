@@ -21,6 +21,8 @@
 /.local-admin.txt
 /.local-demo.txt
 .env.backup
+*.zip.dpapi
+*.bundle
 .phpunit.result.cache
 .idea
 .lock

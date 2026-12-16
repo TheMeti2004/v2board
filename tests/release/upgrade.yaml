@@ -1,0 +1,71 @@
+# Two release directories on one temporary filesystem. Only the gateway is published.
+x-runtime: &runtime
+  extends:
+    file: ../../compose.testing.yaml
+    service: test-web
+  working_dir: /site
+  entrypoint: [php-fpm, -F]
+  command: []
+  volumes: !override
+    - site:/site
+    - ./:/checks:ro
+    - ../../scripts:/tool/scripts:ro
+    - ../../app/Support:/tool/app/Support:ro
+    - ${BUNDLES:?}:/input:ro
+    - ${PHP_CACHE:?}:/cache82:ro
+    - ${NEXT_CACHE:?}:/cache85:ro
+
+x-settings: &settings
+  ADMIN_UI: legacy
+  USER_UI: legacy
+  COMPOSER_DISABLE_NETWORK: "1"
+  COMPOSER_CACHE_READ_ONLY: "1"
+  PREVIOUS: ${PREVIOUS:?}
+  CANDIDATE: ${CANDIDATE:?}
+  METHOD: ${METHOD:?}
+  HORIZON_MAX_PROCESSES: "6"
+
+services:
+  test-web:
+    <<: *runtime
+    image: v2board-local:dev
+    environment:
+      <<: *settings
+      COMPOSER_CACHE_DIR: /cache82
+      VIEW_COMPILED_PATH: /site/releases/${PREVIOUS}/bootstrap/cache/views
+  test-next:
+    <<: *runtime
+    image: v2board-upgrade:php85
+    environment:
+      <<: *settings
+      COMPOSER_CACHE_DIR: /cache85
+      VIEW_COMPILED_PATH: /site/releases/${CANDIDATE}/bootstrap/cache/views
+  test-mysql:
+    extends:
+      file: ../../compose.testing.yaml
+      service: test-mysql
+    volumes: !override
+      - ${BUNDLES:?}/schema:/docker-entrypoint-initdb.d:ro
+  test-redis:
+    extends:
+      file: ../../compose.testing.yaml
+      service: test-redis
+  test-gateway:
+    image: nginx:stable-alpine
+    depends_on: [test-web, test-next]
+    environment:
+      CANDIDATE: ${CANDIDATE}
+      PREVIOUS: ${PREVIOUS}
+      NGINX_ENVSUBST_FILTER: '^(CANDIDATE|PREVIOUS)$'
+    networks: [default, gateway]
+    volumes:
+      - site:/site:ro
+      - ./gateway.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports: ["127.0.0.1:18080:80"]
+
+networks:
+  default:
+    internal: true
+  gateway: {}
+volumes:
+  site:

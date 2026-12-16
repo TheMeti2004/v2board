@@ -12,6 +12,14 @@ printf '/* keep */' > shared/public/assets/admin/custom.css
 printf '/* keep */' > shared/public/theme/default/assets/custom.css
 printf '/* keep */' > shared/public/theme/default/assets/custom.js
 
+if [ "${1:-}" = shared ]; then
+    # Both FPM pools run as www-data. Keep Blade views in the individual releases.
+    cp -R "releases/$CANDIDATE/storage" shared/storage
+    echo persistent > shared/storage/sentinel
+    chown -R www-data:www-data shared/storage shared/config/theme
+    exit 0
+fi
+
 for id in "$CANDIDATE" "$PREVIOUS"; do
     dir="/site/releases/$id"
     mkdir "$dir"

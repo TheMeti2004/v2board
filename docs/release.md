@@ -117,3 +117,31 @@ node tests/release/trial.mjs "$PREVIOUS_PACKAGES" "$CANDIDATE_PACKAGES" "$CACHE"
 ```
 
 The runner uses loopback port 18080 exclusively. It verifies checksums, starts private MySQL and Redis instances and installs PHP dependencies from a read-only cache without network access. Each installation exercises failed activation, per-panel switching, all 35 entries, order creation and cancellation, shared files, a sample theme, rollback and recovery. The web server is the PHP test server behind a local proxy. Repeat production-specific checks on a private staging host before publishing.
+
+## Cross-version rehearsal for P8.8
+
+The PHP 8.5 dependency set is staged explicitly. A normal install from the repository root still resolves the Laravel 8 lock. Use the reviewed P7 archives as the fallback. The trial uses a private network, synthetic credentials, throwaway MySQL and Redis and separate PHP 8.2 and 8.5 FPM pools. It needs both Docker images from the local setup and `node scripts/test-php85.mjs`, the pinned Node version, Chrome, frontend test dependencies and a full Git checkout containing both revisions and the historical SQL parent. Reserve loopback port 18080 during the run.
+
+1. Run the existing PHP, browser, translation, dependency policy and frontend suites. Build both candidate formats once using step 1 above. Keep the two package directories, inventory pins and both composer caches private. Compare the full revisions and digests against your trusted build record.
+2. Populate two separate Composer caches using their corresponding runtimes and checked-out manifests. P7 uses `composer.json` in the previous release root. The candidate uses `docker/php85/composer.json` in the candidate root. For example, run the following in a disposable copy of the candidate on the PHP 8.5 builder.
+
+```sh
+COMPOSER=docker/php85/composer.json COMPOSER_CACHE_DIR="$CACHE85" \
+  composer install --download-only --no-dev --no-interaction --no-scripts --no-plugins --prefer-dist
+```
+
+3. Run these commands separately from the checkout containing the updated trial scripts. The first runs the full browser suite with a private PHP 8.5 dependency volume. The second runs the packaged acceptance checks. Both use port 18080. Choose an unused evidence directory and pass absolute paths. The sixth argument to the trial selects the cross-version rehearsal.
+
+```sh
+NEXT_CACHE="$CACHE85" npm --prefix frontend run test:e2e -- --php85 --reporter=list
+node tests/release/trial.mjs "$P7_PACKAGES" "$CANDIDATE_PACKAGES" "$CACHE82" \
+  "$NEW_EVIDENCE_DIRECTORY" "$CANDIDATE_CHECKOUT" "$CACHE85"
+```
+
+4. Review all four result directories. Each contains installed PHP versions, lock hashes, dependency licenses, 35 route screenshots, two interaction screenshots and a JSON report. Reconcile receipts, the open order and wallet totals after each switch. The Horizon duration includes startup and queue processing. The switch timer measures activation through a healthy response and verification of shared files. It excludes later financial and UI checks.
+
+The fresh path imports the candidate install SQL. For the upgrade fixture, the harness takes the install SQL before the last schema change and applies only the corresponding suffix of `database/update.sql` before seeding P7. The runner requires P7 and the candidate to have identical install SQL. Never rerun the cumulative update file on a populated P7 installation. This test covers a Laravel upgrade on a compatible schema, not a general migration from arbitrary historical installations.
+
+Both pools have their own vendor, configuration cache and compiled view path. The default local test server runs as the deployment account. With FPM, verify write access under the web account for storage, the theme settings and the cache directory before the first request. Verify the panel settings file separately before enabling settings edits. Keep the application key, Redis data and shared settings stable across releases. Use the same explicit manifest for installation and verification. Restart the affected FPM pool after changes. Drain queues and stop the previous scheduler and workers before switching a real installation. Never run two generations of Horizon together.
+
+This is a local acceptance exercise. Record the owner's separate decision against the tested revision and trusted inventory digest. Track inherited asset provenance, security review, target-host checks and enabled payment-provider tests separately. The runner does not publish packages or authorize deployment.

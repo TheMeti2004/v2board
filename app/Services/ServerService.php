@@ -257,7 +257,7 @@ class ServerService
         return User::whereIn('group_id', $groupId)
             ->whereRaw('u + d < transfer_enable')
             ->where(function ($query) {
-                $query->where('expired_at', '>=', time())
+                $query->where('expired_at', '>', now()->getTimestamp())
                     ->orWhere('expired_at', NULL);
             })
             ->where('banned', 0)

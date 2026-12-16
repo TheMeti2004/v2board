@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\V1\Admin\ConfigController;
+use App\Http\Controllers\V1\Admin\ThemeController;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
@@ -50,5 +52,23 @@ class ConfigSaveTest extends TestCase
         Artisan::shouldReceive('call')->never();
         $this->postJson('/_test/config', ['app_name' => 'Sample'])->assertStatus(500);
         $this->assertSame('<?php return null;', file_get_contents($file));
+    }
+
+    public function test_theme_settings_accept_encoded_text_and_reject_file_inputs(): void
+    {
+        $theme = $this->root . '/public/theme/sample';
+        mkdir($theme, 0700, true);
+        file_put_contents("$theme/config.json", '{"configs":[{"field_name":"color"}]}');
+        $this->app['router']->post('/_test/theme', [ThemeController::class, 'saveThemeConfig']);
+        $file = new UploadedFile("$theme/config.json", 'settings.json', 'application/json', null, true);
+        $this->post('/_test/theme', ['name' => 'sample', 'config' => $file], ['Accept' => 'application/json'])
+            ->assertStatus(422)->assertJsonValidationErrors('config');
+        $settings = config_path('theme/sample.php');
+        $this->assertSame($this->root . '/config/theme/sample.php', $settings);
+        $this->assertFileDoesNotExist($settings);
+        Artisan::shouldReceive('call')->once()->with('config:cache')->andReturn(0);
+        $this->postJson('/_test/theme', ['name' => 'sample', 'config' => base64_encode('{"color":"blue"}')])
+            ->assertOk()->assertJsonPath('data.color', 'blue');
+        $this->assertSame(['color' => 'blue'], require $settings);
     }
 }

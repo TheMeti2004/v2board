@@ -1,0 +1,35 @@
+upstream previous_php { server test-web:9000; }
+upstream candidate_php { server test-next:9000; }
+
+# Resolve current once per request. Never pass a request to the other PHP version.
+map_hash_bucket_size 128;
+map $http_x_trial_cohort $trial_path {
+    default current;
+    include /tmp/v2board-cohorts-*.inc;
+}
+map $realpath_root $pool {
+    /site/releases/${PREVIOUS}/public previous_php;
+    /site/releases/${CANDIDATE}/public candidate_php;
+    default "";
+}
+
+server {
+    listen 80;
+    root /site/$trial_path/public;
+    add_header X-Trial-Pool $pool always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; form-action 'self'; base-uri 'self'" always;
+    location ~* (\.php|/\.) { return 404; }
+    location ~ ^/(assets|theme|build)/ { try_files $uri =404; }
+    location = /__e2e {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /checks/status.php;
+        fastcgi_param RELEASE_ROOT $realpath_root;
+        fastcgi_pass $pool;
+    }
+    location / {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_pass $pool;
+    }
+}

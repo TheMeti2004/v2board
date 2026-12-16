@@ -40,13 +40,10 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
-
-        'api' => [
-            'driver' => 'token',
-            'provider' => 'users',
-            'hash' => false,
-        ],
     ],
+
+    // Both panels authenticate through AuthService, independently of web cookies.
+    'panel_session_days' => max(1, (int) env('PANEL_SESSION_DAYS', 30)),
 
     /*
     |--------------------------------------------------------------------------
@@ -68,7 +65,7 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => App\User::class,
+            'model' => App\Models\User::class,
         ],
 
         // 'users' => [

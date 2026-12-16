@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Routes\V1;
 
+use App\Providers\RouteServiceProvider;
 use Illuminate\Contracts\Routing\Registrar;
 
 class ServerRoute
@@ -10,7 +11,7 @@ class ServerRoute
         $router->group([
             'prefix' => 'server'
         ], function ($router) {
-            $router->any('/{class}/{action}', function($class, $action) {
+            $router->match(RouteServiceProvider::SERVER_METHODS, '/{class}/{action}', function($class, $action) {
                 $ctrl = \App::make("\\App\\Http\\Controllers\\V1\\Server\\" . ucfirst($class) . "Controller");
                 return \App::call([$ctrl, $action]);
             });

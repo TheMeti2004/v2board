@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\Route;
 
 class RouteServiceProvider extends ServiceProvider
 {
+    // Preserve both server APIs when the framework adds new verbs to Route::any().
+    public const SERVER_METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
+
     /**
      * This namespace is applied to your controller routes.
      *

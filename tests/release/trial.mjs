@@ -8,10 +8,13 @@ import { createRequire } from 'node:module'
 import { setTimeout as sleep } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
+import { upgradeTrial } from './upgrade.mjs'
+import { canaryTrial } from './canary.mjs'
 
 const { chromium, expect } = createRequire(new URL('../../frontend/package.json',import.meta.url))('@playwright/test')
-const [before, after, cache, evidence, checkout] = process.argv.slice(2)
-if (!evidence) throw Error('Usage: node tests/release/trial.mjs OLD_DIR NEW_DIR COMPOSER_CACHE NEW_EVIDENCE_DIR')
+const [before, after, cache, output, checkout, nextCache, rollout] = process.argv.slice(2)
+if (rollout && (!nextCache || !['--canary','--rehearse-stop'].includes(rollout))) throw Error('Invalid rollout mode')
+if (!output) throw Error('Usage: node tests/release/trial.mjs OLD_DIR NEW_DIR COMPOSER_CACHE NEW_EVIDENCE_DIR [CHECKOUT [NEXT_CACHE]]')
 const cwd = fileURLToPath(new URL('../..',import.meta.url))
 const input = mkdtempSync(join(tmpdir(),'v2board-trial-'))
 const origin = 'http://127.0.0.1:18080'
@@ -46,23 +49,31 @@ function bundle(dir, overlay) {
   return id
 }
 
-async function trial(method, previous, candidate) {
+async function trial(method, previous, candidate, fresh = false) {
+  const install = fresh ? 'fresh' : 'upgrade'
+  const evidence = nextCache ? join(output, method+'-'+install) : output
+  if (nextCache) mkdirSync(evidence)
   const run = randomBytes(10).toString('hex')
   const env = {...process.env, BUNDLES: input, PHP_CACHE:resolve(cache), METHOD:method, PREVIOUS:previous,
     CANDIDATE:candidate, E2E_RUN:run, E2E_APP_KEY:'base64:'+randomBytes(32).toString('base64'),
     E2E_PASSWORD:randomBytes(24).toString('hex'), E2E_DB_PASSWORD:randomBytes(24).toString('hex')}
+  if (nextCache) env.NEXT_CACHE = resolve(nextCache)
+  const files = nextCache ? ['-f','tests/release/upgrade.yaml'] : ['-f','compose.testing.yaml','-f','tests/release/compose.yaml']
   const compose = (...args) => execFileSync('docker',['compose','-p','v2board-trial-'+run,
-    '-f','compose.testing.yaml','-f','tests/release/compose.yaml',...args],{cwd,env,encoding:'utf8',stdio:['ignore','pipe','pipe']})
-  const step = (...args) => compose('exec','-T','test-web','sh','/checks/step.sh',...args)
+    ...files,...args],{cwd,env,encoding:'utf8',stdio:['ignore','pipe','pipe']})
   const timing = {method}
+  if (nextCache) timing.install = install
+  const upgrade = nextCache && upgradeTrial({compose,env,cwd:checkout || cwd,evidence,timing,fresh})
+  const step = upgrade ? upgrade.step : (...args) => compose('exec','-T','test-web','sh','/checks/step.sh',...args)
   let browser
   try {
-    compose('up','-d','test-gateway')
+    if (upgrade) await upgrade.start()
+    else compose('up','-d','test-gateway')
     for(let i=0; i<90; i++) {
       const status = await fetch(origin+'/__e2e',{signal:AbortSignal.timeout(2000)}).then(r=>r.json()).catch(()=>null)
       if (status?.run === run) break
-      if (i===89 || (i%5===4 && !compose('ps','--services','--status','running').includes('test-web'))) {
-        throw Error('Trial did not start. '+compose('logs','--tail=12','test-web'))
+      if (i===89 || (i%5===4 && !compose('ps','--services','--status','running').includes('test-gateway'))) {
+        throw Error('Trial did not start. '+compose('logs','--tail=8','test-gateway','test-web',...(upgrade ? ['test-next'] : [])))
       }
       await sleep(600)
     }
@@ -71,18 +82,41 @@ async function trial(method, previous, candidate) {
       assert.deepEqual(data.data.checks, {mysql:true,redis:true})
       const state = await (await fetch(origin+'/__e2e')).json()
       assert.equal(state.run,run)
+      upgrade?.verify(state)
       assert.equal(state.plans.length,3)
       assert.equal(state.users.length,8)
     }
     await health()
-    await fetch(origin+'/')
+    if (rollout) {
+      await canaryTrial({upgrade,compose,env,origin,evidence,drill:rollout==='--rehearse-stop'})
+      return
+    }
+    let session
+    if (upgrade) {
+      const login = await fetch(origin+'/api/v1/passport/auth/login',{method:'POST',redirect:'error',
+        body:new URLSearchParams({email:'sample6@example.test',password:env.E2E_PASSWORD})})
+      assert.equal(login.status,200)
+      session = (await login.json()).data.auth_data
+      assert(session)
+      upgrade.enqueue()
+      upgrade.reconcile('initial')
+    }
+    assert.equal((await fetch(origin+'/')).status,200,'first theme initialization')
     const snapshot = step('snapshot')
     const activate = async (version, key) => {
+      if (key === 'upgradeMs') upgrade?.enqueue()
       const start = performance.now()
       step('activate',version)
       await health()
       assert.equal(step('snapshot'),snapshot)
       timing[key] = Math.round(performance.now()-start)
+      if (upgrade) {
+        const check = await fetch(origin+'/api/v1/user/checkLogin',{headers:{Authorization:session},redirect:'error'})
+        assert.equal(check.status,200)
+        assert.equal((await check.json()).data.is_login,true)
+        if (key !== 'upgradeMs') upgrade.enqueue()
+        upgrade.reconcile(key)
+      }
     }
     const admin = '/test-admin'
     const entry = async (base, on) => {
@@ -101,17 +135,19 @@ async function trial(method, previous, candidate) {
     }
     await entry(admin,false)
     await entry('/',false)
-    if (method==='git') await activate(previous,'firstRollbackMs')
-    step('reject')
-    await health()
-    await entry(admin,false)
-    await entry('/',false)
-    await mode('preview','preview')
-    const oldJs = await entry('/?ui=preview',true)
-    const oldBytes = await (await fetch(origin+oldJs)).text()
-    assert(oldBytes.length>10000)
-    await activate(candidate,'upgradeMs')
-    assert.equal(await (await fetch(origin+oldJs)).text(),oldBytes)
+    if (!fresh) {
+      if (!upgrade && method==='git') await activate(previous,'firstRollbackMs')
+      step('reject')
+      await health()
+      await entry(admin,false)
+      await entry('/',false)
+      await mode('preview','preview')
+      const oldJs = await entry('/?ui=preview',true)
+      const oldBytes = await (await fetch(origin+oldJs)).text()
+      assert(oldBytes.length>10000)
+      await activate(candidate,'upgradeMs')
+      assert.equal(await (await fetch(origin+oldJs)).text(),oldBytes)
+    }
     await mode('new','legacy')
     await mode('new','new')
     await entry(admin+'?ui=legacy',false)
@@ -229,6 +265,7 @@ async function trial(method, previous, candidate) {
     await user.goto('/#/plan')
     await expect(user.locator('.block-header.plan').first()).toBeVisible()
     await activate(previous,'rollbackMs')
+    if (fresh) step('reject')
     assert.equal(await (await fetch(origin+newJs)).text(),newBytes)
     await entry('/',false)
     await entry(admin,false)
@@ -250,15 +287,18 @@ async function trial(method, previous, candidate) {
     console.log(timing)
   } finally {
     await browser?.close()
-    compose('down','--timeout','3')
+    compose('down','--timeout','3',...(upgrade ? ['--volumes'] : []))
   }
 }
 try {
   const previous = bundle(before,false), candidate = bundle(after,true)
   assert.notEqual(previous,candidate)
-  mkdirSync(evidence)
+  mkdirSync(output)
   execFileSync('git',['-c','core.autocrlf=false','-c','core.eol=lf','archive','--format=tar','--output='+join(input,'source.tar'),candidate],{cwd:checkout || cwd})
-  for(const method of ['package','git']) await trial(method,previous,candidate)
+  for (const method of rollout ? ['package'] : ['package','git']) {
+    await trial(method,previous,candidate)
+    if (nextCache && !rollout) await trial(method,previous,candidate,true)
+  }
 } finally {
   if(dirname(input)===resolve(tmpdir()) && basename(input).startsWith('v2board-trial-'))
     rmSync(input,{recursive:true,force:true})

@@ -1,10 +1,20 @@
 <?php
 
 use Illuminate\Support\Str;
-use Linfo\Linfo;
 
-$lInfo = new Linfo();
-$parser = $lInfo->getParser();
+$queues = ['order_handle', 'traffic_fetch', 'stat', 'send_email', 'send_email_mass', 'send_telegram'];
+$waits = ['redis:default' => 60];
+foreach ($queues as $queue) $waits['redis:' . $queue] = 60;
+$supervisor = [
+    'connection' => 'redis',
+    'queue' => $queues,
+    'balance' => 'auto',
+    'minProcesses' => 1,
+    'maxProcesses' => max(count($queues), (int) env('HORIZON_MAX_PROCESSES', 6)),
+    'tries' => 1,
+    'timeout' => 75, // Longer than the jobs and shorter than Redis retry_after.
+    'balanceCooldown' => 3,
+];
 
 return [
 
@@ -87,9 +97,7 @@ return [
     |
     */
 
-    'waits' => [
-        'redis:default' => 60,
-    ],
+    'waits' => $waits,
 
     /*
     |--------------------------------------------------------------------------
@@ -169,26 +177,8 @@ return [
     */
 
     'environments' => [
-        'local' => [
-            'V2board' => [
-                'connection' => 'redis',
-                'queue' => [
-                    'order_handle',
-                    'traffic_fetch',
-                    'stat',
-                    'send_email',
-                    'send_email_mass',
-                    'send_telegram',
-                ],
-                'balance' => 'auto',
-                'minProcesses' => 1,
-                'maxProcesses' => min(
-                    (int)ceil($parser->getRam()['total'] / 1024 / 1024 / 1024 * 6),
-                    (int)env('HORIZON_MAX_PROCESSES', 128)
-                ),
-                'tries' => 1,
-                'balanceCooldown' => 3,
-            ],
-        ],
+        'production' => ['V2board' => $supervisor],
+        'staging' => ['V2board' => $supervisor],
+        'local' => ['V2board' => $supervisor],
     ],
 ];

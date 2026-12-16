@@ -8,20 +8,32 @@ class CORS
 {
     public function handle($request, Closure $next)
     {
-        $origin = $request->header('origin');
-        if (empty($origin)) {
-            $referer = $request->header('referer');
-            if (!empty($referer) && preg_match("/^((https|http):\/\/)?([^\/]+)/i", $referer, $matches)) {
-                $origin = $matches[0];
+        if (!$request->is(...config('cors.paths'))) return $next($request);
+
+        $origin = $request->headers->get('Origin');
+        $allowed = $origin && $origin !== 'null' && $origin !== '*'
+            && in_array($origin, config('cors.allowed_origins'), true);
+        $preflight = $request->isMethod('OPTIONS') && $origin
+            && $request->headers->has('Access-Control-Request-Method');
+
+        if ($preflight) {
+            $method = $request->headers->get('Access-Control-Request-Method');
+            $allowed = $allowed && in_array($method, config('cors.allowed_methods'), true);
+            $response = response('', $allowed ? 204 : 403);
+            $response->setVary(['Access-Control-Request-Method', 'Access-Control-Request-Headers'], false);
+        } else {
+            $response = $next($request);
+        }
+
+        $response->setVary('Origin', false);
+        if ($allowed) {
+            $response->headers->set('Access-Control-Allow-Origin', $origin);
+            if ($preflight) {
+                $response->headers->set('Access-Control-Allow-Methods', implode(', ', config('cors.allowed_methods')));
+                $response->headers->set('Access-Control-Allow-Headers', implode(', ', config('cors.allowed_headers')));
+                $response->headers->set('Access-Control-Max-Age', (string) config('cors.max_age'));
             }
         }
-        $response = $next($request);
-        $response->header('Access-Control-Allow-Origin', trim($origin, '/'));
-        $response->header('Access-Control-Allow-Methods', 'GET,POST,OPTIONS,HEAD');
-        $response->header('Access-Control-Allow-Headers', 'Origin,Content-Type,Accept,Authorization,X-Request-With');
-        $response->header('Access-Control-Allow-Credentials', 'true');
-        $response->header('Access-Control-Max-Age', 10080);
-
         return $response;
     }
 }

@@ -34,13 +34,21 @@ async function ready() {
   throw new Error('Test server did not confirm run identity')
 }
 try {
-  compose('up', '-d')
-  await ready()
-  compose('exec', '-T', 'test-web', 'php', 'tests/e2e/negative.php')
-  const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test',
-    ...process.argv.slice(2)], { cwd, env, stdio: 'inherit' })
-  process.exitCode = result.status ?? 1
+  if (process.argv[2] === '--backend') {
+    compose('run', '--rm', '-T', 'test-web', 'backend')
+  } else {
+    await browserTests()
+  }
 } finally {
   // Only the fresh, random project. The installed read-only Composer volume is external.
   compose('down', '--timeout', '3')
+}
+
+async function browserTests() {
+  compose('up', '-d')
+  await ready()
+  compose('exec', '-T', 'test-web', 'php', 'tests/backend/check.php', 'negative')
+  const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test',
+    ...process.argv.slice(2)], { cwd, env, stdio: 'inherit' })
+  process.exitCode = result.status ?? 1
 }

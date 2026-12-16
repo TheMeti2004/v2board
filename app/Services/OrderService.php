@@ -29,23 +29,17 @@ class OrderService
     public function open()
     {
         $order = $this->order;
-        $this->user = User::find($order->user_id);
         if ($order->type == 9) {
-            DB::beginTransaction();
-            $this->user->balance += $order->total_amount + $this->depositBonus();
-
-            if (!$this->user->save()) {
-                DB::rollBack();
-                abort(500, '充值失败');
-            }
-            if (!Order::where('id', $order->id)->where('status', 1)->update(['status' => 3])) {
-                DB::rollBack();
-                return;
-            }
-            DB::commit();
+            DB::transaction(function () use ($order) {
+                // Claim once, then read the current wallet under the same lock used for refunds.
+                if (!Order::whereKey($order->id)->where('status', 1)->update(['status' => 3])) return;
+                $credit = $order->total_amount + $this->depositBonus();
+                if (!(new UserService())->addBalance($order->user_id, $credit)) abort(500, '充值失败');
+            });
             return;
         }
 
+        $this->user = User::find($order->user_id);
         $plan = Plan::find($order->plan_id);
 
         if ($order->refund_amount) {

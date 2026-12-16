@@ -223,4 +223,19 @@ class OrderBalanceTest extends TestCase
         $this->assertSame(1, Order::count());
         Queue::assertPushed(OrderHandleJob::class, 1);
     }
+
+    public function test_missing_wallet_rolls_back_the_deposit_claim(): void
+    {
+        $deposit = $this->saveOrder(['period' => 'deposit', 'plan_id' => 0, 'deposit_amount' => 500]);
+        $this->assertTrue((new OrderService($deposit))->paid('simulated-receipt'));
+        DB::table('v2_user')->where('id', 1)->delete();
+        try {
+            (new OrderService($deposit->fresh()))->open();
+            $this->fail('A missing wallet cannot receive a deposit');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            $this->assertSame(500, $e->getStatusCode());
+        }
+        $this->assertSame(1, $deposit->fresh()->status);
+        $this->assertSame(0, DB::transactionLevel());
+    }
 }

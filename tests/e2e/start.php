@@ -10,11 +10,32 @@ foreach (['bootstrap/cache', 'config/theme', 'storage/logs', 'storage/framework/
 foreach (glob('/settings/*.php') as $file) {
     if (basename($file) !== 'v2board.php') copy($file, 'config/' . basename($file));
 }
-file_put_contents('config/v2board.php', "<?php return ['secure_path' => 'test-admin', 'app_url' => 'http://127.0.0.1:18080'];");
+$settings = ['secure_path' => 'test-admin', 'app_url' => 'http://127.0.0.1:18080'];
+if ($argv[1] === 'backend') {
+    // The worker is a separate PHP process. It must load the same bonus schedule.
+    $settings['deposit_bounus'] = ['5:0.29'];
+    $settings['telegram_bot_enable'] = 0;
+}
+file_put_contents('config/v2board.php', '<?php return ' . var_export($settings, true) . ';');
 $theme = json_decode(file_get_contents('public/theme/default/config.json'), true, 512, JSON_THROW_ON_ERROR);
 $values = [];
 foreach ($theme['configs'] as $field) $values[$field['field_name']] = $field['default_value'] ?? '';
 file_put_contents('config/theme/default.php', '<?php return ' . var_export($values, true) . ';');
+
+if ($argv[1] === 'backend') {
+    foreach ([
+        'php tests/backend/check.php negative',
+        'CACHE_DRIVER=array QUEUE_CONNECTION=sync php vendor/bin/phpunit --do-not-cache-result --colors=never',
+        'php tests/backend/check.php integration',
+    ] as $command) {
+        passthru($command, $status);
+        if ($status !== 0) exit($status);
+    }
+    $settings['app_url'] = 'https://panel.example.test';
+    file_put_contents('config/v2board.php', '<?php return ' . var_export($settings, true) . ';');
+    passthru('APP_ENV=production APP_URL=https://panel.example.test CORS_ALLOWED_ORIGINS= ADMIN_UI=legacy USER_UI=legacy php tests/backend/check.php production', $status);
+    exit($status);
+}
 
 require 'vendor/autoload.php';
 $app = require 'bootstrap/app.php';

@@ -41,7 +41,7 @@ class ThemeController extends Controller
     public function getThemeConfig(Request $request)
     {
         $payload = $request->validate([
-            'name' => 'required|in:' . join(',', $this->themes)
+            'name' => 'required|string|in:' . join(',', $this->themes)
         ]);
         // Listing or opening a theme should not create or overwrite configuration files.
         $settings = config("theme.{$payload['name']}");
@@ -60,8 +60,8 @@ class ThemeController extends Controller
     public function saveThemeConfig(Request $request)
     {
         $payload = $request->validate([
-            'name' => 'required|in:' . join(',', $this->themes),
-            'config' => 'required'
+            'name' => 'required|string|in:' . join(',', $this->themes),
+            'config' => 'required|string'
         ]);
         $payload['config'] = json_decode(base64_decode($payload['config']), true);
         if (!$payload['config'] || !is_array($payload['config'])) abort(500, '参数有误');

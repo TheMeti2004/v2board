@@ -95,16 +95,22 @@ verifyUpgrade($entry->title === 'Application exception' && $entry->level === 'ER
 DB::statement('DROP TEMPORARY TABLE v2_log');
 echo "Sanitized error recorded in temporary MySQL log table.\n";
 
-foreach (['local', 'public'] as $name) {
+foreach (['local' => 'app', 'public' => 'app/public'] as $name => $root) {
     $disk = Storage::disk($name);
     $file = 'compat-' . bin2hex(random_bytes(6)) . '.txt';
+    $path = storage_path("$root/$file");
+    verifyUpgrade($disk->path($file) === $path, "$name storage path");
     try {
         verifyUpgrade($disk->put($file, 'آزمایش') && $disk->get($file) === 'آزمایش', "$name round trip");
+        verifyUpgrade(file_get_contents($path) === 'آزمایش', "$name physical path");
+        if ($name === 'public') {
+            verifyUpgrade($disk->url($file) === config('app.url') . "/storage/$file", 'public URL');
+        }
         verifyUpgrade($disk->put($file, 'updated') && $disk->get($file) === 'updated', "$name overwrite");
     } finally {
         $disk->delete($file);
     }
-    verifyUpgrade(!$disk->exists($file), "$name deleted");
+    verifyUpgrade(!$disk->exists($file) && !file_exists($path), "$name deleted");
     // Laravel 8 throws on a missing file. Flysystem 3 uses null by default.
     try {
         $missing = $disk->get($file);

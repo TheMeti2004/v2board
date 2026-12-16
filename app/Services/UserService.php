@@ -8,144 +8,36 @@ use App\Jobs\TrafficFetchJob;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\User;
+use App\Support\TrafficReset;
 
 class UserService
 {
-    private function calcResetDayByMonthFirstDay()
-    {
-        $today = date('d');
-        $lastDay = date('d', strtotime('last day of +0 months'));
-        return $lastDay - $today;
-    }
-
-    private function calcResetDayByExpireDay(int $expiredAt)
-    {
-        $day = date('d', $expiredAt);
-        $today = date('d');
-        $lastDay = date('d', strtotime('last day of +0 months'));
-        if ((int)$day >= (int)$today && (int)$day >= (int)$lastDay) {
-            return $lastDay - $today;
-        }
-        if ((int)$day >= (int)$today) {
-            return $day - $today;
-        }
-
-        return $lastDay - $today + $day;
-    }
-
-    private function calcResetDayByYearFirstDay(): int
-    {
-        $nextYear = strtotime(date("Y-01-01", strtotime('+1 year')));
-        return (int)(($nextYear - time()) / 86400);
-    }
-
-    private function calcResetDayByYearExpiredAt(int $expiredAt): int
-    {
-        $md = date('m-d', $expiredAt);
-        $nowYear = strtotime(date("Y-{$md}"));
-        $nextYear = strtotime('+1 year', $nowYear);
-        if ($nowYear > time()) {
-            return (int)(($nowYear - time()) / 86400);
-        }
-        return (int)(($nextYear - time()) / 86400);
-    }
-
     public function getResetDay(User $user)
     {
-        if (!isset($user->plan)) {
-            if ($user->plan_id === NULL) return null;
-            $user->plan = Plan::find($user->plan_id);
-        }
-        if ($user->expired_at <= time() || $user->expired_at === NULL) return null;
-        // if reset method is not reset
-        if ($user->plan->reset_traffic_method === 2) return null;
-        switch (true) {
-            case ($user->plan->reset_traffic_method === NULL): {
-                $resetTrafficMethod = config('v2board.reset_traffic_method', 0);
-                switch ((int)$resetTrafficMethod) {
-                    // month first day
-                    case 0:
-                        return $this->calcResetDayByMonthFirstDay();
-                    // expire day
-                    case 1:
-                        return $this->calcResetDayByExpireDay($user->expired_at);
-                    // no action
-                    case 2:
-                        return null;
-                    // year first day
-                    case 3:
-                        return $this->calcResetDayByYearFirstDay();
-                    // year expire day
-                    case 4:
-                        return $this->calcResetDayByYearExpiredAt($user->expired_at);
-                }
-                break;
-            }
-            case ($user->plan->reset_traffic_method === 0): {
-                return $this->calcResetDayByMonthFirstDay();
-            }
-            case ($user->plan->reset_traffic_method === 1): {
-                return $this->calcResetDayByExpireDay($user->expired_at);
-            }
-            case ($user->plan->reset_traffic_method === 2): {
-                return null;
-            }
-            case ($user->plan->reset_traffic_method === 3): {
-                return $this->calcResetDayByYearFirstDay();
-            }
-            case ($user->plan->reset_traffic_method === 4): {
-                return $this->calcResetDayByYearExpiredAt($user->expired_at);
-            }
-        }
-        return null;
+        $plan = $user->plan ?? ($user->plan_id === null ? null : Plan::find($user->plan_id));
+        if (!$plan) return null;
+        return TrafficReset::daysUntil(
+            TrafficReset::method($plan->reset_traffic_method), $user->expired_at, now()->getTimestamp()
+        );
     }
 
     public function getResetPeriod(User $user)
     {
-        if ($user->plan_id === NULL) return null;
-        $plan = Plan::find($user->plan_id);
-        if ($user->expired_at <= time() || $user->expired_at === NULL) return null;
-        // if reset method is not reset
-        if ($plan->reset_traffic_method === 2) return null;
-        switch (true) {
-            case ($plan->reset_traffic_method === NULL) : {
-                $resetTrafficMethod = config('v2board.reset_traffic_method', 0);
-                switch ((int)$resetTrafficMethod) {
-                    case 0:
-                        return 1;
-                    case 1:
-                        return 30;
-                    case 2:
-                        return null;
-                    case 3:
-                        return 12;
-                    case 4:
-                        return 365;
-                }
-                break;
-            }
-            case ($plan->reset_traffic_method === 0): {
-                return 1;
-            }
-            case ($plan->reset_traffic_method === 1): {
-                return 30;
-            }
-            case ($plan->reset_traffic_method === 2): {
-                return null;
-            }
-            case ($plan->reset_traffic_method === 3): {
-                return 12;
-            }
-            case ($plan->reset_traffic_method === 4): {
-                return 365;
-            }
-        }    
-        return null;
+        if ($user->plan_id === null || $user->expired_at <= now()->getTimestamp()) return null;
+        $plan = $user->plan ?? Plan::find($user->plan_id);
+        if (!$plan) return null;
+        $periods = [
+            TrafficReset::MONTH_START => 1,
+            TrafficReset::MONTH_ANNIVERSARY => 30,
+            TrafficReset::YEAR_START => 12,
+            TrafficReset::YEAR_ANNIVERSARY => 365,
+        ];
+        return $periods[TrafficReset::method($plan->reset_traffic_method)] ?? null;
     }
 
     public function isAvailable(User $user)
     {
-        if (!$user->banned && $user->transfer_enable && ($user->expired_at > time() || $user->expired_at === NULL)) {
+        if (!$user->banned && $user->transfer_enable && ($user->expired_at > now()->getTimestamp() || $user->expired_at === NULL)) {
             return true;
         }
         return false;
@@ -155,7 +47,7 @@ class UserService
     {
         return User::whereRaw('u + d < transfer_enable')
             ->where(function ($query) {
-                $query->where('expired_at', '>=', time())
+                $query->where('expired_at', '>', now()->getTimestamp())
                 ->orWhereNull('expired_at');
             })
             ->where('banned', 0)
@@ -166,7 +58,7 @@ class UserService
     {
         return User::whereRaw('u + d < transfer_enable')
             ->where(function ($query) {
-                $query->where('expired_at', '>=', time())
+                $query->where('expired_at', '>', now()->getTimestamp())
                 ->orWhereNull('expired_at');
             })
             ->where('banned', 0)
@@ -178,7 +70,7 @@ class UserService
     public function getUnAvailbaleUsers()
     {
         return User::where(function ($query) {
-            $query->where('expired_at', '<', time())
+            $query->where('expired_at', '<=', now()->getTimestamp())
                 ->orWhere('expired_at', 0);
         })
             ->where(function ($query) {

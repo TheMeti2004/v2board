@@ -6,6 +6,7 @@ use App\Jobs\OrderHandleJob;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 class OrderService
@@ -97,21 +98,26 @@ class OrderService
     public function setOrderType(User $user)
     {
         $order = $this->order;
+        $now = now()->getTimestamp();
         if ($order->period === 'deposit'){
             $order->type = 9;
         } else if ($order->period === 'reset_price') {
             $order->type = 4;
-        } else if ($user->plan_id !== NULL && $order->plan_id !== $user->plan_id && ($user->expired_at > time() || $user->expired_at === NULL)) {
+        } else if ($user->plan_id !== NULL && $order->plan_id !== $user->plan_id && ($user->expired_at > $now || $user->expired_at === NULL)) {
             if (!(int)config('v2board.plan_change_enable', 1)) abort(500, '目前不允许更改订阅，请联系客服或提交工单操作');
             $order->type = 3;
-            if ((int)config('v2board.surplus_enable', 1)) $this->getSurplusValue($user, $order);
+            if ((int)config('v2board.surplus_enable', 1)) $this->getSurplusValue($user, $order, $now);
+            // Use one integer credit for the invoice, wallet debit and cancellation.
+            if ($order->surplus_amount !== null) {
+                $order->surplus_amount = (int) round($order->surplus_amount, 0, PHP_ROUND_HALF_UP);
+            }
             if ($order->surplus_amount >= $order->total_amount) {
                 $order->refund_amount = $order->surplus_amount - $order->total_amount;
                 $order->total_amount = 0;
             } else {
                 $order->total_amount = $order->total_amount - $order->surplus_amount;
             }
-        } else if ($user->expired_at > time() && $order->plan_id == $user->plan_id) { // 用户订阅未过期且购买订阅与当前订阅相同 === 续费
+        } else if ($user->expired_at > $now && $order->plan_id == $user->plan_id) { // 用户订阅未过期且购买订阅与当前订阅相同 === 续费
             $order->type = 2;
         } else { // 新购
             $order->type = 1;
@@ -164,12 +170,12 @@ class OrderService
             ->first();
     }
 
-    private function getSurplusValue(User $user, Order $order)
+    private function getSurplusValue(User $user, Order $order, int $now)
     {
         if ($user->expired_at === NULL) {
             $this->getSurplusValueByOneTime($user, $order);
         } else {
-            $this->getSurplusValueByPeriod($user, $order);
+            $this->getSurplusValueByPeriod($user, $order, $now);
         }
     }
 
@@ -190,11 +196,11 @@ class OrderService
         $remainingTrafficRatio = $notUsedTraffic / $nowUserTraffic;
         $result = $remainingTrafficRatio * $paidTotalAmount;
         $order->surplus_amount = max($result, 0);
-        $orderModel = Order::where('user_id', $user->id)->where('period', '!=', 'reset_price')->where('status', 3);
+        $orderModel = Order::where('user_id', $user->id)->whereNotIn('period', ['reset_price', 'deposit'])->where('status', 3);
         $order->surplus_order_ids = array_column($orderModel->get()->toArray(), 'id');
     }
 
-    private function getSurplusValueByPeriod(User $user, Order $order)
+    private function getSurplusValueByPeriod(User $user, Order $order, int $now)
     {
         $orders = Order::where('user_id', $user->id)
             ->where('period', '!=', 'reset_price')
@@ -209,18 +215,18 @@ class OrderService
         $lastValidateAt = null;
         foreach ($orders as $item) {
             $period = self::STR_TO_TIME[$item['period']];
-            $orderEndTime = strtotime("+{$period} month", $item['created_at']);
-            if ($orderEndTime < time()) continue;
+            $orderEndTime = self::addMonths($item['created_at'], $period);
+            if ($orderEndTime <= $now) continue;
             $lastValidateAt = $item['created_at'] > $lastValidateAt ? $item['created_at'] : $lastValidateAt;
             $orderMonthSum += $period;
             $orderAmountSum += $item['total_amount'] + $item['balance_amount'] + $item['surplus_amount'] - $item['refund_amount'];
         }
         if ($lastValidateAt === null) return;
     
-        $expiredAtByOrder = strtotime("+{$orderMonthSum} month", $lastValidateAt);
+        $expiredAtByOrder = self::addMonths($lastValidateAt, $orderMonthSum);
         $expiredAtByUser = $user->expired_at;
-        if ($expiredAtByOrder < time() || $expiredAtByUser < time()) return;
-        $orderSurplusSecond = $expiredAtByUser - time();
+        if ($expiredAtByOrder <= $now || $expiredAtByUser <= $now) return;
+        $orderSurplusSecond = $expiredAtByUser - $now;
         $orderRangeSecond = $expiredAtByOrder - $lastValidateAt;
     
         $totalTraffic = $user->transfer_enable;
@@ -252,7 +258,7 @@ class OrderService
     {
         $order = $this->order;
         if ($order->status !== 0) return false;
-        $payment = ['status' => 1, 'paid_at' => time(), 'callback_no' => $callbackNo];
+        $payment = ['status' => 1, 'paid_at' => now()->getTimestamp(), 'callback_no' => $callbackNo];
         $changed = Order::whereKey($order->getKey())->where('status', 0)->update($payment);
         if ($changed !== 1) return false;
 
@@ -299,29 +305,24 @@ class OrderService
 
     private function buyByPeriod(Order $order, Plan $plan)
     {
-        // change plan process
-        if ((int)$order->type === 3) {
-            $this->user->expired_at = time();
-        }
+        $now = now()->getTimestamp();
+        $expiry = $this->user->expired_at;
         $this->user->transfer_enable = $plan->transfer_enable * 1073741824;
         $this->user->device_limit = $plan->device_limit;
         // 从一次性转换到循环
-        if ($this->user->expired_at === NULL) $this->buyByResetTraffic();
+        if ($expiry === null) $this->buyByResetTraffic();
         // 新购
         if ($order->type === 1) $this->buyByResetTraffic();
 
         // 到期当天续费刷新流量
-        $expireDay = date('d', $this->user->expired_at);
-        $expireMonth = date('m', $this->user->expired_at);
-        $today = date('d');
-        $currentMonth = date('m');
-        if ($order->type === 2 && $expireMonth == $currentMonth && $expireDay === $today ) {
+        if ($order->type === 2 && $expiry !== null && date('Y-m-d', $expiry) === date('Y-m-d', $now)) {
             $this->buyByResetTraffic();
         }
 
         $this->user->plan_id = $plan->id;
         $this->user->group_id = $plan->group_id;
-        $this->user->expired_at = $this->getTime($order->period, $this->user->expired_at);
+        $start = (int) $order->type === 3 ? $now : max($now, (int) $expiry);
+        $this->user->expired_at = self::periodEnd($order->period, $start);
     }
 
     private function buyByOneTime(Order $order, Plan $plan)
@@ -341,25 +342,16 @@ class OrderService
         $this->user->expired_at = NULL;
     }
 
-    private function getTime($str, $timestamp)
+    public static function periodEnd(string $period, int $start): int
     {
-        if ($timestamp < time()) {
-            $timestamp = time();
-        }
-        switch ($str) {
-            case 'month_price':
-                return strtotime('+1 month', $timestamp);
-            case 'quarter_price':
-                return strtotime('+3 month', $timestamp);
-            case 'half_year_price':
-                return strtotime('+6 month', $timestamp);
-            case 'year_price':
-                return strtotime('+12 month', $timestamp);
-            case 'two_year_price':
-                return strtotime('+24 month', $timestamp);
-            case 'three_year_price':
-                return strtotime('+36 month', $timestamp);
-        }
+        return self::addMonths($start, self::STR_TO_TIME[$period]);
+    }
+
+    private static function addMonths(int $start, int $months): int
+    {
+        // Carbon 3 defaults to UTC. Preserve the panel's local calendar and PHP month overflow.
+        return CarbonImmutable::createFromTimestamp($start, config('app.timezone'))
+            ->addMonthsWithOverflow($months)->getTimestamp();
     }
 
     private function openEvent($eventId)

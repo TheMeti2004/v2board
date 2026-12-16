@@ -118,6 +118,7 @@ $login = function ($id) {
 };
 $admin = $login(1);
 $buyer = $login(2);
+require __DIR__ . '/subscriptions.php';
 api('/monitor/api/masters', '', null, 403);
 api('/monitor/api/masters', $buyer, null, 403);
 api('/monitor/api/masters', $admin);

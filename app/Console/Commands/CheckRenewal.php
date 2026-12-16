@@ -2,16 +2,13 @@
 
 namespace App\Console\Commands;
 
-use App\Services\MailService;
-use App\Services\PlanService;
-use App\Services\OrderService;
-use Illuminate\Console\Command;
-use App\Models\User;
+use App\Models\Plan;
 use App\Models\Order;
+use App\Models\User;
+use App\Services\OrderService;
 use App\Utils\Helper;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-
-use Exception;
 
 class CheckRenewal extends Command
 {
@@ -29,107 +26,55 @@ class CheckRenewal extends Command
      */
     protected $description = '自动续费';
 
-    /**
-     * Create a new command instance.
-     *
-     * @return void
-     */
-    public function __construct()
-    {
-        parent::__construct();
-    }
-
-    /**
-     * Execute the console command.
-     *
-     * @return mixed
-     */
     public function handle()
     {
-        ini_set('memory_limit', -1);
-        $users = User::all();
+        $now = now()->getTimestamp();
+        $eligible = User::where('auto_renewal', 1)->whereNotNull('plan_id')
+            ->where('expired_at', '>', $now)->where('expired_at', '<', $now + 2 * 86400);
 
-        //$mailService = new MailService();
-        foreach ($users as $user) {
-            if ($user->auto_renewal && $user->plan_id !== NULL && $user->expired_at !== NULL && $user->expired_at > time() && $user->expired_at - time() < 86400 * 2) {
+        $failed = false;
+        (clone $eligible)->select('id')->chunkById(200, function ($batch) use ($eligible, &$failed) {
+            foreach ($batch as $candidate) {
                 try {
-                    $latestOrder = Order::where('user_id', $user->id)
-                        ->where('period', '!=', 'reset_price')
-                        ->where('period', '!=', 'onetime_price')
-                        ->where('period', '!=', 'deposit')
-                        ->where('status', 3)
-                        ->orderBy('created_at', 'desc')
-                        ->first();
-                    if (!$latestOrder) {
-                        throw new Exception("No valid order");
-                    }
-                    $latestPeriod = $latestOrder->period;
-
-                    $planService = new PlanService($user->plan_id);
-                    $plan = $planService->plan;
-                    if (!$plan) {
-                        throw new Exception("No such plan");
-                    }
-                    if (!$plan->renew) {
-                        throw new Exception('This subscription cannot be renewed');
-                    }
-                    if($user->balance < $plan[$latestPeriod]) {
-                        throw new Exception('No enough balance');
-                    }
-
-                    DB::beginTransaction();
-                    $order = new Order();
-                    $orderService = new OrderService($order);
-                    $order->user_id = $user->id;
-                    $order->plan_id = $plan->id;
-                    $order->period = $latestPeriod;
-                    $order->trade_no = Helper::generateOrderNo();
-                    $order->balance_amount = $plan[$latestPeriod];
-                    $order->total_amount = 0;
-                    $orderService->setVipDiscount($user);
-                    $order->type = 2;
-                    
-                    $user->balance = $user->balance - $plan[$latestPeriod];
-                    $user->expired_at = $this->getTime($latestPeriod, $user->expired_at);
-                    if (!$user->save()) {
-                        DB::rollback();
-                        throw new Exception('自动续费失败');
-                    }
-                    $order->status = 3;
-                    if (!$order->save()) {
-                        DB::rollback();
-                        throw new Exception('自动续费失败');
-                    }
-                    DB::commit();
-                    //$mailService->remindAutorenewal($user);
-                } catch (\Exception $e) {
-                    $user->auto_renewal = 0;
-                    if(!$user->save()){
-                        info('用户自动续费失败,调整设置失败', [$e->getMessage() , $user]);
-                    };
+                    DB::transaction(function () use ($eligible, $candidate) {
+                        // Recheck the window under the same lock as the wallet debit.
+                        $user = (clone $eligible)->lockForUpdate()->find($candidate->id);
+                        if (!$user) return;
+                        $this->renew($user);
+                    });
+                } catch (\Throwable $error) {
+                    // A database failure must roll back both the charge and the new expiry.
+                    $failed = true;
+                    report($error);
                 }
             }
-        }
+        });
+        return $failed ? 1 : 0;
     }
 
-    private function getTime($str, $timestamp)
+    private function renew(User $user): void
     {
-        if ($timestamp < time()) {
-            $timestamp = time();
+        $period = Order::where('user_id', $user->id)->where('plan_id', $user->plan_id)
+            ->whereIn('period', array_keys(OrderService::STR_TO_TIME))->where('status', 3)
+            ->orderByDesc('created_at')->orderByDesc('id')->value('period');
+        $plan = Plan::find($user->plan_id);
+        $price = $plan && $period ? $plan[$period] : null;
+        if (!$plan || !$plan->renew || $price === null || $price < 0 || $user->balance < $price) {
+            $user->auto_renewal = 0;
+            $user->save();
+            return;
         }
-        switch ($str) {
-            case 'month_price':
-                return strtotime('+1 month', $timestamp);
-            case 'quarter_price':
-                return strtotime('+3 month', $timestamp);
-            case 'half_year_price':
-                return strtotime('+6 month', $timestamp);
-            case 'year_price':
-                return strtotime('+12 month', $timestamp);
-            case 'two_year_price':
-                return strtotime('+24 month', $timestamp);
-            case 'three_year_price':
-                return strtotime('+36 month', $timestamp);
+
+        // Preserve the existing automatic renewal tariff: the listed period price.
+        $order = new Order([
+            'user_id' => $user->id, 'plan_id' => $plan->id, 'period' => $period,
+            'trade_no' => Helper::generateOrderNo(), 'balance_amount' => $price,
+            'total_amount' => 0, 'discount_amount' => 0, 'type' => 2, 'status' => 3,
+        ]);
+        $user->balance -= $price;
+        $user->expired_at = OrderService::periodEnd($period, $user->expired_at);
+        if (!$user->save() || !$order->save()) {
+            throw new \RuntimeException('Automatic renewal failed');
         }
     }
 }

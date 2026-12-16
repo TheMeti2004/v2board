@@ -31,7 +31,7 @@ class PlanService
         )
             ->where('plan_id', '!=', NULL)
             ->where(function ($query) {
-                $query->where('expired_at', '>=', time())
+                $query->where('expired_at', '>', now()->getTimestamp())
                     ->orWhere('expired_at', NULL);
             })
             ->groupBy("plan_id")

@@ -42,7 +42,7 @@ class OrderBalanceTest extends TestCase
             'v2board.renew_order_event_id' => 0,
         ]);
         DB::statement('CREATE TABLE v2_user (id INTEGER PRIMARY KEY, balance INTEGER DEFAULT 0, plan_id INTEGER,
-            group_id INTEGER, transfer_enable INTEGER, expired_at INTEGER, speed_limit INTEGER, device_limit INTEGER,
+            group_id INTEGER, transfer_enable INTEGER, expired_at INTEGER, speed_limit INTEGER, device_limit INTEGER, discount INTEGER,
             u INTEGER DEFAULT 0, d INTEGER DEFAULT 0, updated_at INTEGER)');
         DB::statement('CREATE TABLE v2_plan (id INTEGER PRIMARY KEY, month_price INTEGER, reset_price INTEGER,
             transfer_enable INTEGER, group_id INTEGER, show INTEGER, renew INTEGER)');
@@ -57,7 +57,7 @@ class OrderBalanceTest extends TestCase
         DB::table('v2_plan')->insert(['id' => 1, 'month_price' => 1000, 'reset_price' => 200,
             'transfer_enable' => 10, 'group_id' => 1, 'show' => 1, 'renew' => 1]);
         DB::table('v2_user')->insert(['id' => 1]);
-        foreach (['save', 'checkout', 'cancel'] as $action) {
+        foreach (['save', 'checkout', 'cancel', 'detail'] as $action) {
             $this->app['router']->post('/_test/' . $action, [OrderController::class, $action]);
         }
     }
@@ -88,6 +88,66 @@ class OrderBalanceTest extends TestCase
         $this->assertSame(2, $order->fresh()->status);
         $this->assertSame(300, DB::table('v2_user')->value('balance'));
         Queue::assertNothingPushed();
+    }
+
+    public function test_late_payment_cannot_reopen_a_cancelled_order_or_spend_the_refund(): void
+    {
+        DB::table('v2_user')->update(['balance' => 300]);
+        $order = $this->saveOrder($this->purchase);
+        $payment = new OrderService($order->fresh());
+        $this->assertTrue((new OrderService($order))->cancel());
+        $this->assertFalse($payment->paid('late-receipt'));
+        $order->refresh();
+        $this->assertSame([2, null, null], [$order->status, $order->callback_no, $order->paid_at]);
+        $this->assertSame(300, DB::table('v2_user')->value('balance'));
+        Queue::assertNothingPushed();
+    }
+
+    public function test_only_one_pending_reader_can_claim_the_payment(): void
+    {
+        DB::table('v2_user')->update(['balance' => 300]);
+        $order = $this->saveOrder($this->purchase);
+        $second = new OrderService($order->fresh());
+        $this->assertTrue((new OrderService($order))->paid('first-receipt'));
+        $this->assertFalse($second->paid('second-receipt'));
+        $this->assertFalse($second->cancel());
+        $order->refresh();
+        $this->assertSame([1, 'first-receipt'], [$order->status, $order->callback_no]);
+        $this->assertNotNull($order->paid_at);
+        $this->assertSame(0, DB::table('v2_user')->value('balance'));
+        Queue::assertPushed(OrderHandleJob::class, 1);
+    }
+
+    public function test_negative_plan_price_cannot_become_a_free_order(): void
+    {
+        DB::table('v2_plan')->update(['month_price' => -1]);
+        $this->postJson('/_test/save', $this->buyer + $this->purchase)->assertStatus(500);
+        $this->assertSame(0, Order::count());
+    }
+
+    public static function discounts(): array
+    {
+        return [
+            'percentage plus membership' => [1000, 2, 20, 10, 300],
+            'full coupon plus membership' => [1000, 2, 100, 10, 1000],
+            'fixed coupon plus membership' => [1000, 1, 950, 10, 1000],
+            'round once to a minor unit' => [1005, 2, 20, 10, 302],
+        ];
+    }
+
+    /** @dataProvider discounts */
+    public function test_combined_discount_is_capped_before_using_balance($price, $type, $value, $member, $discount): void
+    {
+        DB::table('v2_plan')->update(['month_price' => $price]);
+        DB::table('v2_user')->update(['discount' => $member, 'balance' => 150]);
+        DB::table('v2_coupon')->insert(['code' => 'OFFER', 'type' => $type, 'value' => $value,
+            'show' => 1, 'started_at' => time() - 60, 'ended_at' => time() + 3600]);
+        $order = $this->saveOrder($this->purchase + ['coupon_code' => 'OFFER']);
+        $used = min(150, $price - $discount);
+        $this->assertSame($discount, $order->discount_amount);
+        $this->assertSame($price - $discount - $used, $order->total_amount);
+        $this->assertSame($used, $order->balance_amount ?? 0);
+        $this->assertSame(150 - $used, DB::table('v2_user')->value('balance'));
     }
 
     public function test_discounted_order_without_balance_and_hidden_renewal(): void
@@ -121,6 +181,30 @@ class OrderBalanceTest extends TestCase
         $this->assertSame([4, 200, 0], [$reset->type, $reset->balance_amount, $reset->total_amount]);
         $this->assertSame(50, DB::table('v2_user')->value('balance'));
         $this->assertSame(2, Order::count());
+    }
+
+    public static function bonusTiers(): array
+    {
+        return [
+            'exact decimal reward' => [['5:0.29'], 500, 29],
+            'below threshold' => [['5.10:1'], 509, 0],
+            'at threshold' => [['5.10:1'], 510, 100],
+            'highest eligible, not cumulative' => [['5.1:0.29', '5:0.20', '6:1'], 511, 29],
+            'empty legacy entries' => [[null, '', '5:1'], 500, 100],
+        ];
+    }
+
+    /** @dataProvider bonusTiers */
+    public function test_deposit_details_and_wallet_agree_on_exact_bonus($tiers, $amount, $bonus): void
+    {
+        config(['v2board.deposit_bounus' => $tiers]);
+        $order = $this->saveOrder(['period' => 'deposit', 'plan_id' => 0, 'deposit_amount' => $amount]);
+        $this->postJson('/_test/detail', $this->buyer + ['trade_no' => $order->trade_no])
+            ->assertOk()->assertJsonPath('data.bounus', $bonus)->assertJsonPath('data.get_amount', $amount + $bonus);
+        $this->assertTrue((new OrderService($order))->paid('simulated-receipt'));
+        (new OrderService($order->fresh()))->open();
+        $this->assertSame(3, $order->fresh()->status);
+        $this->assertSame($amount + $bonus, DB::table('v2_user')->value('balance'));
     }
 
     public function test_deposit_receipt_credits_wallet_only_once(): void

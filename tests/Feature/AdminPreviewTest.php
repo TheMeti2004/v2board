@@ -10,7 +10,7 @@ class AdminPreviewTest extends TestCase
     public function testPreviewIsOptInAndNotAvailableInProduction()
     {
         request()->query->set('ui', 'preview');
-        foreach (['legacy', 'new', 'unknown'] as $setting) {
+        foreach (['legacy', 'unknown'] as $setting) {
             config(['frontend.admin' => $setting]);
             $this->assertNull(FrontendPreview::assets('admin'));
         }
@@ -68,6 +68,58 @@ class AdminPreviewTest extends TestCase
             }
             if (is_file("$base/manifest.json")) unlink("$base/manifest.json");
             rmdir($base);
+        }
+    }
+
+    public function testNewModeRequiresAnActivatedBuildAndRespectsPerPanelRollback(): void
+    {
+        $root = sys_get_temp_dir() . '/release-' . bin2hex(random_bytes(6));
+        $base = "$root/public/build/v2board";
+        $before = base_path();
+        $this->app->instance('env', 'production');
+        try {
+            $files = $manifest = [];
+            mkdir("$root/bootstrap/cache", 0755, true);
+            foreach (['shared', 'assets', 'admin', 'user'] as $name) mkdir("$base/$name", 0755, true);
+            foreach (['admin', 'user'] as $panel) {
+                $manifest["src/$panel/main.tsx"] = ['isEntry' => true, 'file' => "$panel/main.js",
+                    'imports' => ['common'], 'css' => ["assets/$panel.css"]];
+                file_put_contents("$base/$panel/main.js", $panel);
+                file_put_contents("$base/assets/$panel.css", $panel);
+            }
+            $manifest['common'] = ['file' => 'shared/common.js'];
+            file_put_contents("$base/shared/common.js", 'common');
+            file_put_contents("$base/manifest.json", json_encode($manifest));
+            foreach (array_merge(glob("$base/*/*"), ["$base/manifest.json"]) as $file) {
+                $files[substr($file, strlen($root) + 1)] = hash_file('sha256', $file);
+            }
+            $json = json_encode(['format' => 1, 'files' => $files]);
+            file_put_contents("$root/release.json", $json);
+            $this->app->setBasePath($root);
+            config(['frontend.admin' => 'new', 'frontend.user' => 'legacy']);
+            $this->assertNull(FrontendPreview::assets('admin'));
+            file_put_contents("$root/bootstrap/cache/frontend.sha256", hash('sha256', $json));
+            $this->assertNotNull(FrontendPreview::assets('admin'));
+            $this->assertNull(FrontendPreview::assets('user'));
+            config(['frontend.user' => 'new']);
+            request()->query->set('ui', 'legacy');
+            $this->assertNull(FrontendPreview::assets('admin'));
+            $this->assertNull(FrontendPreview::assets('user'));
+            request()->query->remove('ui');
+            file_put_contents("$base/admin/main.js", 'wrong');
+            $this->assertNull(FrontendPreview::assets('admin'));
+            $this->assertNotNull(FrontendPreview::assets('user'));
+            file_put_contents("$base/shared/common.js", 'wrong');
+            $this->assertNull(FrontendPreview::assets('user'));
+            file_put_contents("$base/shared/common.js", 'common');
+            file_put_contents("$base/manifest.json", json_encode($manifest) . ' ');
+            $this->assertNull(FrontendPreview::assets('user'));
+            file_put_contents("$base/manifest.json", json_encode($manifest));
+            file_put_contents("$root/release.json", $json . ' ');
+            $this->assertNull(FrontendPreview::assets('user'));
+        } finally {
+            $this->app->setBasePath($before);
+            (new \Illuminate\Filesystem\Filesystem())->deleteDirectory($root);
         }
     }
 }

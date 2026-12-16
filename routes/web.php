@@ -33,8 +33,10 @@ Route::get('/', function (Request $request) {
         $themeService->init();
     }
 
-    $renderParams['theme_config'] = config('theme.' . config('v2board.frontend_theme', 'default'));
-    return view('theme::' . config('v2board.frontend_theme', 'default') . '.dashboard', $renderParams);
+    // Theme initialization can rebuild Laravel's configuration during this request.
+    // Resolve the template and its settings from the same selection as the asset URLs.
+    $renderParams['theme_config'] = config('theme.' . $renderParams['theme']);
+    return view('theme::' . $renderParams['theme'] . '.dashboard', $renderParams);
 });
 
 //TODO:: 兼容

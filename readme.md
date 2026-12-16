@@ -6,23 +6,17 @@
  - [修改版V2bX](https://github.com/wyx2685/V2bX)
  - [v2node](https://github.com/wyx2685/v2node)
 
-## 原版迁移步骤
+## Development and installation for this fork
 
-按以下步骤进行面板代码文件迁移：
+Use [TheMeti2004/v2board](https://github.com/TheMeti2004/v2board). The rebuilt frontend is under review on `develop`. Both panels keep the legacy UI by default. Keep the local Docker environment private.
 
-    git remote set-url origin https://github.com/wyx2685/v2board  
-    git checkout master  
-    ./update.sh  
+- [Local Docker setup in Persian](docker/README.fa.md)
+- [Frontend preview in Persian](frontend/README.fa.md)
+- [Build, test and translate](CONTRIBUTING.md)
+- [Install from a package or Git, upgrade and roll back](docs/release.md)
+- [Unreleased changes](docs/changes.md) and [asset review](docs/assets.md)
 
-
-按以下步骤配置缓存驱动为redis，然后刷新设置缓存，重启队列:
-
-    sed -i 's/^CACHE_DRIVER=.*/CACHE_DRIVER=redis/' .env
-    php artisan config:clear
-    php artisan config:cache
-    php artisan horizon:terminate
-
-最后进入后台重新保存主题： 主题配置-选择default主题-主题设置-确定保存
+本分支的安装、升级和回滚步骤见上方部署指南。请先备份数据库、环境文件和自定义主题。不要在现有数据库上运行全新安装程序。
 
 # **V2Board**
 

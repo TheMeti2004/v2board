@@ -50,7 +50,10 @@
         if (custom && !leaving) load('script', 'src', base + 'custom.js' + version);
     }
     if (!preview) {
-        ['vendors.async.js', 'components.async.js', 'umi.js'].reduce(function (ready, file) {
+        const locales = ['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'vi-VN', 'ko-KR', 'fa-IR'];
+        const files = locales.map(lang => 'i18n/' + lang + '.js');
+        files.push('vendors.async.js', 'components.async.js', 'umi.js');
+        files.reduce(function (ready, file) {
             return ready.then(() => load('script', 'src', base + file + version));
         }, Promise.resolve()).then(loadCustom, fallback);
         return;

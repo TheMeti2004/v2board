@@ -8,6 +8,7 @@ use App\Services\OrderService;
 use App\Services\PaymentService;
 use App\Services\TelegramService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class PaymentController extends Controller
 {
@@ -32,10 +33,17 @@ class PaymentController extends Controller
         if (!$order) {
             abort(500, 'order is not found');
         }
-        if ($order->status !== 0) return true;
         $orderService = new OrderService($order);
         if (!$orderService->paid($callbackNo)) {
-            return false;
+            // A cancellation or another verified notification may have won the race.
+            if ($order->status === 0) $order->refresh();
+            if ($order->status === 2) {
+                Log::warning('Payment received for cancelled order', [
+                    'trade_no' => $tradeNo,
+                    'callback_no' => $callbackNo,
+                ]);
+            }
+            return in_array($order->status, [1, 2, 3, 4], true);
         }
         $telegramService = new TelegramService();
         $message = sprintf(

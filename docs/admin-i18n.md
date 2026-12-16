@@ -5,7 +5,7 @@ The admin panel defaults to English. The language picker on the login screen and
 ## Editing labels
 
 - Edit the values in `public/assets/admin/i18n/en-US.js` and `public/assets/admin/i18n/fa-IR.js`. Keep the original Chinese keys, including spaces used around icons and other inline text.
-- The admin panel ships as a compiled Umi bundle. Its React source is absent from this checkout. Static labels in `public/assets/admin/umi.js` call `window.adminI18n.t()`. Replacing the bundle during an upstream update requires reapplying these calls, the language pickers and the component locale bindings.
+- The legacy Umi bundle uses `window.adminI18n.t()`. Its original React source is absent. The rebuilt React entry in `frontend/src/admin/main.tsx` imports the same source dictionaries. Run `npm --prefix frontend run build` after edits. Keep the legacy picker, label lookups and component locale bindings intact when updating older assets.
 - Keep API values and user content unchanged. For example, the user and order filters send `模糊` to Laravel in every language. Only the displayed option is translated.
 - The Persian UI uses English for Laravel requests and translates recognized responses in the browser. New server messages can still appear in the original language. Dates remain Gregorian.
 

@@ -193,8 +193,11 @@ class ConfigController extends Controller
 
     public function save(ConfigSave $request)
     {
-        $config = array_replace(config('v2board'), $request->validated());
-        SettingsFile::save(config_path('v2board.php'), $config);
+        $path = config_path('v2board.php');
+        $config = config('v2board');
+        if ($config === null && !is_file($path)) $config = [];
+        if (!is_array($config)) abort(500, 'Invalid V2Board configuration');
+        SettingsFile::save($path, array_replace($config, $request->validated()));
         if(Cache::has('WEBMANPID')) {
             $pid = Cache::get('WEBMANPID');
             Cache::forget('WEBMANPID');

@@ -1,14 +1,33 @@
 name: Frontend
 on:
+  workflow_dispatch:
   push:
     paths:
       - 'frontend/**'
+      - 'app/Support/FrontendPreview.php'
+      - 'routes/web.php'
+      - 'update.sh'
+      - '.gitattributes'
+      - 'resources/views/**'
+      - 'public/theme/default/**'
+      - 'composer.*'
+      - 'scripts/**'
+      - 'tests/release/**'
       - 'tests/admin-i18n.test.js'
       - 'public/assets/admin/**'
       - '.github/workflows/frontend.yml'
   pull_request:
     paths:
       - 'frontend/**'
+      - 'app/Support/FrontendPreview.php'
+      - 'routes/web.php'
+      - 'update.sh'
+      - '.gitattributes'
+      - 'resources/views/**'
+      - 'public/theme/default/**'
+      - 'composer.*'
+      - 'scripts/**'
+      - 'tests/release/**'
       - 'tests/admin-i18n.test.js'
       - 'public/assets/admin/**'
       - '.github/workflows/frontend.yml'
@@ -30,3 +49,28 @@ jobs:
       - run: npm --prefix frontend run build
       - run: npm --prefix frontend test
       - run: node --test tests/admin-i18n.test.js
+      - name: Build and verify the two delivery formats from this commit
+        run: |
+          node scripts/package.mjs "$GITHUB_SHA" "$RUNNER_TEMP/packages"
+          cd "$RUNNER_TEMP/packages"
+          sha256sum --check SHA256SUMS
+          mkdir full from-git
+          tar -xzf "v2board-$GITHUB_SHA.tar.gz" -C full
+          git -C "$GITHUB_WORKSPACE" -c core.autocrlf=false -c core.eol=lf archive "$GITHUB_SHA" | tar -xf - -C from-git
+          tar -xzf "v2board-$GITHUB_SHA-assets.tar.gz" -C from-git
+          for tree in full from-git; do
+            test ! -e "$tree/frontend/node_modules"
+            test -s "$tree/composer.lock"
+            php "$GITHUB_WORKSPACE/scripts/release.php" verify "$tree" "$GITHUB_SHA" "$(cat release.sha256)"
+          done
+      # Only a deliberate manual run retains the candidate. No release or deploy.
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && vars.RETAIN_REVIEWED_PACKAGES == 'true'
+        with:
+          name: v2board-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/packages/*.tar.gz
+            ${{ runner.temp }}/packages/SHA256SUMS
+            ${{ runner.temp }}/packages/release.sha256
+          if-no-files-found: error
+          retention-days: 7

@@ -32,7 +32,7 @@ class OrderService
         $this->user = User::find($order->user_id);
         if ($order->type == 9) {
             DB::beginTransaction();
-            $this->user->balance += $order->total_amount + $this->getbounus($order->total_amount);
+            $this->user->balance += $order->total_amount + $this->depositBonus();
 
             if (!$this->user->save()) {
                 DB::rollBack();
@@ -127,10 +127,11 @@ class OrderService
     public function setVipDiscount(User $user)
     {
         $order = $this->order;
-        if ($user->discount) {
-            $order->discount_amount = $order->discount_amount + ($order->total_amount * ($user->discount / 100));
-        }
-        $order->total_amount = $order->total_amount - $order->discount_amount;
+        // Both discounts use the original price. Round the combined discount once.
+        $price = (int) $order->total_amount;
+        $discount = $order->discount_amount + $price * (int) $user->discount / 100;
+        $order->discount_amount = max(0, min($price, (int) round($discount)));
+        $order->total_amount = $price - $order->discount_amount;
     }
 
     public function setInvite(User $user):void
@@ -252,19 +253,17 @@ class OrderService
         $order->surplus_order_ids = array_column($orders, 'id');
     }
 
-    public function paid(string $callbackNo)
+    /** Only the caller that changes pending to processing may dispatch fulfilment. */
+    public function paid(string $callbackNo): bool
     {
         $order = $this->order;
-        if ($order->status !== 0) return true;
-        $order->status = 1;
-        $order->paid_at = time();
-        $order->callback_no = $callbackNo;
-        if (!$order->save()) return false;
-        try {
-            OrderHandleJob::dispatch($order->trade_no);
-        } catch (\Exception $e) {
-            return false;
-        }
+        if ($order->status !== 0) return false;
+        $payment = ['status' => 1, 'paid_at' => time(), 'callback_no' => $callbackNo];
+        $changed = Order::whereKey($order->getKey())->where('status', 0)->update($payment);
+        if ($changed !== 1) return false;
+
+        $order->forceFill($payment)->syncOriginalAttributes(array_keys($payment));
+        OrderHandleJob::dispatch($order->trade_no);
         return true;
     }
 
@@ -380,22 +379,22 @@ class OrderService
         }
     }
 
-    private function getbounus($total_amount) {
-        $deposit_bounus = config('v2board.deposit_bounus', []);
-        if (empty($deposit_bounus) || $deposit_bounus[0] === null) {
-            return 0;
-        }
-        $add = 0;
-        foreach ($deposit_bounus as $tier) {
-            list($amount, $bounus) = explode(':', $tier);
-            $amount = (float)$amount * 100;
-            $bounus = (float)$bounus * 100;
-            $amount = (int)$amount;
-            $bounus = (int)$bounus;
-            if ($total_amount >= $amount) {
-                $add = max($add, $bounus);
+    public function depositBonus(): int
+    {
+        $bonus = 0;
+        foreach ((array) config('v2board.deposit_bounus', []) as $tier) {
+            if (!is_string($tier) || !preg_match('/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/D', $tier, $parts)) continue;
+            if ($this->order->total_amount >= self::minorUnits($parts[1])) {
+                $bonus = max($bonus, self::minorUnits($parts[2]));
             }
         }
-        return $add;
+        return $bonus;
+    }
+
+    // Keep the first two decimal digits without introducing binary floating-point error.
+    private static function minorUnits(string $amount): int
+    {
+        [$whole, $fraction] = explode('.', $amount . '.');
+        return (int) ($whole . substr($fraction . '00', 0, 2));
     }
 }

@@ -47,6 +47,33 @@ class UserScopeTest extends TestCase
         return $this->selection() + $scope;
     }
 
+    /** @dataProvider newPanelEnvironments */
+    public function test_new_panel_can_confirm_once_and_only_act_on_the_filtered_selection(string $env): void
+    {
+        $this->app->instance('env', $env);
+        config(['frontend.admin' => 'new']);
+        $body = $this->confirm();
+        $this->assertSame(1, $body['total']);
+        $this->postJson('/_test/apply/ban', $body)->assertOk();
+        $this->assertSame([2], DB::table('v2_user')->where('banned', 1)->pluck('id')->all());
+        $this->postJson('/_test/apply/ban', $body)->assertStatus(409);
+    }
+
+    public static function newPanelEnvironments(): array
+    {
+        return [['testing'], ['production']];
+    }
+
+    public function test_preview_remains_disabled_in_production_and_new_panel_requires_admin_auth(): void
+    {
+        $this->app->instance('env', 'production');
+        $request = $this->selection() + ['action' => 'ban'];
+        $this->postJson('/_test/scope', $request)->assertForbidden();
+        config(['frontend.admin' => 'new']);
+        $path = config('v2board.secure_path', config('v2board.frontend_admin_path', hash('crc32b', config('app.key'))));
+        $this->postJson("/api/v1/$path/user/previewScope", $request)->assertForbidden();
+    }
+
     public function test_same_size_but_changed_targets_and_another_actor_cannot_use_confirmation(): void
     {
         $body = $this->confirm();

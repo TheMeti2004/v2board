@@ -4,6 +4,21 @@ import { api, btn, path, response, saved } from './admin'
 
 test.beforeEach(isolate)
 
+test('dashboard reads queue status through the authenticated panel API', async ({page,request}) => {
+  await signIn(request,page)
+  const unexpected:string[] = []
+  page.on('request',req=>{
+    if (new URL(req.url()).pathname.startsWith('/monitor/')) unexpected.push('Horizon')
+  })
+  const pending = response(page,'system/getQueueStats')
+  await page.goto(path('dashboard'))
+  const result = await pending
+  expect(result.status()).toBe(200)
+  expect(typeof (await result.json()).data.status).toBe('boolean')
+  await expect(btn(page,'dashboard-commission')).toBeVisible()
+  expect(unexpected).toEqual([])
+})
+
 test('payment schemas stay independent, fees and order survive reload', async ({page,request}) => {
   await state(request)
   const token = await signIn(request,page)

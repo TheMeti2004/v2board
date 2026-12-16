@@ -1,3 +1,7 @@
+// Use the same editable dictionaries in the legacy UI and the compiled entry.
+import '../../../public/assets/admin/i18n.js'
+import '../../../public/assets/admin/i18n/en-US.js'
+import '../../../public/assets/admin/i18n/fa-IR.js'
 import { useEffect, useState } from 'react'
 import { get, HttpError } from '../shared/http'
 import { checkAdmin, continueToAdmin, exchangeLogin, tr } from './api'

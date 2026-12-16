@@ -49,16 +49,10 @@ docker compose up -d --wait mysql redis
 
 MySQL هنگام ساخت Volume خالی فایل database/install.sql را وارد می‌کند. این فایل دستور حذف جدول دارد. آن را روی دیتابیس موجود اجرا نکنید.
 
-اگر composer.lock موجود است، وابستگی‌های قفل‌شده را نصب کنید.
+نسخه‌های PHP در `composer.lock` ثبت شده‌اند. برای نصب از فایل قفل همین نسخه استفاده کنید. اگر فایل وجود ندارد، نسخهٔ مخزن را بررسی کنید. هشدارهای وابستگی‌ها را پیش از هر انتشار بررسی کنید.
 
 ```powershell
 docker compose run --rm --no-deps app composer install --prefer-dist --no-interaction
-```
-
-این فورک composer.lock را به Git اضافه نمی‌کند. اگر فایل وجود ندارد، ابتدا نصب عادی را امتحان کنید. در صورت مسدود شدن نسخه‌های قدیمی، اولویت با ارتقای وابستگی‌هاست. فقط برای بازسازی محلی این نسخه با پذیرش ریسک هشدارها، دستور زیر محدودیت امنیتی را برای همان یک اجرا کنار می‌گذارد و فایل قفل محلی می‌سازد.
-
-```powershell
-docker compose run --rm --no-deps app composer update --no-security-blocking --prefer-dist --no-interaction
 docker compose run --rm --no-deps app composer audit
 ```
 

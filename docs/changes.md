@@ -1,0 +1,12 @@
+# Unreleased changes on develop
+
+- Introduced a source build for 19 admin routes and 16 default-theme user routes. The original UI remains the default. Each panel can be rolled back separately.
+- Kept the two language preferences independent. Rebuilt entries now include the editable translation dictionaries. The source UI still uses the inherited CSS and fonts.
+- Added browser coverage for roles, deep links, filters, customer orders, account balance, invitations and tickets. Payment providers are simulated. The production gateway callback, standalone PaytaroQR PHP page, live notifications and real mobile hardware need separate testing.
+- Added a pinned PHP dependency graph, Git-based packaging, per-file checks, two delivery formats and a Linux release switch. The switch leaves database rows and schema untouched. The supported upgrade rehearsal uses the preceding P6 schema.
+- The dashboard reads queue status from the same authorized panel endpoint as the queue screen. The default theme and a selected custom theme keep distinct view paths when the configuration is initialized.
+- An activated admin panel can preview and confirm filtered bulk operations. Local preview restrictions and single-use confirmations remain in place. The first settings save can create a missing configuration file.
+- Only a pending order can transition to processing. Verified receipts arriving after cancellation generate a warning for manual reconciliation. The original cancellation and wallet refund remain intact.
+- Combined coupon and membership discounts are rounded once and capped at the plan price. Deposit details and wallet credits use the same decimal conversion and highest eligible bonus.
+- The admin account menu and dark-mode controls still differ from the original. User ticket threads stay in the same tab, article formatting is restricted, and minor visual differences remain. Custom user themes continue to own their UI.
+- Keep the fallback and prior release throughout monitoring. Review the [release procedure](release.md) and [open provenance items](assets.md) before distribution.

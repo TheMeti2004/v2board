@@ -123,7 +123,8 @@ export function useOrder(tradeNo: string) {
       // resume status reads, never the checkout POST or the card token.
       sessionStorage.setItem(pendingKey, tradeNo)
       sent = true
-      const { type, data } = await postEnvelope<{ type: unknown, data: unknown }>('user/order/checkout?ui=preview', {
+      const preview = new URLSearchParams(location.search).get('ui') === 'preview'
+      const { type, data } = await postEnvelope<{ type: unknown, data: unknown }>('user/order/checkout' + (preview ? '?ui=preview' : ''), {
         trade_no: tradeNo, ...(method && { method: method.id }), ...(token && { token }),
       }, signal)
       if (signal.aborted) return

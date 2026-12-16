@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { adminGet } from '../../api'
+import { getStats } from '../Queue/data'
 
 // Each block owns its request and retry. A slow chart never delays the totals or shortcuts.
 export function useSection<T>(load: (signal: AbortSignal) => Promise<T>) {
@@ -19,25 +20,9 @@ export function useSection<T>(load: (signal: AbortSignal) => Promise<T>) {
     return { data, failed, retry: () => { setFailed(false); setAttempt(n => n + 1) } }
 }
 
-// Horizon's admin middleware expects the same token, but the response is not a V1 envelope.
+// Use the panel's authenticated stats endpoint, just like the Queue page.
 export async function queueRunning(signal: AbortSignal) {
-    const token = localStorage.getItem('authorization')
-    if (!token) throw new Error('Missing session')
-    const response = await fetch('/monitor/api/stats', {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
-        credentials: 'same-origin', cache: 'no-store', redirect: 'error',
-        headers: {
-            Accept: 'application/json', Authorization: token,
-            'Content-Language': window.adminI18n.locale === 'zh-CN' ? 'zh-CN' : 'en-US',
-        },
-    })
-    if (signal.aborted || token !== localStorage.getItem('authorization')) throw new Error('Session changed')
-    // Horizon permissions are independent of the Laravel admin session.
-    if (!response.ok) throw new Error('Queue unavailable')
-    const payload: unknown = await response.json()
-    if (!payload || typeof payload !== 'object' || !('status' in payload) || typeof payload.status !== 'string')
-        throw new TypeError('Invalid queue status')
-    return payload.status === 'running'
+    return (await getStats(signal)).status
 }
 
 function numeric(value: unknown) {

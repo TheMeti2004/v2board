@@ -6,7 +6,8 @@ class UserScope extends UserFetch
 {
     public function authorize()
     {
-        return app()->environment('local', 'testing') && config('frontend.admin') === 'preview';
+        $mode = config('frontend.admin');
+        return $mode === 'new' || ($mode === 'preview' && app()->environment('local', 'testing'));
     }
 
     public function rules()

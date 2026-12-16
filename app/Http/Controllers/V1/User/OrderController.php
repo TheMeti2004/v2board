@@ -53,7 +53,7 @@ class OrderController extends Controller
                 'id' => 0,
                 'name' => 'deposit'
             ];
-            $order->bounus = $this->getbounus($order->total_amount);
+            $order->bounus = (new OrderService($order))->depositBonus();
             $order->get_amount = $order->total_amount + $order->bounus;
 
             return response([
@@ -124,7 +124,8 @@ class OrderController extends Controller
             abort(500, __('Current product is sold out'));
         }
 
-        if ($plan[$request->input('period')] === NULL) {
+        $price = $plan[$request->input('period')];
+        if ($price === null || $price < 0) {
             abort(500, __('This payment period cannot be purchased, please choose another period'));
         }
 
@@ -156,7 +157,7 @@ class OrderController extends Controller
         $order->plan_id = $plan->id;
         $order->period = $request->input('period');
         $order->trade_no = Helper::generateOrderNo();
-        $order->total_amount = $plan[$request->input('period')];
+        $order->total_amount = $price;
 
         if ($request->input('coupon_code')) {
             $couponService = new CouponService($request->input('coupon_code'));
@@ -299,24 +300,5 @@ class OrderController extends Controller
         return response([
             'data' => true
         ]);
-    }
-
-    private function getbounus($total_amount) {
-        $deposit_bounus = config('v2board.deposit_bounus', []);
-        if (empty($deposit_bounus) || $deposit_bounus[0] === null) {
-            return 0;
-        }
-        $add = 0;
-        foreach ($deposit_bounus as $tier) {
-            list($amount, $bounus) = explode(':', $tier);
-            $amount = (float)$amount * 100;
-            $bounus = (float)$bounus * 100;
-            $amount = (int)$amount;
-            $bounus = (int)$bounus;
-            if ($total_amount >= $amount) {
-                $add = max($add, $bounus);
-            }
-        }
-        return $add;
     }
 }

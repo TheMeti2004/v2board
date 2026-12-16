@@ -44,19 +44,17 @@
             logo: '{{$logo}}'
         }
     </script>
-    <script src="/theme/{{$theme}}/assets/i18n/zh-CN.js?v={{$version}}"></script>
-    <script src="/theme/{{$theme}}/assets/i18n/zh-TW.js?v={{$version}}"></script>
-    <script src="/theme/{{$theme}}/assets/i18n/en-US.js?v={{$version}}"></script>
-    <script src="/theme/{{$theme}}/assets/i18n/ja-JP.js?v={{$version}}"></script>
-    <script src="/theme/{{$theme}}/assets/i18n/vi-VN.js?v={{$version}}"></script>
-    <script src="/theme/{{$theme}}/assets/i18n/ko-KR.js?v={{$version}}"></script>
-    <script src="/theme/{{$theme}}/assets/i18n/fa-IR.js?v={{$version}}"></script>
+    @php ($preview = $theme === 'default' ? \App\Support\FrontendPreview::assets('user') : null)
+    @if (!$preview)
+        @foreach (['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'vi-VN', 'ko-KR', 'fa-IR'] as $language)
+            <script src="/theme/{{$theme}}/assets/i18n/{{$language}}.js?v={{$version}}"></script>
+        @endforeach
+    @endif
 </head>
 
 <body>
 <div id="root"></div>
 {!! $theme_config['custom_html'] !!}
-@php ($preview = $theme === 'default' ? \App\Support\FrontendPreview::assets('user') : null)
 @if ($preview)
     @include('partials.user-preview')
 @else

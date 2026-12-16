@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\V1\Guest\PaymentController;
 use App\Http\Controllers\V1\User\OrderController;
 use App\Jobs\OrderHandleJob;
 use App\Support\CodeExport;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
@@ -28,6 +30,11 @@ class CheckoutStub
             throw new \LogicException('Unexpected checkout payload');
         }
         return $this->config['result'];
+    }
+
+    public function notify($params)
+    {
+        return ['trade_no' => 'example-1', 'callback_no' => 'test-receipt'];
     }
 }
 
@@ -53,6 +60,32 @@ class PaymentFlowTest extends TestCase
         ]);
         $this->app['router']->post('/_test/checkout', [OrderController::class, 'checkout']);
         $this->app['router']->get('/_test/check', [OrderController::class, 'check']);
+        $this->app['router']->post('/_test/notify/{method}/{uuid}', [PaymentController::class, 'notify']);
+    }
+
+    public function test_verified_receipt_for_cancelled_order_is_flagged_for_reconciliation(): void
+    {
+        DB::table('v2_payment')->insert(['id' => 1, 'payment' => 'CheckoutStub', 'enable' => 1,
+            'uuid' => 'test-id', 'config' => '{}']);
+        DB::table('v2_order')->update(['status' => 2]);
+        Log::shouldReceive('warning')->once()->with('Payment received for cancelled order', [
+            'trade_no' => 'example-1', 'callback_no' => 'test-receipt',
+        ]);
+        $this->assertSame('success', $this->postJson('/_test/notify/CheckoutStub/test-id')->assertOk()->getContent());
+        $this->assertSame(2, DB::table('v2_order')->value('status'));
+        Queue::assertNothingPushed();
+    }
+
+    public function test_retried_gateway_notification_is_acknowledged_without_repeating_fulfilment(): void
+    {
+        config(['v2board.telegram_bot_enable' => 0]);
+        DB::table('v2_payment')->insert(['id' => 1, 'payment' => 'CheckoutStub', 'enable' => 1,
+            'uuid' => 'test-id', 'config' => '{}']);
+        for ($i = 0; $i < 2; $i++) {
+            $this->assertSame('success', $this->postJson('/_test/notify/CheckoutStub/test-id')->assertOk()->getContent());
+        }
+        $this->assertSame(1, DB::table('v2_order')->value('status'));
+        Queue::assertPushed(OrderHandleJob::class, 1);
     }
 
     public function results(): array

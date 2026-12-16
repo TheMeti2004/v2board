@@ -1,0 +1,21 @@
+# Overlay for compose.testing.yaml. Use tests/release/trial.mjs.
+services:
+  test-web:
+    entrypoint: ["sh", "/checks/start.sh"]
+    working_dir: /site
+    command: []
+    environment:
+      ADMIN_UI: legacy
+      USER_UI: legacy
+      COMPOSER_DISABLE_NETWORK: "1"
+      COMPOSER_CACHE_DIR: /composer-cache
+      COMPOSER_CACHE_READ_ONLY: "1"
+      PREVIOUS: ${PREVIOUS:?}
+      CANDIDATE: ${CANDIDATE:?}
+      METHOD: ${METHOD:?}
+    volumes: !override
+      - ./tests/release:/checks:ro
+      - ./scripts:/tool/scripts:ro
+      - ./app/Support:/tool/app/Support:ro
+      - ${BUNDLES:?}:/input:ro
+      - ${PHP_CACHE:?}:/composer-cache:ro

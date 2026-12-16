@@ -35,11 +35,46 @@ services:
         condition: service_healthy
     environment:
       UPGRADE_DB_PASSWORD: ${UPGRADE_DB_PASSWORD:?Run node scripts/test-php85.mjs}
+      APP_ENV: testing
+      APP_DEBUG: "false"
+      APP_KEY: ${UPGRADE_APP_KEY:?Run node scripts/test-php85.mjs}
+      APP_URL: https://panel.example.test
+      DB_CONNECTION: mysql
+      DB_HOST: mysql85
+      DB_DATABASE: upgrade_test
+      DB_USERNAME: upgrade_only
+      DB_PASSWORD: ${UPGRADE_DB_PASSWORD}
+      REDIS_HOST: redis85
+      CACHE_DRIVER: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: redis
+      MAIL_DRIVER: array
     entrypoint: ["sh", "tests/php85/install.sh"]
     volumes:
       - ./composer.json:/var/www/html/composer.json:ro
       - ./composer.lock:/var/www/html/composer.lock:ro
       - ../../app:/var/www/html/app:ro
+      - ../../artisan:/var/www/html/artisan:ro
+      - ../../bootstrap/app.php:/var/www/html/bootstrap/app.php:ro
+      - ../../resources:/var/www/html/resources:ro
+      # Only tracked application defaults, excluding private panel and theme settings.
+      - ../../config/app.php:/var/www/html/config/app.php:ro
+      - ../../config/auth.php:/var/www/html/config/auth.php:ro
+      - ../../config/broadcasting.php:/var/www/html/config/broadcasting.php:ro
+      - ../../config/cache.php:/var/www/html/config/cache.php:ro
+      - ../../config/cors.php:/var/www/html/config/cors.php:ro
+      - ../../config/database.php:/var/www/html/config/database.php:ro
+      - ../../config/filesystems.php:/var/www/html/config/filesystems.php:ro
+      - ../../config/frontend.php:/var/www/html/config/frontend.php:ro
+      - ../../config/hashing.php:/var/www/html/config/hashing.php:ro
+      - ../../config/horizon.php:/var/www/html/config/horizon.php:ro
+      - ../../config/logging.php:/var/www/html/config/logging.php:ro
+      - ../../config/mail.php:/var/www/html/config/mail.php:ro
+      - ../../config/queue.php:/var/www/html/config/queue.php:ro
+      - ../../config/services.php:/var/www/html/config/services.php:ro
+      - ../../config/session.php:/var/www/html/config/session.php:ro
+      - ../../config/trustedproxy.php:/var/www/html/config/trustedproxy.php:ro
+      - ../../config/view.php:/var/www/html/config/view.php:ro
       - ../../library:/var/www/html/library:ro
       - ../../routes:/var/www/html/routes:ro
       - ../../database/factories:/var/www/html/database/factories:ro

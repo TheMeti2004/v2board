@@ -23,7 +23,6 @@
         "laravel/framework": "^13.0",
         "laravel/horizon": "^5.52",
         "laravel/tinker": "^3.0",
-        "linfo/linfo": "^4.0",
         "paragonie/sodium_compat": "^1.20",
         "php-curl-class/php-curl-class": "^8.6",
         "rybakit/msgpack": "^0.9.1",

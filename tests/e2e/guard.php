@@ -16,7 +16,7 @@ function assertTestStack(): void
         'queue.connections.redis.connection' => 'default',
         'queue.connections.redis.queue' => 'ui_e2e',
         'cache.default' => 'redis',
-        'mail.driver' => 'array',
+        'mail.default' => 'array',
         'v2board.secure_path' => 'test-admin',
     ];
     foreach ($expected as $key => $value) {

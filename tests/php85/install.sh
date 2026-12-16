@@ -35,3 +35,12 @@ php-fpm -D
 SCRIPT_FILENAME="$PWD/tests/php85/runtime.php" REQUEST_METHOD=GET SCRIPT_NAME=/runtime.php \
     cgi-fcgi -bind -connect 127.0.0.1:9000 > /tmp/fpm-response
 php tests/php85/runtime.php --compare-fpm
+
+mkdir -p bootstrap/cache storage/logs storage/app/public storage/framework/cache storage/framework/views storage/framework/sessions
+chown -R www-data:www-data bootstrap/cache storage
+php artisan --version
+php tests/php85/application.php
+SCRIPT_FILENAME="$PWD/tests/php85/application.php" REQUEST_METHOD=GET SCRIPT_NAME=/application.php \
+    cgi-fcgi -bind -connect 127.0.0.1:9000 > /tmp/health-response
+grep -q '^v2board-health-ok' /tmp/health-response || { cat /tmp/health-response; exit 1; }
+php tests/backend/check.php compatibility

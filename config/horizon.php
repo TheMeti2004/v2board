@@ -1,10 +1,7 @@
 <?php
 
 use Illuminate\Support\Str;
-use Linfo\Linfo;
 
-$lInfo = new Linfo();
-$parser = $lInfo->getParser();
 $queues = ['order_handle', 'traffic_fetch', 'stat', 'send_email', 'send_email_mass', 'send_telegram'];
 $waits = ['redis:default' => 60];
 foreach ($queues as $queue) $waits['redis:' . $queue] = 60;
@@ -182,13 +179,6 @@ return [
     'environments' => [
         'production' => ['V2board' => $supervisor],
         'staging' => ['V2board' => $supervisor],
-        'local' => [
-            'V2board' => [
-                'maxProcesses' => min(
-                    (int)ceil($parser->getRam()['total'] / 1024 / 1024 / 1024 * 6),
-                    (int)env('HORIZON_MAX_PROCESSES', 128)
-                ),
-            ] + $supervisor,
-        ],
+        'local' => ['V2board' => $supervisor],
     ],
 ];

@@ -5,7 +5,11 @@ import { fileURLToPath } from 'node:url'
 
 const cwd = fileURLToPath(new URL('../docker/php85/', import.meta.url))
 const project = 'v2board-php85-' + randomBytes(10).toString('hex')
-const env = { ...process.env, UPGRADE_DB_PASSWORD: randomBytes(24).toString('hex') }
+const env = {
+  ...process.env,
+  UPGRADE_DB_PASSWORD: randomBytes(24).toString('hex'),
+  UPGRADE_APP_KEY: 'base64:' + randomBytes(32).toString('base64'),
+}
 function compose(...args) {
   const result = spawnSync('docker', ['compose', '-p', project, '-f', 'compose.yaml', ...args],
     { cwd, env, stdio: 'inherit' })

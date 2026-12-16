@@ -27,6 +27,7 @@ if ($argv[1] === 'backend') {
         'php tests/backend/check.php negative',
         'CACHE_DRIVER=array QUEUE_CONNECTION=sync php vendor/bin/phpunit --do-not-cache-result --colors=never',
         'php tests/backend/check.php integration',
+        'php tests/backend/check.php compatibility',
     ] as $command) {
         passthru($command, $status);
         if ($status !== 0) exit($status);

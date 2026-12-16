@@ -111,6 +111,8 @@ function runHorizon(array $queues): void
 }
 
 require __DIR__ . '/../e2e/seed.php';
+require __DIR__ . '/clients.php';
+require __DIR__ . '/sessions.php';
 $health = json_decode(api('/api/v1/health'), true)['data'];
 check($health['checks'] === ['mysql' => true, 'redis' => true], 'health');
 $login = function ($id) {
@@ -166,6 +168,19 @@ foreach (['cancel', 'pay'] as $contender) {
     check($deposit->refresh()->status === 3 && $balance() === $before + 529, 'exactly one credit with bonus');
 }
 echo "Three two-connection races, discount, refund, late receipt and bonus passed.\n";
+
+// Replay the same synthetic Laravel 8 envelope twice on the actual Redis worker.
+$before = $balance();
+$legacyOrder = $save(['period' => 'deposit', 'plan_id' => 0, 'deposit_amount' => 500]);
+$legacyOrder->update(['trade_no' => 'fixture-order-8', 'status' => 1, 'paid_at' => time()]);
+$payload = file_get_contents(__DIR__ . '/fixtures/OrderHandleJob-laravel8.json');
+foreach ([1, 2] as $attempt) {
+    Queue::pushRaw($payload, 'order_handle');
+    drain(['order_handle']);
+    check($legacyOrder->refresh()->status === 3 && $balance() === $before + 529
+        && !DB::table('failed_jobs')->exists(), "Laravel 8 order replay $attempt");
+}
+echo "Laravel 8 order replay credited once.\n";
 
 $queues = ['order_handle', 'traffic_fetch', 'stat', 'send_email', 'send_email_mass', 'send_telegram'];
 foreach (['staging', 'production'] as $env) {

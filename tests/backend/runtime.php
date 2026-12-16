@@ -19,6 +19,19 @@ function expectRuntime(bool $ok, string $label): void
 
 $cached = $argv[1] === 'cached';
 expectRuntime($app->configurationIsCached() === $cached, 'configuration cache');
+expectRuntime(config('cache.prefix') === 'laravel_cache'
+    && $app['cache']->store('redis')->getStore()->getPrefix() === 'laravel_cache:'
+    && config('session.cookie') === 'laravel_session'
+    && config('horizon.prefix') === 'laravel_horizon:', 'Laravel 8 storage names');
+if (isUpgradeTestStack()) {
+    $session = $app['session']->driver('array');
+    $session->start();
+    $session->put('fixture', ['value' => 87]);
+    $session->save();
+    $stored = $session->getHandler()->read($session->getId());
+    expectRuntime(json_decode($stored, true, 512, JSON_THROW_ON_ERROR)['fixture'] === ['value' => 87],
+        'framework session uses JSON');
+}
 expectRuntime($console instanceof App\Console\Kernel, 'console kernel');
 $http = $app->make(HttpKernel::class);
 expectRuntime($http instanceof App\Http\Kernel, 'HTTP kernel');

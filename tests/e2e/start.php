@@ -11,7 +11,14 @@ foreach (['bootstrap/cache', 'config/theme', 'storage/logs', 'storage/framework/
     if (!is_dir($dir)) mkdir($dir, 0775, true);
 }
 foreach (glob('/settings/*.php') as $file) {
-    if (basename($file) !== 'v2board.php') copy($file, 'config/' . basename($file));
+    if (basename($file) === 'v2board.php') continue;
+    // On Windows bind mounts PHP copy() can leave a zero-filled tail.
+    $target = 'config/' . basename($file);
+    $source = file_get_contents($file);
+    if ($source === false || file_put_contents($target, $source) !== strlen($source)
+        || file_get_contents($target) !== $source) {
+        throw new RuntimeException('Failed to copy test setting ' . basename($file));
+    }
 }
 $settings = ['secure_path' => 'test-admin', 'app_url' => 'http://127.0.0.1:18080'];
 if ($argv[1] === 'backend') {
@@ -41,7 +48,8 @@ if ($argv[1] === 'backend') {
     }
     $settings['app_url'] = 'https://panel.example.test';
     file_put_contents('config/v2board.php', '<?php return ' . var_export($settings, true) . ';');
-    passthru('APP_ENV=production APP_URL=https://panel.example.test CORS_ALLOWED_ORIGINS= ADMIN_UI=legacy USER_UI=legacy php tests/backend/check.php production', $status);
+    passthru('APP_ENV=production APP_URL=https://panel.example.test CORS_ALLOWED_ORIGINS= ADMIN_UI=legacy USER_UI=legacy '
+        . 'CACHE_PREFIX=panel: REDIS_PREFIX=fixture_ SESSION_COOKIE=fixture_session php tests/backend/check.php production', $status);
     exit($status);
 }
 

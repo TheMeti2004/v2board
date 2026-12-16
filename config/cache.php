@@ -1,6 +1,9 @@
 <?php
 
+use Illuminate\Foundation\Application;
 use Illuminate\Support\Str;
+
+$prefix = env('CACHE_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_') . '_cache');
 
 return [
 
@@ -19,6 +22,10 @@ return [
     */
 
     'default' => env('CACHE_DRIVER', 'file'),
+
+    // Panel sessions and counters use arrays and scalars. Never restore PHP
+    // objects from cache on Laravel 13. Laravel 8 ignores this setting.
+    'serializable_classes' => false,
 
     /*
     |--------------------------------------------------------------------------
@@ -74,6 +81,10 @@ return [
         'redis' => [
             'driver' => 'redis',
             'connection' => 'cache',
+            // Before Laravel 11 RedisStore appended a colon to non-empty
+            // prefixes. Keep the same physical session, cache and lock keys.
+            'prefix' => version_compare(Application::VERSION, '11.0', '>=')
+                ? ($prefix ? $prefix . ':' : '') : $prefix,
         ],
 
         'dynamodb' => [
@@ -98,6 +109,6 @@ return [
     |
     */
 
-    'prefix' => env('CACHE_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_') . '_cache'),
+    'prefix' => $prefix,
 
 ];

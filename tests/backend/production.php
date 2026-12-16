@@ -4,11 +4,18 @@ require 'vendor/autoload.php';
 $app = require 'bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
+// Laravel 8 appended its separator even when the supplied prefix ended in one.
+if (config('session.cookie') !== 'fixture_session' || config('database.redis.options.prefix') !== 'fixture_'
+    || config('cache.prefix') !== 'panel:' || $app['cache']->store('redis')->getStore()->getPrefix() !== 'panel::') {
+    throw new RuntimeException('Custom Redis, cache or session names changed');
+}
+
 function invalidSettings(): array
 {
     $required = [
         'app.env' => 'production', 'app.debug' => false,
         'session.secure' => true, 'session.http_only' => true, 'session.same_site' => 'lax',
+        'session.serialization' => 'json', 'cache.serializable_classes' => false,
         'cache.default' => 'redis', 'queue.default' => 'redis',
         'horizon.middleware' => ['admin'], 'auth.guards.api' => null,
         'cors.supports_credentials' => false, 'cors.allowed_origins_patterns' => [],
@@ -42,10 +49,11 @@ function invalidSettings(): array
 $invalid = invalidSettings();
 if ($invalid) throw new RuntimeException('Invalid deployment settings: ' . implode(', ', $invalid));
 foreach (['app.debug' => true, 'app.key' => '', 'app.url' => 'http://example.test', 'session.secure' => false,
-          'cors.allowed_origins' => ['*'], 'frontend.admin' => 'preview', 'queue.default' => 'sync'] as $name => $bad) {
+          'cors.allowed_origins' => ['*'], 'frontend.admin' => 'preview', 'queue.default' => 'sync',
+          'session.serialization' => 'php', 'cache.serializable_classes' => true] as $name => $bad) {
     $old = config($name);
     config([$name => $bad]);
     if (!in_array($name, invalidSettings(), true)) throw new RuntimeException("Missed setting: $name");
     config([$name => $old]);
 }
-echo "Production configuration fixture passed and seven invalid settings were rejected.\n";
+echo "Production configuration fixture passed and nine invalid settings were rejected.\n";

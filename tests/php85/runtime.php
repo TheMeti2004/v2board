@@ -63,6 +63,8 @@ requireCheck($installed['dev'] === $dev && $index($installed['packages']) === $i
 
 require "$root/vendor/autoload.php";
 requireCheck(InstalledVersions::isInstalled('phpunit/phpunit') === $dev, 'Incorrect PHPUnit availability');
+requireCheck(!$dev || str_starts_with(InstalledVersions::getVersion('phpunit/phpunit'), '12.'), 'Expected PHPUnit 12');
+requireCheck(str_starts_with(InstalledVersions::getVersion('laravel/tinker'), '3.'), 'Expected Tinker 3');
 requireCheck(class_exists(Horizon::class), 'Horizon autoload failed');
 // Load the new framework by itself. The application bootstrap is still Laravel 8.
 $framework = new Application($root);

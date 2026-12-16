@@ -1,0 +1,21 @@
+{
+    "uuid": "b85ca924-1a45-4b9f-b944-c49c6bd72590",
+    "displayName": "App\\Jobs\\SendEmailJob",
+    "job": "Illuminate\\Queue\\CallQueuedHandler@call",
+    "maxTries": 3,
+    "maxExceptions": null,
+    "failOnTimeout": false,
+    "backoff": null,
+    "timeout": 10,
+    "retryUntil": null,
+    "data": {
+        "commandName": "App\\Jobs\\SendEmailJob",
+        "command": "O:21:\"App\\Jobs\\SendEmailJob\":13:{s:9:\"\u0000*\u0000params\";a:4:{s:5:\"email\";s:16:\"to1@example.test\";s:7:\"subject\";s:9:\"Fixture 1\";s:13:\"template_name\";s:6:\"notify\";s:14:\"template_value\";a:3:{s:4:\"name\";s:7:\"Fixture\";s:3:\"url\";s:26:\"https://panel.example.test\";s:7:\"content\";s:4:\"Test\";}}s:5:\"tries\";i:3;s:7:\"timeout\";i:10;s:3:\"job\";N;s:10:\"connection\";N;s:5:\"queue\";s:10:\"send_email\";s:15:\"chainConnection\";N;s:10:\"chainQueue\";N;s:19:\"chainCatchCallbacks\";N;s:5:\"delay\";N;s:11:\"afterCommit\";N;s:10:\"middleware\";a:0:{}s:7:\"chained\";a:0:{}}"
+    },
+    "id": "b85ca924-1a45-4b9f-b944-c49c6bd72590",
+    "attempts": 0,
+    "type": "job",
+    "tags": [],
+    "silenced": false,
+    "pushedAt": "1797430954.2588"
+}

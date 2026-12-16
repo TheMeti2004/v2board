@@ -91,6 +91,20 @@ class PanelAccessTest extends TestCase
         $this->assertSame($admin === 200 ? [4] : [], User::where('banned', 1)->pluck('id')->all());
     }
 
+    public function test_admin_preview_requires_explicit_authentication_even_with_a_session_cookie(): void
+    {
+        $headers = $this->headersFor(3);
+        $path = $this->admin . 'previewScope';
+        $body = ['action' => 'ban', 'filter' => [
+            ['key' => 'email', 'condition' => '=', 'value' => 'member4@example.test'],
+        ]];
+        $cookies = [config('session.cookie') => $headers['Authorization']];
+        $this->call('POST', $path, $body, $cookies, [], [
+            'HTTP_ORIGIN' => 'https://other.example.test', 'HTTP_SEC_FETCH_SITE' => 'cross-site',
+        ])->assertForbidden()->assertHeaderMissing('Access-Control-Allow-Origin');
+        $this->postJson($path, $body, $headers)->assertOk()->assertHeaderMissing('Set-Cookie');
+    }
+
     public function test_panel_routes_use_the_custom_authentication_middleware(): void
     {
         $this->assertNull(config('auth.guards.api'));

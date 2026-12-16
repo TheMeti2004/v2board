@@ -1,0 +1,21 @@
+{
+    "uuid": "41d375d5-6a26-4772-9437-c89c6c7d64d4",
+    "displayName": "App\\Jobs\\OrderHandleJob",
+    "job": "Illuminate\\Queue\\CallQueuedHandler@call",
+    "maxTries": 3,
+    "maxExceptions": null,
+    "failOnTimeout": false,
+    "backoff": null,
+    "timeout": 5,
+    "retryUntil": null,
+    "data": {
+        "commandName": "App\\Jobs\\OrderHandleJob",
+        "command": "O:23:\"App\\Jobs\\OrderHandleJob\":13:{s:10:\"\u0000*\u0000tradeNo\";s:15:\"fixture-order-8\";s:5:\"tries\";i:3;s:7:\"timeout\";i:5;s:3:\"job\";N;s:10:\"connection\";N;s:5:\"queue\";s:12:\"order_handle\";s:15:\"chainConnection\";N;s:10:\"chainQueue\";N;s:19:\"chainCatchCallbacks\";N;s:5:\"delay\";N;s:11:\"afterCommit\";N;s:10:\"middleware\";a:0:{}s:7:\"chained\";a:0:{}}"
+    },
+    "id": "41d375d5-6a26-4772-9437-c89c6c7d64d4",
+    "attempts": 0,
+    "type": "job",
+    "tags": [],
+    "silenced": false,
+    "pushedAt": "1797430954.2563"
+}

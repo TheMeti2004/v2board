@@ -164,12 +164,12 @@ Queue::before(function ($event) use (&$index, $profiles, $queue) {
         'v2board.email_password' => "fixture-$index", 'v2board.email_from_address' => "from$index@example.test",
     ]);
 });
-foreach ([1, 2] as $number) {
-    Queue::push(new SendEmailJob([
-        'email' => "to$number@example.test", 'subject' => "Fixture $number", 'template_name' => 'notify',
-        'template_value' => ['name' => 'Fixture', 'url' => 'https://panel.example.test', 'content' => 'Test'],
-    ], $queue), '', $queue);
-}
+// Process an old Redis envelope and a freshly dispatched job in the same worker.
+Queue::pushRaw(file_get_contents(__DIR__ . '/fixtures/SendEmailJob-laravel8.json'), $queue);
+Queue::push(new SendEmailJob([
+    'email' => 'to2@example.test', 'subject' => 'Fixture 2', 'template_name' => 'notify',
+    'template_value' => ['name' => 'Fixture', 'url' => 'https://panel.example.test', 'content' => 'Test'],
+], $queue), '', $queue);
 verifyUpgrade(Artisan::call('queue:work', ['connection' => 'redis', '--queue' => $queue,
     '--stop-when-empty' => true, '--max-jobs' => 2, '--sleep' => 1]) === 0, 'mail worker');
 verifyUpgrade(count($transports) === 2 && $index === 2 && Queue::size($queue) === 0, 'separate mailers');
@@ -196,7 +196,7 @@ foreach ($profiles as $i => $profile) {
 verifyUpgrade(DB::table('v2_mail_log')->whereNull('error')->count() === 2, 'mail logs');
 verifyUpgrade(config('mail.mailers') === $original['mailers'] && config('mail.from') === $original['from'],
     'mail settings restored');
-echo "Two synthetic emails passed on the same worker. No external delivery.\n";
+echo "Laravel 8 and current mail jobs passed on the same worker. No external delivery.\n";
 
 Mail::extend('smtp', function () { throw new RuntimeException('fixture-private'); });
 $failure = (new SendEmailJob([

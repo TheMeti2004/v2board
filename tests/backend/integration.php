@@ -20,7 +20,7 @@ use Tests\Integration\QueueProbe;
 use Tests\Integration\SyntheticReceipt;
 
 require __DIR__ . '/../e2e/guard.php';
-if (getenv('APP_ENV') !== 'testing' || !getenv('E2E_RUN') || (!is_dir('/settings') && !isUpgradeTestStack())) exit(1);
+if (getenv('APP_ENV') !== 'testing' || !getenv('E2E_RUN') || (!is_dir('/settings') && !isVerificationStack())) exit(1);
 require 'vendor/autoload.php';
 $app = require 'bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();

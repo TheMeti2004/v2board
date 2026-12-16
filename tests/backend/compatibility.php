@@ -30,7 +30,7 @@ if (getenv('E2E_RUN')) {
     require __DIR__ . '/../e2e/guard.php';
     assertTestStack();
 } else {
-    verifyUpgrade(getenv('UPGRADE_MODE') && config('database.connections.mysql.host') === 'mysql85'
+    verifyUpgrade(getenv('VERIFY_MODE') === 'production' && config('database.connections.mysql.host') === 'mysql85'
         && config('database.redis.default.host') === 'redis85'
         && DB::selectOne('SELECT DATABASE() AS db')->db === 'upgrade_test', 'upgrade database');
 }

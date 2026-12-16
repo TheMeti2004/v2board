@@ -1,7 +1,6 @@
 <?php
 
 use Composer\InstalledVersions;
-use Illuminate\Foundation\Application;
 use Illuminate\Redis\Connectors\PhpRedisConnector;
 use Laravel\Horizon\Horizon;
 
@@ -27,8 +26,8 @@ if (PHP_SAPI === 'cli' && ($argv[1] ?? null) === '--compare-fpm') {
 }
 
 $root = '/var/www/html';
-$dev = getenv('UPGRADE_MODE') === 'development';
-requireCheck($dev || getenv('UPGRADE_MODE') === 'production', 'Invalid check mode');
+$dev = getenv('VERIFY_MODE') === 'development';
+requireCheck($dev || getenv('VERIFY_MODE') === 'production', 'Invalid check mode');
 requireCheck(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 5, 'PHP 8.5 required');
 $extensions = [
     'bcmath', 'ctype', 'curl', 'dom', 'fileinfo', 'filter', 'hash', 'mbstring', 'openssl',
@@ -52,13 +51,18 @@ if ($dev) $expected = array_merge($expected, $lock['packages-dev']);
 $index = static function (array $packages): array {
     $map = [];
     foreach ($packages as $package) {
-        $map[$package['name']] = [$package['version'], $package['source']['reference'] ?? null];
+        $map[$package['name']] = [
+            $package['version'],
+            $package['source']['reference'] ?? null,
+            $package['dist']['reference'] ?? null,
+        ];
     }
     ksort($map);
     return $map;
 };
 $installed = readJson("$root/vendor/composer/installed.json");
-requireCheck($installed['dev'] === $dev && $index($installed['packages']) === $index($expected),
+requireCheck($installed['dev'] === $dev && count($installed['packages']) === count($expected)
+    && $index($installed['packages']) === $index($expected),
     'Installed versions or references differ from the lock file');
 
 require "$root/vendor/autoload.php";
@@ -66,11 +70,10 @@ requireCheck(InstalledVersions::isInstalled('phpunit/phpunit') === $dev, 'Incorr
 requireCheck(!$dev || str_starts_with(InstalledVersions::getVersion('phpunit/phpunit'), '12.'), 'Expected PHPUnit 12');
 requireCheck(str_starts_with(InstalledVersions::getVersion('laravel/tinker'), '3.'), 'Expected Tinker 3');
 requireCheck(class_exists(Horizon::class), 'Horizon autoload failed');
-// Load the new framework by itself. The application bootstrap is still Laravel 8.
-$framework = new Application($root);
+$framework = require "$root/bootstrap/app.php";
 requireCheck(str_starts_with($framework->version(), '13.'), 'Unexpected Laravel major');
 
-$db = new PDO('mysql:host=mysql85;dbname=upgrade_test', 'upgrade_only', getenv('UPGRADE_DB_PASSWORD'));
+$db = new PDO('mysql:host=mysql85;dbname=upgrade_test', 'upgrade_only', getenv('DB_PASSWORD'));
 requireCheck($db->query('SELECT DATABASE()')->fetchColumn() === 'upgrade_test', 'MySQL check failed');
 $redis = (new PhpRedisConnector())->connect(['host' => 'redis85', 'port' => 6379, 'database' => 0], []);
 $key = 'upgrade:' . bin2hex(random_bytes(12));
@@ -79,10 +82,11 @@ requireCheck($redis->get($key) === 'ready', 'Redis round trip failed');
 $redis->del($key);
 
 $result = json_encode([
-    'mode' => getenv('UPGRADE_MODE'), 'sapi' => PHP_SAPI, 'php' => PHP_VERSION,
+    'mode' => getenv('VERIFY_MODE'), 'sapi' => PHP_SAPI, 'php' => PHP_VERSION,
     'laravel' => $framework->version(), 'horizon' => InstalledVersions::getPrettyVersion('laravel/horizon'),
     'phpredis' => phpversion('redis'), 'packages' => count($expected),
-    'extensions' => count($extensions), 'mysql' => true, 'redis' => true,
+    'extensions' => array_combine($extensions, array_map('phpversion', $extensions)),
+    'lock' => hash_file('sha256', "$root/composer.lock"), 'mysql' => true, 'redis' => true,
 ], JSON_THROW_ON_ERROR);
 if (PHP_SAPI === 'cli') file_put_contents('/tmp/cli-result.json', $result);
 echo $result . PHP_EOL;

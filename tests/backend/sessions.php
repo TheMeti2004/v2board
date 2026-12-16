@@ -10,12 +10,10 @@ use Illuminate\Support\Facades\Redis;
 assertTestStack();
 $cache = Redis::connection('cache');
 check($cache->client()->getOption(\Redis::OPT_PREFIX) === getenv('REDIS_PREFIX'), 'Redis connection prefix');
-if (isUpgradeTestStack()) {
-    // Use a harmless test object to check the real RedisStore, not just its config.
-    $cache->setex('laravel_cache:object-check', 60, serialize(new stdClass()));
-    check(Cache::get('object-check') instanceof __PHP_Incomplete_Class, 'cached class not restored');
-    Cache::forget('object-check');
-}
+// Use a harmless test object to check the real RedisStore, not just its config.
+$cache->setex('laravel_cache:object-check', 60, serialize(new stdClass()));
+check(Cache::get('object-check') instanceof __PHP_Incomplete_Class, 'cached class not restored');
+Cache::forget('object-check');
 
 // Recreate a Laravel 8 session at the original Redis key, bypassing the
 // current Cache driver. Only the time and the per-run signing key vary.

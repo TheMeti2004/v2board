@@ -1,36 +1,9 @@
 name: Frontend
 on:
   workflow_dispatch:
+  # Backend, Docker and test changes can affect both panels and the release inventory.
   push:
-    paths:
-      - 'frontend/**'
-      - 'app/Support/FrontendPreview.php'
-      - 'routes/web.php'
-      - 'update.sh'
-      - '.gitattributes'
-      - 'resources/views/**'
-      - 'public/theme/default/**'
-      - 'composer.*'
-      - 'scripts/**'
-      - 'tests/release/**'
-      - 'tests/admin-i18n.test.js'
-      - 'public/assets/admin/**'
-      - '.github/workflows/frontend.yml'
   pull_request:
-    paths:
-      - 'frontend/**'
-      - 'app/Support/FrontendPreview.php'
-      - 'routes/web.php'
-      - 'update.sh'
-      - '.gitattributes'
-      - 'resources/views/**'
-      - 'public/theme/default/**'
-      - 'composer.*'
-      - 'scripts/**'
-      - 'tests/release/**'
-      - 'tests/admin-i18n.test.js'
-      - 'public/assets/admin/**'
-      - '.github/workflows/frontend.yml'
 
 permissions:
   contents: read
@@ -38,17 +11,22 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci
-      - run: npm --prefix frontend run build
       - run: npm --prefix frontend test
       - run: node --test tests/admin-i18n.test.js
+      # test:e2e builds both panels. Keep the loopback ports exclusive to this step.
+      - name: Build both panels and run the complete browser suite
+        run: npm --prefix frontend run test:e2e -- --forbid-only --reporter=list
       - name: Build and verify the two delivery formats from this commit
         run: |
           node scripts/package.mjs "$GITHUB_SHA" "$RUNNER_TEMP/packages"
@@ -64,7 +42,7 @@ jobs:
             php "$GITHUB_WORKSPACE/scripts/release.php" verify "$tree" "$GITHUB_SHA" "$(cat release.sha256)"
           done
       # Only a deliberate manual run retains the candidate. No release or deploy.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'workflow_dispatch' && vars.RETAIN_REVIEWED_PACKAGES == 'true'
         with:
           name: v2board-${{ github.sha }}

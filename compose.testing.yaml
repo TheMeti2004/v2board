@@ -2,12 +2,31 @@ name: v2board-e2e
 
 # Temporary databases, private network and an independent queue for each test run.
 x-test-app: &test-app
-  image: v2board-local:dev
+  image: v2board-p9:php85
   volumes:
     - ./app:/var/www/html/app:ro
     - ./bootstrap/app.php:/var/www/html/bootstrap/app.php:ro
     - ./composer.json:/var/www/html/composer.json:ro
-    - ./config:/settings:ro
+    - ./composer.lock:/var/www/html/composer.lock:ro
+    - ./docker/check-runtime.php:/var/www/html/docker/check-runtime.php:ro
+    # Keep private panel settings and custom themes out of both test containers.
+    - ./config/app.php:/settings/app.php:ro
+    - ./config/auth.php:/settings/auth.php:ro
+    - ./config/broadcasting.php:/settings/broadcasting.php:ro
+    - ./config/cache.php:/settings/cache.php:ro
+    - ./config/cors.php:/settings/cors.php:ro
+    - ./config/database.php:/settings/database.php:ro
+    - ./config/filesystems.php:/settings/filesystems.php:ro
+    - ./config/frontend.php:/settings/frontend.php:ro
+    - ./config/hashing.php:/settings/hashing.php:ro
+    - ./config/horizon.php:/settings/horizon.php:ro
+    - ./config/logging.php:/settings/logging.php:ro
+    - ./config/mail.php:/settings/mail.php:ro
+    - ./config/queue.php:/settings/queue.php:ro
+    - ./config/services.php:/settings/services.php:ro
+    - ./config/session.php:/settings/session.php:ro
+    - ./config/trustedproxy.php:/settings/trustedproxy.php:ro
+    - ./config/view.php:/settings/view.php:ro
     - ./artisan:/var/www/html/artisan:ro
     - ./routes:/var/www/html/routes:ro
     - ./library:/var/www/html/library:ro
@@ -43,12 +62,32 @@ x-test-app: &test-app
     E2E_PASSWORD: ${E2E_PASSWORD:?Missing test login}
     E2E_RUN: ${E2E_RUN:?Missing test run id}
   depends_on:
+    test-deps:
+      condition: service_completed_successfully
     test-mysql:
       condition: service_healthy
     test-redis:
       condition: service_healthy
 
 services:
+  # Composer can download archives but cannot reach the test network or read .env.
+  test-deps:
+    image: v2board-p9:php85
+    build: ./docker
+    networks: [downloads]
+    entrypoint: [composer, install, --no-progress, --no-interaction, --no-plugins, --no-scripts, --prefer-dist, --quiet]
+    volumes:
+      - ./composer.json:/var/www/html/composer.json:ro
+      - ./composer.lock:/var/www/html/composer.lock:ro
+      - ./app:/var/www/html/app:ro
+      - ./library:/var/www/html/library:ro
+      - ./tests:/var/www/html/tests:ro
+      - ./database/factories:/var/www/html/database/factories:ro
+      - ./database/seeds:/var/www/html/database/seeds:ro
+      - type: volume
+        source: packages
+        target: /var/www/html/vendor
+        volume: { nocopy: true }
   test-mysql:
     image: mysql:8.4
     tmpfs:
@@ -91,7 +130,6 @@ networks:
   default:
     internal: true
   gateway: {}
+  downloads: {}
 volumes:
   packages:
-    external: true
-    name: ${TEST_VENDOR_VOLUME:-v2board-local_vendor}

@@ -10,32 +10,45 @@ permissions:
   contents: read
 
 jobs:
+  # Keep the existing check names while testing the two root installs independently.
   php85:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/.nvmrc
-      - name: Compare target lock and check fresh PHP 8.5 CLI and FPM installs
-        run: node scripts/test-php85.mjs
+          package-manager-cache: false
+      - name: Cache Composer distribution archives
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/composer-files
+          key: composer-${{ runner.os }}-${{ runner.arch }}-production-${{ hashFiles('composer.lock') }}
+      - name: Audit and verify the no-dev install through CLI and PHP-FPM
+        env:
+          V2BOARD_COMPOSER_FILES: ${{ runner.temp }}/composer-files
+        run: node scripts/test-php85.mjs production
 
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      TEST_VENDOR_VOLUME: v2board-ci-vendor
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/.nvmrc
+          package-manager-cache: false
+      - name: Cache Composer distribution archives
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/composer-files
+          key: composer-${{ runner.os }}-${{ runner.arch }}-development-${{ hashFiles('composer.lock') }}
       - name: Summarize changed files
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -45,28 +58,9 @@ jobs:
           fi
           git diff --stat "$BASE" HEAD
           git diff --stat "$BASE" HEAD >> "$GITHUB_STEP_SUMMARY"
-      - name: Build current PHP runtime
-        run: docker build -t v2board-local:dev ./docker
-      - name: Validate lock, install exactly and check platform
-        run: |
-          mkdir -p vendor
-          docker volume create "$TEST_VENDOR_VOLUME"
-          docker run --rm -v "$PWD:/var/www/html:ro" -v "$TEST_VENDOR_VOLUME:/var/www/html/vendor" \
-            --entrypoint sh v2board-local:dev -ec '
-              composer validate --strict
-              composer install --no-progress --no-interaction --no-scripts --no-plugins --prefer-dist
-              composer check-platform-reqs
-              composer check-platform-reqs --no-dev
-            '
-      - name: PHP, isolated MySQL and Redis, deployment configuration
-        run: node frontend/tests/e2e/run.mjs --backend
-      - name: Review locked dependencies against the time-limited baseline
-        shell: bash
-        run: |
-          node --test tests/backend/audit.test.mjs
-          status=0
-          docker run --rm -v "$PWD:/var/www/html:ro" --entrypoint composer v2board-local:dev \
-            audit --locked --format=json --no-plugins --no-scripts > "$RUNNER_TEMP/audit.json" || status=$?
-          if [ "$status" -gt 1 ]; then exit "$status"; fi
-          node scripts/check-composer-audit.mjs "$RUNNER_TEMP/audit.json" "$status" > "$RUNNER_TEMP/audit-summary.txt"
-          cat "$RUNNER_TEMP/audit-summary.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check project layout, dependency policy, release targets and canary decisions
+        run: node --test tests/backend/audit.test.mjs tests/release/canary.test.mjs tests/release/targets.test.mjs tests/backend/layout.test.mjs
+      - name: Audit the development install and run PHPUnit, MySQL, Redis and PHP-FPM checks
+        env:
+          V2BOARD_COMPOSER_FILES: ${{ runner.temp }}/composer-files
+        run: node scripts/test-php85.mjs development

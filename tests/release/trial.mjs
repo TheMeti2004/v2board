@@ -1,7 +1,7 @@
 // Exercise a package and a clean Git export in temporary Compose projects.
 import { execFileSync } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
-import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
@@ -10,11 +10,15 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { upgradeTrial } from './upgrade.mjs'
 import { canaryTrial } from './canary.mjs'
+import { profiles, candidate as release, stageInput } from './targets.mjs'
 
 const { chromium, expect } = createRequire(new URL('../../frontend/package.json',import.meta.url))('@playwright/test')
-const [before, after, cache, output, checkout, nextCache, rollout] = process.argv.slice(2)
-if (rollout && (!nextCache || !['--canary','--rehearse-stop'].includes(rollout))) throw Error('Invalid rollout mode')
-if (!output) throw Error('Usage: node tests/release/trial.mjs OLD_DIR NEW_DIR COMPOSER_CACHE NEW_EVIDENCE_DIR [CHECKOUT [NEXT_CACHE]]')
+const [before, after, cache82, cache85, record, output, source = 'all', rollout = 'matrix', format = 'both'] = process.argv.slice(2)
+if (!output || !['all','fresh',...Object.keys(profiles)].includes(source) ||
+    !['matrix','--canary','--rehearse-stop'].includes(rollout) || !['both','package','git'].includes(format) ||
+    (rollout !== 'matrix' && (source === 'fresh' || format === 'git'))) {
+  throw Error('Usage: node tests/release/trial.mjs P8_DIR NEW_DIR CACHE82 CACHE85 TRUSTED_RECORD OUTPUT [all|fresh|p8-root|p8-php85] [matrix|--canary|--rehearse-stop] [both|package|git]')
+}
 const cwd = fileURLToPath(new URL('../..',import.meta.url))
 const input = mkdtempSync(join(tmpdir(),'v2board-trial-'))
 const origin = 'http://127.0.0.1:18080'
@@ -34,89 +38,89 @@ const userPages = [
   ['order','user-orders'],['order/E2E-COMPLETE-001','user-order-detail'],['invite','user-invite'],
   ['knowledge','user-knowledge'],['ticket','user-tickets'],['ticket/1','user-ticket-thread'],
 ]
-function bundle(dir, overlay) {
-  const name = readdirSync(dir).find(s => /^v2board-[a-f0-9]{40}\.tar\.gz$/.test(s))
-  assert(name, 'Missing package')
-  const id = name.slice(8,48)
-  const sums = readFileSync(join(dir,'SHA256SUMS'),'utf8').trim().split(/\r?\n/)
-  for (const suffix of overlay ? ['','-assets'] : ['']) {
-    const file = 'v2board-'+id+suffix+'.tar.gz'
-    const sha = createHash('sha256').update(readFileSync(join(dir,file))).digest('hex')
-    assert(sums.includes(sha+'  '+file), 'Incorrect archive checksum')
-    copyFileSync(join(dir,file),join(input,suffix ? 'assets.tar.gz' : id+'.tar.gz'))
-  }
-  copyFileSync(join(dir,'release.sha256'),join(input,id+'.pin'))
-  return id
-}
-
-async function trial(method, previous, candidate, fresh = false) {
-  const install = fresh ? 'fresh' : 'upgrade'
-  const evidence = nextCache ? join(output, method+'-'+install) : output
-  if (nextCache) mkdirSync(evidence)
+async function trial(method, old, target, install) {
+  const fresh = install === 'fresh'
+  const previous = old.revision, candidate = target.revision
+  const evidence = join(output, method+'-'+install)
+  mkdirSync(evidence)
   const run = randomBytes(10).toString('hex')
-  const env = {...process.env, BUNDLES: input, PHP_CACHE:resolve(cache), METHOD:method, PREVIOUS:previous,
-    CANDIDATE:candidate, E2E_RUN:run, E2E_APP_KEY:'base64:'+randomBytes(32).toString('base64'),
+  const env = {...process.env, BUNDLES: input, METHOD:method, PREVIOUS:previous, CANDIDATE:candidate,
+    PHP_CACHE:resolve(old.profile === 'root' ? cache82 : cache85), NEXT_CACHE:resolve(cache85),
+    PREVIOUS_IMAGE:old.image, CANDIDATE_IMAGE:target.image, TRIAL_FRESH:fresh ? '1' : '0',
+    E2E_RUN:run, E2E_APP_KEY:'base64:'+randomBytes(32).toString('base64'),
     E2E_PASSWORD:randomBytes(24).toString('hex'), E2E_DB_PASSWORD:randomBytes(24).toString('hex')}
-  if (nextCache) env.NEXT_CACHE = resolve(nextCache)
-  const files = nextCache ? ['-f','tests/release/upgrade.yaml'] : ['-f','compose.testing.yaml','-f','tests/release/compose.yaml']
+  for (const key of Object.keys(env)) if (/^(COMPOSE_|APP_|DB_|MYSQL_|REDIS_)/i.test(key)) delete env[key]
   const compose = (...args) => execFileSync('docker',['compose','-p','v2board-trial-'+run,
-    ...files,...args],{cwd,env,encoding:'utf8',stdio:['ignore','pipe','pipe']})
-  const timing = {method}
-  if (nextCache) timing.install = install
-  const upgrade = nextCache && upgradeTrial({compose,env,cwd:checkout || cwd,evidence,timing,fresh})
-  const step = upgrade ? upgrade.step : (...args) => compose('exec','-T','test-web','sh','/checks/step.sh',...args)
+    '--env-file','.env.example','-f','tests/release/upgrade.yaml',...args],{cwd,env,encoding:'utf8',stdio:['ignore','pipe','pipe']})
+  const timing = {method,install}
+  const targets = {[previous]:old,[candidate]:target}
+  const upgrade = upgradeTrial({compose,env,cwd,evidence,timing,fresh,targets})
+  const step = upgrade.step
   let browser
   try {
-    if (upgrade) await upgrade.start()
-    else compose('up','-d','test-gateway')
-    for(let i=0; i<90; i++) {
-      const status = await fetch(origin+'/__e2e',{signal:AbortSignal.timeout(2000)}).then(r=>r.json()).catch(()=>null)
-      if (status?.run === run) break
-      if (i===89 || (i%5===4 && !compose('ps','--services','--status','running').includes('test-gateway'))) {
-        throw Error('Trial did not start. '+compose('logs','--tail=8','test-gateway','test-web',...(upgrade ? ['test-next'] : [])))
+    await upgrade.start()
+    // A listening FPM socket alone cannot confirm a completed reload. Probe the
+    // real gateway before handing traffic to the pool. Never retry a panel action.
+    const ready = async (startup = false) => {
+      const attempts = startup ? 90 : 30
+      for (let i=0; i<attempts; i++) {
+        const response = await fetch(origin+'/__e2e',{
+          signal:AbortSignal.timeout(2000), redirect:'error', headers:{Connection:'close'},
+        }).catch(error => { if (!startup) throw error })
+        if (response && ![502,503,504].includes(response.status)) {
+          const status = await response.json()
+          if (status.trialError) throw Error(status.trialError)
+          assert.equal(response.status,200)
+          assert.equal(status.run,run)
+          upgrade.verify(status)
+          return
+        }
+        if (response) {
+          await response.text()
+          console.log('Gateway readiness probe:',response.status)
+        }
+        if (i%5===4 && !compose('ps','--services','--status','running').includes('test-gateway')) break
+        await sleep(startup ? 600 : 100)
       }
-      await sleep(600)
+      throw Error('Gateway did not serve the expected release')
     }
+    await ready(true)
     const health = async () => {
       const data = await (await fetch(origin+'/api/v1/health')).json()
       assert.deepEqual(data.data.checks, {mysql:true,redis:true})
       const state = await (await fetch(origin+'/__e2e')).json()
       assert.equal(state.run,run)
-      upgrade?.verify(state)
+      upgrade.verify(state)
       assert.equal(state.plans.length,3)
       assert.equal(state.users.length,8)
     }
     await health()
-    if (rollout) {
+    if (rollout !== 'matrix') {
       await canaryTrial({upgrade,compose,env,origin,evidence,drill:rollout==='--rehearse-stop'})
       return
     }
-    let session
-    if (upgrade) {
-      const login = await fetch(origin+'/api/v1/passport/auth/login',{method:'POST',redirect:'error',
-        body:new URLSearchParams({email:'sample6@example.test',password:env.E2E_PASSWORD})})
-      assert.equal(login.status,200)
-      session = (await login.json()).data.auth_data
-      assert(session)
-      upgrade.enqueue()
-      upgrade.reconcile('initial')
-    }
+    const login = await fetch(origin+'/api/v1/passport/auth/login',{method:'POST',redirect:'error',
+      body:new URLSearchParams({email:'sample6@example.test',password:env.E2E_PASSWORD})})
+    assert.equal(login.status,200)
+    const session = (await login.json()).data.auth_data
+    assert(session)
+    upgrade.enqueue()
+    upgrade.reconcile('initial')
     assert.equal((await fetch(origin+'/')).status,200,'first theme initialization')
     const snapshot = step('snapshot')
     const activate = async (version, key) => {
-      if (key === 'upgradeMs') upgrade?.enqueue()
+      if (key === 'upgradeMs') upgrade.enqueue()
       const start = performance.now()
       step('activate',version)
+      await ready()
       await health()
       assert.equal(step('snapshot'),snapshot)
       timing[key] = Math.round(performance.now()-start)
-      if (upgrade) {
-        const check = await fetch(origin+'/api/v1/user/checkLogin',{headers:{Authorization:session},redirect:'error'})
-        assert.equal(check.status,200)
-        assert.equal((await check.json()).data.is_login,true)
-        if (key !== 'upgradeMs') upgrade.enqueue()
-        upgrade.reconcile(key)
-      }
+      const check = await fetch(origin+'/api/v1/user/checkLogin',{headers:{Authorization:session},redirect:'error'})
+      assert.equal(check.status,200)
+      assert.equal((await check.json()).data.is_login,true)
+      if (key !== 'upgradeMs') upgrade.enqueue()
+      upgrade.reconcile(key)
     }
     const admin = '/test-admin'
     const entry = async (base, on) => {
@@ -130,13 +134,13 @@ async function trial(method, previous, candidate, fresh = false) {
     }
     const mode = async (a,u) => {
       step('mode',a,u)
+      await ready()
       await entry(admin,a==='new')
       await entry('/',u==='new')
     }
     await entry(admin,false)
     await entry('/',false)
     if (!fresh) {
-      if (!upgrade && method==='git') await activate(previous,'firstRollbackMs')
       step('reject')
       await health()
       await entry(admin,false)
@@ -156,8 +160,10 @@ async function trial(method, previous, candidate, fresh = false) {
     await mode('new','legacy')
     await mode('new','new')
     step('theme','sample')
+    await ready()
     assert.match(await (await fetch(origin+'/')).text(), /custom theme survived/)
     step('theme','default')
+    await ready()
     const newJs = await entry('/',true)
     const newBytes = await (await fetch(origin+newJs)).text()
     assert(newBytes.length>10000)
@@ -169,7 +175,7 @@ async function trial(method, previous, candidate, fresh = false) {
       const page = await ctx.newPage()
       if (sample === null) return page
       const response = await ctx.request.post('/api/v1/passport/auth/login',{maxRedirects:0,form:{
-        email:'sample'+sample+'@example.test',password:env.E2E_PASSWORD}})
+        email:'sample'+sample+'@example.test',password:sample === 0 ? upgrade.password() : env.E2E_PASSWORD}})
       assert.equal(response.status(),200)
       const token=(await response.json()).data.auth_data
       assert(token)
@@ -264,11 +270,28 @@ async function trial(method, previous, candidate, fresh = false) {
     await screen(staff,admin+'#/plan','plan-add')
     await user.goto('/#/plan')
     await expect(user.locator('.block-header.plan').first()).toBeVisible()
+    // Keep an authenticated, already-rendered order tab open while switching the pool.
+    await mode('new','new')
+    const retained = await open(4)
+    await screen(retained,order,'order-status')
     await activate(previous,'rollbackMs')
+    assert.equal(await retained.getByTestId('order-status').getAttribute('data-status'),'2')
+    const stillLoggedIn = await retained.evaluate(async () => {
+      const response = await fetch('/api/v1/user/checkLogin', {headers:{Authorization:localStorage.authorization}})
+      return (await response.json()).data.is_login
+    })
+    assert.equal(stillLoggedIn,true)
+    timing.openTab = true
     if (fresh) step('reject')
     assert.equal(await (await fetch(origin+newJs)).text(),newBytes)
     await entry('/',false)
     await entry(admin,false)
+    await mode('preview','preview')
+    step('theme','sample')
+    await ready()
+    assert.match(await (await fetch(origin+'/')).text(), /custom theme survived/)
+    step('theme','default')
+    await ready()
     await mode('preview','preview')
     await screen(staff,admin+'?ui=preview#/plan','plan-add')
     await screen(user,order.replace('/#','/?ui=preview#'),'order-status')
@@ -285,19 +308,28 @@ async function trial(method, previous, candidate, fresh = false) {
     assert.deepEqual(problems,[])
     writeFileSync(join(evidence,method+'.json'),JSON.stringify(timing,null,2))
     console.log(timing)
+  } catch (error) {
+    // Limit diagnostics to gateway failures and omit request URLs and credentials.
+    const log = compose('logs','--tail=50','test-gateway')
+    for (const line of log.split('\n')) {
+      const failure = line.match(/\[error\] [^,]+/)
+      if (failure) console.error(failure[0])
+    }
+    throw error
   } finally {
     await browser?.close()
-    compose('down','--timeout','3',...(upgrade ? ['--volumes'] : []))
+    compose('down','--timeout','5','--volumes')
   }
 }
 try {
-  const previous = bundle(before,false), candidate = bundle(after,true)
-  assert.notEqual(previous,candidate)
   mkdirSync(output)
-  execFileSync('git',['-c','core.autocrlf=false','-c','core.eol=lf','archive','--format=tar','--output='+join(input,'source.tar'),candidate],{cwd:checkout || cwd})
-  for (const method of rollout ? ['package'] : ['package','git']) {
-    await trial(method,previous,candidate)
-    if (nextCache && !rollout) await trial(method,previous,candidate,true)
+  const target = stageInput(release(JSON.parse(readFileSync(record,'utf8'))),after,input,cwd)
+  assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd,encoding:'utf8'}).trim(),target.revision)
+  const cases = source !== 'all' ? [source] : [...(rollout === 'matrix' ? ['fresh'] : []),...Object.keys(profiles)]
+  for (const install of cases) {
+    const old = stageInput(profiles[install === 'fresh' ? 'p8-root' : install],before,input,cwd)
+    const methods = rollout !== 'matrix' ? ['package'] : format === 'both' ? ['package','git'] : [format]
+    for (const method of methods) await trial(method,old,target,install)
   }
 } finally {
   if(dirname(input)===resolve(tmpdir()) && basename(input).startsWith('v2board-trial-'))

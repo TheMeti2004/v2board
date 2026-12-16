@@ -1,10 +1,14 @@
 <?php
 // This script runs only in an empty test container. It does not import the local .env or cache.
 require __DIR__ . '/guard.php';
-$upgrade = $argv[1] === 'backend' && isUpgradeTestStack();
-if (getenv('APP_ENV') !== 'testing' || (!$upgrade && !is_dir('/settings')) || getcwd() !== '/var/www/html'
+$verification = $argv[1] === 'backend' && isVerificationStack();
+if (!in_array($argv[1], ['backend', 'web', 'worker'], true) || getenv('APP_ENV') !== 'testing' || (!$verification && !is_dir('/settings')) || getcwd() !== '/var/www/html'
     || file_exists('.env') || file_exists('config/v2board.php')) {
     throw new RuntimeException('Run using compose.testing.yaml');
+}
+if (!$verification) {
+    passthru('php docker/check-runtime.php development', $status);
+    if ($status !== 0) exit($status);
 }
 foreach (['bootstrap/cache', 'config/theme', 'storage/logs', 'storage/framework/views',
           'storage/framework/cache', 'storage/framework/sessions'] as $dir) {
@@ -35,7 +39,7 @@ file_put_contents('config/theme/default.php', '<?php return ' . var_export($valu
 if ($argv[1] === 'backend') {
     foreach ([
         'php tests/backend/check.php negative',
-        'php vendor/bin/phpunit --do-not-cache-result --colors=never' . ($upgrade ? ' --display-all-issues' : ''),
+        'php vendor/bin/phpunit --do-not-cache-result --colors=never --display-all-issues',
         'php tests/backend/check.php runtime uncached',
         'php artisan config:cache',
         'php tests/backend/check.php runtime cached',

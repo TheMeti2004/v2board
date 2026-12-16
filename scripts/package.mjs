@@ -5,10 +5,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 
-const [revision, output] = process.argv.slice(2)
+const [revision, output, record] = process.argv.slice(2)
 if (!/^[0-9a-f]{40}$/.test(revision ?? '') || !output)
-  throw Error('Usage: node scripts/package.mjs <full Git commit> <new output directory>')
+  throw Error('Usage: node scripts/package.mjs <full Git commit> <new output directory> [separate trusted record]')
 const out = resolve(output)
+if (record && (resolve(record) === out || resolve(record).startsWith(out + sep) || existsSync(record))) {
+  throw Error('Use a new trusted record outside the package directory')
+}
 if (existsSync(out)) throw Error('Choose a new output directory')
 const sha256 = file => createHash('sha256').update(readFileSync(file)).digest('hex')
 const run = (cwd, exe, args) => execFileSync(exe, args, {cwd, stdio: 'inherit'})
@@ -58,6 +61,7 @@ function build() {
     const entry = manifest['src/'+panel+'/main.tsx']
     if (entry?.isEntry !== true || !entry.css?.length) throw Error('Missing ' + panel + ' build')
   }
+  if (!source['composer.lock'] || !source['composer.json']) throw Error('Missing root dependency files')
   const release = {format: 1, revision, node: process.versions.node, source, files}
   writeFileSync(join(root,'release.json'), JSON.stringify(release,null,2)+'\n')
   mkdirSync(out, {recursive:true})
@@ -69,6 +73,11 @@ function build() {
   const sums = [bundle,overlay].map(file => sha256(file)+'  '+basename(file))
   writeFileSync(join(out,'SHA256SUMS'),sums.join('\n')+'\n')
   writeFileSync(join(out,'release.sha256'),sha256(join(root,'release.json'))+'\n')
+  if (record) {
+    const trusted = { revision, pin: sha256(join(root,'release.json')), lock: source['composer.lock'],
+      full: sha256(bundle), assets: sha256(overlay) }
+    writeFileSync(record, JSON.stringify(trusted,null,2)+'\n', {flag:'wx', mode:0o600})
+  }
   console.log('Built', revision, 'from', Object.keys(source).length, 'source files')
 }
 try { build() } finally {

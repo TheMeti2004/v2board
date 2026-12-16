@@ -10,10 +10,7 @@ const desktop = join(process.env.LOCALAPPDATA || '', 'Programs/DockerDesktop/res
 const docker = process.platform === 'win32' && existsSync(desktop) ? desktop : 'docker'
 const id = randomBytes(10).toString('hex')
 const origin = 'http://127.0.0.1:18080'
-const next = process.argv[2] === '--php85'
-if (next && !process.env.NEXT_CACHE) throw Error('Set NEXT_CACHE to the PHP 8.5 Composer cache')
-const files = ['-f', '../compose.testing.yaml']
-if (next) files.push('-f', '../tests/release/browser.yaml')
+const files = ['--env-file', '../.env.example', '-f', '../compose.testing.yaml']
 const env = {
   ...process.env,
   E2E_RUN: id,
@@ -21,6 +18,11 @@ const env = {
   E2E_PASSWORD: randomBytes(24).toString('hex'),
   E2E_DB_PASSWORD: randomBytes(24).toString('hex'),
 }
+// Ignore host Compose overrides and local credentials. Each project owns its volumes.
+for (const name of Object.keys(env)) {
+  if (/^(COMPOSE_|DB_|MYSQL_|REDIS_|APP_|TEST_VENDOR_VOLUME$)/i.test(name)) delete env[name]
+}
+
 function compose(...args) {
   const result = spawnSync(docker, ['compose', '-p', 'v2board-e2e-' + id,
     ...files, ...args], { cwd, env, stdio: 'inherit' })
@@ -38,23 +40,24 @@ async function ready() {
   throw new Error('Test server did not confirm run identity')
 }
 try {
+  compose('build', 'test-deps')
   if (process.argv[2] === '--backend') {
     compose('run', '--rm', '-T', 'test-web', 'backend')
   } else {
     await browserTests()
   }
 } finally {
-  // Only the new random project owns browser-vendor. The local volume stays external.
-  compose('down', '--timeout', '3', ...(next ? ['--volumes'] : []))
+  compose('down', '--timeout', '10', '--volumes')
 }
 
 async function browserTests() {
   compose('up', '-d')
   await ready()
-  if (next) compose('exec', '-T', 'test-web', 'php', '-r',
-    'require "vendor/autoload.php"; $v=Illuminate\\Foundation\\Application::VERSION; echo "Browser runtime Laravel $v, PHP ",PHP_VERSION,"\\n"; if (!str_starts_with($v,"13.") || PHP_VERSION_ID < 80500) exit(1);')
+  for (const service of ['test-web', 'test-queue']) {
+    compose('exec', '-T', service, 'php', 'docker/check-runtime.php', 'development')
+  }
   compose('exec', '-T', 'test-web', 'php', 'tests/backend/check.php', 'negative')
   const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test',
-    ...process.argv.slice(next ? 3 : 2)], { cwd, env, stdio: 'inherit' })
+    ...process.argv.slice(2)], { cwd, env, stdio: 'inherit' })
   process.exitCode = result.status ?? 1
 }

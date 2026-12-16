@@ -6,6 +6,11 @@ function inventory(string $path): array
 }
 
 $path = substr(getenv('COMPOSER'), 0, -5) . '.lock';
+$target = inventory('/input/' . basename(getcwd()) . '.json');
+if ($target['revision'] !== basename(getcwd()) || $path !== $target['lockPath']
+    || $target['lock'] !== hash_file('sha256', $path) || $target['php'] !== PHP_VERSION) {
+    throw new RuntimeException('Unexpected package, lock or PHP version');
+}
 $packages = inventory($path)['packages'];
 $licenses = inventory('/tmp/licenses.json')['dependencies'];
 $installed = inventory('vendor/composer/installed.json');
@@ -23,9 +28,8 @@ foreach ($packages as $package) {
     }
 }
 require 'vendor/autoload.php';
-$next = basename(getcwd()) === getenv('CANDIDATE');
 $version = Illuminate\Foundation\Application::VERSION;
-if (!str_starts_with($version, $next ? '13.' : '8.') || PHP_MAJOR_VERSION !== 8 || PHP_MINOR_VERSION !== ($next ? 5 : 2)) {
+if ($version !== $target['laravel']) {
     throw new RuntimeException('Unexpected Laravel or PHP version');
 }
 echo json_encode(['php' => PHP_VERSION, 'laravel' => $version, 'lock' => hash_file('sha256', $path),

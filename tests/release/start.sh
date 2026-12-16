@@ -3,8 +3,28 @@ set -eu
 test "$APP_ENV" = testing
 test "$DB_DATABASE" = v2board_e2e
 test "$PWD" = /site
-mkdir -p releases shared/config/theme shared/public/theme/sample shared/public/theme/default/assets shared/public/assets/admin empty
-printf 'APP_NAME=Trial\n' > shared/.env
+mkdir -p releases shared/config/theme shared/public/theme/sample shared/public/theme/default/assets shared/public/assets/admin
+if [ "$TRIAL_FRESH" = 1 ]; then
+    # Exercise the actual installer. Keep its temporary password inside the private site volume.
+    (
+        cd "releases/$CANDIDATE"
+        umask 077
+        printf '%s\n' "$DB_HOST" "$DB_DATABASE" "$DB_USERNAME" "$DB_PASSWORD" 'sample0@example.test' |
+            env -u DB_HOST -u DB_DATABASE -u DB_USERNAME -u DB_PASSWORD -u DB_PORT -u DB_CONNECTION -u APP_KEY \
+            php artisan v2board:install --no-ansi > /tmp/installed
+        sed -n 's/^Administrator password: \([0-9a-f]\{32\}\)$/\1/p' /tmp/installed > /site/.admin
+        test -s /site/.admin
+        mv .env /site/shared/.env
+        # The installer's restrictive umask also covers the generated service manifests.
+        for file in bootstrap/cache/*.php; do
+            [ -f "$file" ] || continue
+            chgrp www-data "$file"
+            chmod 640 "$file"
+        done
+    )
+else
+    printf 'APP_NAME=Trial\nAPP_KEY=%s\n' "$TRIAL_KEY" > shared/.env
+fi
 printf '%s\n' "<?php return ['secure_path' => 'test-admin', 'app_url' => 'http://127.0.0.1:18080'];" > shared/config/v2board.php
 printf 'custom theme survived' > shared/public/theme/sample/dashboard.blade.php
 printf '{"name":"sample","configs":[{"field_name":"accent","field_type":"input","default_value":"blue"}]}' > shared/public/theme/sample/config.json
@@ -12,44 +32,13 @@ printf '/* keep */' > shared/public/assets/admin/custom.css
 printf '/* keep */' > shared/public/theme/default/assets/custom.css
 printf '/* keep */' > shared/public/theme/default/assets/custom.js
 
-if [ "${1:-}" = shared ]; then
-    # Both FPM pools run as www-data. Keep Blade views in the individual releases.
-    cp -R "releases/$CANDIDATE/storage" shared/storage
-    echo persistent > shared/storage/sentinel
-    chown -R www-data:www-data shared/storage shared/config/theme
-    exit 0
-fi
-
-for id in "$CANDIDATE" "$PREVIOUS"; do
-    dir="/site/releases/$id"
-    mkdir "$dir"
-    if [ "$METHOD" = git ] && [ "$id" = "$CANDIDATE" ]; then
-        tar -xf /input/source.tar -C "$dir"
-        tar -xzf /input/assets.tar.gz -C "$dir"
-    else
-        tar -xzf "/input/$id.tar.gz" -C "$dir"
-    fi
-    php /tool/scripts/release.php verify "$dir" "$id" "$(cat "/input/$id.pin")"
-    # The earlier P6 archive predates the lockfile. Both revisions share composer.json.
-    if [ ! -f "$dir/composer.lock" ]; then
-        cmp "$dir/composer.json" "releases/$CANDIDATE/composer.json"
-        cp "releases/$CANDIDATE/composer.lock" "$dir/composer.lock"
-    fi
-    composer install --working-dir="$dir" --no-dev --no-progress --no-interaction --no-scripts --no-plugins -q
-done
+# Both FPM pools run as www-data. Keep Blade views in the individual releases.
 cp -R "releases/$CANDIDATE/storage" shared/storage
 echo persistent > shared/storage/sentinel
-if [ "$METHOD" = git ]; then first="$CANDIDATE"; else first="$PREVIOUS"; fi
-sh /checks/step.sh activate "$first"
-cd /site/current
-php /checks/seed.php
-cd /site
-# Mirror the required PHP worker reload after switching a release or config.
-while :; do
-    php -S 0.0.0.0:8000 -t /site/empty /checks/router.php &
-    pid=$!
-    echo "$pid" > /site/server.pid
-    wait "$pid" || test -f /site/reload
-    test -f /site/reload || exit 1
-    unlink /site/reload
+for theme in default sample; do
+    printf '%s\n' '<?php return [];' > "shared/config/theme/$theme.php"
 done
+chmod -R go-w shared
+chown -R www-data:www-data shared/storage shared/config
+chown root:www-data shared/.env
+chmod 640 shared/.env

@@ -1,5 +1,7 @@
 # Asset and dependency inventory
 
+The backend upgrade leaves the inherited frontend files and their open review items in place. Passing the install and browser tests cannot establish the provenance of those files.
+
 This inventory records what the checked-in files and lockfiles say. It does not establish redistribution rights for every inherited asset. Public distribution is pending review of the unresolved items below.
 
 | Material | Local evidence | Status |
@@ -13,7 +15,7 @@ This inventory records what the checked-in files and lockfiles say. It does not 
 | Inherited styles, JS bundles and theme variants | public/assets/admin and public/theme/default/assets | Styles are reused. The legacy application remains available. Trace the source and terms of the bundled libraries and theme before redistribution. |
 | Client logos, images and translations | public/theme/default/assets/images and i18n directories | Confirm source, brand permissions and notices for redistributing each set |
 | PaytaroQR and Stripe | public/paytaro-qr, the order detail Stripe loader and composer.lock | Legacy widget provenance needs review. Stripe.js is loaded externally when requested. Provider agreements and live gateway behavior need separate validation. |
-| PHP dependencies | composer.lock and package notices installed by Composer | Review production packages with `composer licenses --no-dev`. Swiftmailer is marked abandoned by Composer. Plan a supported mail migration separately. |
+| PHP dependencies | composer.lock and package notices installed by Composer | Review production packages with `composer licenses --no-dev`. The Laravel 13 lock uses Symfony Mailer. Retain the package notices for each release, including a separately archived P8 fallback. |
 
 The packaging command writes the six listed JavaScript package license texts to `frontend-licenses.txt` alongside the code. Review that list whenever imports or the lock change. The full archive carries the source, legacy assets, repository LICENSE, lockfiles, release inventory and hashed frontend build. The Git overlay carries only the release inventory, frontend notices and build. Neither contains installed package trees.
 

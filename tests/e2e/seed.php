@@ -3,6 +3,9 @@
 // No destructive reset. A second run needs a fresh test database.
 assertTestStack();
 foreach (['v2_user', 'v2_server_group', 'v2_plan', 'v2_order', 'v2_ticket', 'v2_ticket_message', 'v2_stat'] as $table) {
+    if ($table === 'v2_user' && defined('TRIAL_INSTALLED_ADMIN') && isReleaseFixture()
+        && DB::table($table)->count() === 1 && DB::table($table)->where('id', 1)->where('is_admin', 1)
+            ->where('email', 'sample0@example.test')->exists()) continue;
     if (DB::table($table)->exists()) throw new RuntimeException('Expected an empty test database');
 }
 
@@ -21,6 +24,7 @@ DB::transaction(function () {
     }
     $password = password_hash(getenv('E2E_PASSWORD'), PASSWORD_BCRYPT);
     foreach ([null, 1, 2, 1, 1, 2, 3, 3] as $i => $plan) {
+        if ($i === 0 && defined('TRIAL_INSTALLED_ADMIN')) continue;
         DB::table('v2_user')->insert($time + [
             'invite_user_id' => $i === 2 ? 2 : null,
             'email' => "sample$i@example.test", 'password' => $password, 'is_admin' => (int) ($i === 0),

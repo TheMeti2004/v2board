@@ -8,7 +8,16 @@
 
 ## Development and installation for this fork
 
-Use [TheMeti2004/v2board](https://github.com/TheMeti2004/v2board). The rebuilt frontend is under review on `develop`. Both panels keep the legacy UI by default. Keep the local Docker environment private.
+This fork runs Laravel 13 on PHP 8.5. Both panels open in the original UI by default. Keep the local Docker environment private.
+
+| Starting point | First step |
+| --- | --- |
+| New Windows installation | Install Docker Desktop with Linux containers and PowerShell 7.4+. Follow the [fresh install commands](docker/README.fa.md#fresh). The user panel opens at `http://127.0.0.1:8080/`. The private admin URL and first login are in `.local-admin.txt`. |
+| Existing P8 installation | Keep the current checkout intact. Follow the [local transition guide](docker/README.fa.md#transition) from a separate checkout. Preserve the application key, data volumes, settings and old runtime. |
+| Linux server | Use the [release guide](docs/release.md). New sites need an empty database. Existing P8 sites reuse the schema and shared state. |
+| Development or review | Follow [the test commands](CONTRIBUTING.md). The tests create their own services. |
+
+Start from the reviewed revision of [TheMeti2004/v2board](https://github.com/TheMeti2004/v2board). Use `develop` for contributions. The project root contains the Docker Compose configuration, dependency lock and PHPUnit settings.
 
 - [Local Docker setup in Persian](docker/README.fa.md)
 - [Frontend preview in Persian](frontend/README.fa.md)
@@ -20,14 +29,18 @@ Use [TheMeti2004/v2board](https://github.com/TheMeti2004/v2board). The rebuilt f
 
 # **V2Board**
 
-- PHP7.3+
-- Composer
-- MySQL5.5+
-- Redis
-- Laravel
+Tested backend for this fork
 
-## Document
-[Click](https://v2board.com)
+- PHP 8.5.x with phpredis 6.3 and the extensions in [docker/Dockerfile](docker/Dockerfile)
+- Composer 2 with the root [lock file](composer.lock)
+- MySQL 8.4 and Redis 7
+- Laravel 13 with Horizon 5
+- PHPUnit 12 and PDO SQLite for development
+
+Run `node scripts/test-php85.mjs` to verify clean development and production dependency installs with Docker.
+
+## Upstream reference
+[Original V2Board site](https://v2board.com)
 
 ## Sponsors
 Thanks to the open source project license provided by [Jetbrains](https://www.jetbrains.com/)

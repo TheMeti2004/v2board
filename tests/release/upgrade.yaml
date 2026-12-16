@@ -1,23 +1,44 @@
-# Two release directories on one temporary filesystem. Only the gateway is published.
+# Two independently pinned FPM pools. Only the private test gateway has a loopback port.
 x-runtime: &runtime
-  extends:
-    file: ../../compose.testing.yaml
-    service: test-web
   working_dir: /site
   entrypoint: [php-fpm, -F]
-  command: []
-  volumes: !override
+  depends_on:
+    test-mysql:
+      condition: service_healthy
+    test-redis:
+      condition: service_healthy
+  volumes:
     - site:/site
     - ./:/checks:ro
     - ../../scripts:/tool/scripts:ro
     - ../../app/Support:/tool/app/Support:ro
     - ${BUNDLES:?}:/input:ro
-    - ${PHP_CACHE:?}:/cache82:ro
-    - ${NEXT_CACHE:?}:/cache85:ro
+    - ${PHP_CACHE:?}:/previous-cache:ro
+    - ${NEXT_CACHE:?}:/candidate-cache:ro
 
 x-settings: &settings
+  APP_ENV: testing
+  APP_DEBUG: "false"
+  APP_URL: http://127.0.0.1:18080
   ADMIN_UI: legacy
   USER_UI: legacy
+  TRIAL_KEY: ${E2E_APP_KEY:?}
+  TRIAL_FRESH: ${TRIAL_FRESH:?}
+  DB_CONNECTION: mysql
+  DB_HOST: test-mysql
+  DB_DATABASE: v2board_e2e
+  DB_USERNAME: e2e_only
+  DB_PASSWORD: ${E2E_DB_PASSWORD:?}
+  REDIS_HOST: test-redis
+  REDIS_PREFIX: v2board_e2e_
+  CACHE_DRIVER: redis
+  QUEUE_CONNECTION: redis
+  REDIS_QUEUE: ui_e2e
+  SESSION_DRIVER: array
+  MAIL_DRIVER: array
+  LOG_CHANNEL: stderr
+  E2E_PASSWORD: ${E2E_PASSWORD:?}
+  E2E_RUN: ${E2E_RUN:?}
   COMPOSER_DISABLE_NETWORK: "1"
   COMPOSER_CACHE_READ_ONLY: "1"
   PREVIOUS: ${PREVIOUS:?}
@@ -28,24 +49,37 @@ x-settings: &settings
 services:
   test-web:
     <<: *runtime
-    image: v2board-local:dev
+    image: ${PREVIOUS_IMAGE:?}
     environment:
       <<: *settings
-      COMPOSER_CACHE_DIR: /cache82
+      COMPOSER_CACHE_DIR: /previous-cache
       VIEW_COMPILED_PATH: /site/releases/${PREVIOUS}/bootstrap/cache/views
   test-next:
     <<: *runtime
-    image: v2board-upgrade:php85
+    image: ${CANDIDATE_IMAGE:?}
     environment:
       <<: *settings
-      COMPOSER_CACHE_DIR: /cache85
+      COMPOSER_CACHE_DIR: /candidate-cache
       VIEW_COMPILED_PATH: /site/releases/${CANDIDATE}/bootstrap/cache/views
+  test-wrong-php:
+    profiles: [negative]
+    image: v2board-local:dev
+    network_mode: none
+    working_dir: /site
+    entrypoint: [sh, -ec]
+    volumes:
+      - site:/site
+      - ../../scripts:/tool/scripts:ro
+      - ../../app/Support:/tool/app/Support:ro
+      - ${BUNDLES:?}:/input:ro
   test-mysql:
     extends:
       file: ../../compose.testing.yaml
       service: test-mysql
     volumes: !override
       - ${BUNDLES:?}/schema:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -u"$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1"']
   test-redis:
     extends:
       file: ../../compose.testing.yaml

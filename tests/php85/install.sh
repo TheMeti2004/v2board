@@ -44,3 +44,7 @@ SCRIPT_FILENAME="$PWD/tests/php85/application.php" REQUEST_METHOD=GET SCRIPT_NAM
     cgi-fcgi -bind -connect 127.0.0.1:9000 > /tmp/health-response
 grep -q '^v2board-health-ok' /tmp/health-response || { cat /tmp/health-response; exit 1; }
 php tests/backend/check.php compatibility
+if [ "$UPGRADE_MODE" = development ]; then
+    mkdir -p config/theme
+    vendor/bin/phpunit --do-not-cache-result --colors=never --display-all-issues
+fi

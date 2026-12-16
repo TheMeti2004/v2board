@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 use RuntimeException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class HealthTest extends TestCase
 {
     /** @dataProvider availability */
+    #[DataProvider('availability')]
     public function testHealthReportsBothChecks(bool $mysql, bool $redis, int $code)
     {
         $query = DB::shouldReceive('selectOne')->once()->with('SELECT 1');

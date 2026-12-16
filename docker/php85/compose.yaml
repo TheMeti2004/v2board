@@ -53,6 +53,9 @@ services:
     volumes:
       - ./composer.json:/var/www/html/composer.json:ro
       - ./composer.lock:/var/www/html/composer.lock:ro
+      - ./phpunit.xml:/var/www/html/phpunit.xml:ro
+      - ../../public/theme/default/config.json:/var/www/html/public/theme/default/config.json:ro
+      - ../../public/theme/default/dashboard.blade.php:/var/www/html/public/theme/default/dashboard.blade.php:ro
       - ../../app:/var/www/html/app:ro
       - ../../artisan:/var/www/html/artisan:ro
       - ../../bootstrap/app.php:/var/www/html/bootstrap/app.php:ro

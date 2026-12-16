@@ -9,6 +9,7 @@ use App\Support\CodeExport;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 // Loaded only by PHPUnit. This driver is never installed or listed as a real gateway.
@@ -88,7 +89,7 @@ class PaymentFlowTest extends TestCase
         Queue::assertPushed(OrderHandleJob::class, 1);
     }
 
-    public function results(): array
+    public static function results(): array
     {
         return [
             'QR' => [0, 'test-payment-code'],
@@ -100,6 +101,7 @@ class PaymentFlowTest extends TestCase
     }
 
     /** @dataProvider results */
+    #[DataProvider('results')]
     public function test_gateway_responses_leave_order_pending_until_confirmed($type, $data): void
     {
         $result = compact('type', 'data');
@@ -129,6 +131,6 @@ class PaymentFlowTest extends TestCase
     public function test_export_quotes_bilingual_names_and_does_not_evaluate_formulas(): void
     {
         $row = CodeExport::row(['تست, "P4"', '=1+1', '500']);
-        $this->assertSame(['تست, "P4"', "'=1+1", '500'], str_getcsv(trim($row)));
+        $this->assertSame(['تست, "P4"', "'=1+1", '500'], str_getcsv(trim($row), ',', '"', ''));
     }
 }

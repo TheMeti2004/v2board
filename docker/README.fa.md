@@ -197,6 +197,23 @@ node scripts/test-php85.mjs
 
 سقف پردازش‌های Horizon از `HORIZON_MAX_PROCESSES` خوانده می‌شود و حداقل یک پردازش برای هر یک از شش صف در نظر گرفته می‌شود. تشخیص خودکار حافظه در زمان بارگذاری تنظیمات حذف شده است.
 
+### ثبت خطا و تست‌های مشترک P8.4
+
+دو فرمان زیر را از ریشهٔ مخزن اجرا کنید. هر کدام سرویس‌های آزمایشی خودش را می‌سازد.
+
+| فرمان | چه چیزی را بررسی می‌کند؟ |
+|---|---|
+| `node frontend/tests/e2e/run.mjs --backend` | Laravel 8، Monolog 2 و [PHPUnit 9](../phpunit.xml)، همراه با آزمون‌های یکپارچهٔ MySQL و Redis نسخهٔ فعلی |
+| `node scripts/test-php85.mjs` | Laravel 13 و Monolog 3 در هر دو نصب، به‌علاوهٔ [PHPUnit 12](php85/phpunit.xml) در نصب توسعه |
+
+هر دو نسخهٔ PHPUnit پوشه‌های `tests/Unit` و `tests/Feature` را می‌خوانند. نسخهٔ ۹ داده‌های هر تست را با `@dataProvider` پیدا می‌کند و نسخهٔ ۱۲ از `#[DataProvider]` استفاده می‌کند. تا پایان مهاجرت برای تست‌های چندحالته هر دو را با نام یکسان بنویسید و متد فراهم‌کنندهٔ داده را `public static` تعریف کنید.
+
+[راه‌اندازی تست‌ها](../tests/Bootstrap.php) برای هر اجرا کلید موقت، دیتابیس SQLite در حافظه و پوشهٔ اختصاصی برای کش Laravel و قالب‌ها می‌سازد. کش تنظیمات و رویدادها با Artisan ساخته می‌شود. با پایان اجرای PHP فقط پوشهٔ همان اجرا پاک می‌شود. [تست جداسازی](../tests/Feature/TestEnvironmentTest.php) مسیرها و اتصال دیتابیس را بررسی می‌کند.
+
+[ثبت‌کنندهٔ خطا](../app/Logging/MysqlLoggerHandler.php) دادهٔ `LogRecord` نسخهٔ جدید را به آرایه تبدیل می‌کند تا هر دو نسخه فیلدهای یکسانی ذخیره کنند. تست مشترک یک خطای ساختگی را در جدول موقت MySQL ثبت می‌کند. [تست‌های لاگ](../tests/Feature/SafeLogTest.php) حذف جزئیات خصوصی خطا، ذخیرهٔ هش رسید و ثبت پیام جایگزین هنگام در دسترس نبودن جدول را بررسی می‌کنند.
+
+برای جزئیات بیشتر [راهنمای ارتقای Laravel 10](https://laravel.com/docs/10.x/upgrade)، [تغییرات Monolog 3](https://github.com/Seldaek/monolog/blob/main/UPGRADE.md) و [داده‌های تست در PHPUnit 12](https://docs.phpunit.de/en/12.5/writing-tests-for-phpunit.html#data-providers) را ببینید.
+
 ### بازسازی عمدی قفل آزمایشی
 
 برای اجرای تست به بازسازی قفل نیازی نیست. پس از تغییر عمدی [نیازمندی‌های مقصد](php85/composer.json)، از PowerShell در ریشهٔ پروژه استفاده کنید. تنها پوشهٔ `docker/php85` با دسترسی نوشتن به کانتینر داده می‌شود.

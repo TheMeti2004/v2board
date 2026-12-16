@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Laravel\Horizon\Horizon;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PanelAccessTest extends TestCase
@@ -64,6 +65,7 @@ class PanelAccessTest extends TestCase
     }
 
     /** @dataProvider roles */
+    #[DataProvider('roles')]
     public function test_roles_on_panel_routes($id, $user, $staff, $admin): void
     {
         $headers = $this->headersFor($id);
@@ -103,6 +105,7 @@ class PanelAccessTest extends TestCase
     }
 
     /** @dataProvider roles */
+    #[DataProvider('roles')]
     public function test_personal_orders_are_owner_scoped($id, $user, $staff, $admin): void
     {
         $headers = $this->headersFor($id);

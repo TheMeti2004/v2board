@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\V1\Admin\UserController;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class UserScopeTest extends TestCase
@@ -48,6 +49,7 @@ class UserScopeTest extends TestCase
     }
 
     /** @dataProvider newPanelEnvironments */
+    #[DataProvider('newPanelEnvironments')]
     public function test_new_panel_can_confirm_once_and_only_act_on_the_filtered_selection(string $env): void
     {
         $this->app->instance('env', $env);

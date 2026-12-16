@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -78,6 +79,21 @@ foreach ([false, true] as $trusted) {
 config(['trustedproxy.proxies' => []]);
 $health();
 echo "Application boot, maintenance, error JSON and proxy URLs passed.\n";
+
+// The connection-local table shadows any existing v2_log, including in the no-dev install.
+DB::statement('CREATE TEMPORARY TABLE v2_log (title TEXT, level VARCHAR(11), host VARCHAR(255),
+    uri VARCHAR(255), method VARCHAR(11), ip VARCHAR(128), data TEXT, context TEXT,
+    created_at INT NOT NULL, updated_at INT NOT NULL)');
+Log::channel('mysql')->error('fixture-private', [
+    'exception' => new RuntimeException('fixture-private'), 'token' => 'fixture-private',
+]);
+$entry = DB::table('v2_log')->sole();
+verifyUpgrade($entry->title === 'Application exception' && $entry->level === 'ERROR'
+    && json_decode($entry->context, true) === ['exception' => RuntimeException::class]
+    && $entry->created_at === $entry->updated_at && $entry->created_at > 0
+    && strpos(json_encode($entry), 'fixture-private') === false, 'sanitized MySQL error log');
+DB::statement('DROP TEMPORARY TABLE v2_log');
+echo "Sanitized error recorded in temporary MySQL log table.\n";
 
 foreach (['local', 'public'] as $name) {
     $disk = Storage::disk($name);

@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Services\OrderService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 // Only loaded by PHPUnit. Return the computed invoice instead of contacting a gateway.
@@ -136,6 +137,7 @@ class OrderBalanceTest extends TestCase
     }
 
     /** @dataProvider discounts */
+    #[DataProvider('discounts')]
     public function test_combined_discount_is_capped_before_using_balance($price, $type, $value, $member, $discount): void
     {
         DB::table('v2_plan')->update(['month_price' => $price]);
@@ -195,6 +197,7 @@ class OrderBalanceTest extends TestCase
     }
 
     /** @dataProvider bonusTiers */
+    #[DataProvider('bonusTiers')]
     public function test_deposit_details_and_wallet_agree_on_exact_bonus($tiers, $amount, $bonus): void
     {
         config(['v2board.deposit_bounus' => $tiers]);

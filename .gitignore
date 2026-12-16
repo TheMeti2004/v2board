@@ -33,6 +33,7 @@ yarn-error.log
 composer.phar
 yarn.lock
 docker-compose.yml
+/compose.override.yaml
 .DS_Store
 public/clients/*
 workerman.webman.php.pid

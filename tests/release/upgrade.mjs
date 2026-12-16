@@ -65,15 +65,16 @@ export function upgradeTrial({compose, env, cwd, evidence, timing, fresh}) {
       assert.equal(state.framework,packages[active].laravel)
       assert.equal(state.cached,true)
     },
-    enqueue() {
-      run(active,'php','/checks/ledger.php','enqueue',String(timing.ledger.length + 1))
+    enqueue(withMail = false) {
+      run(active,'php','/checks/ledger.php','enqueue',String(timing.ledger.length + 1),...(withMail ? ['mail'] : []))
     },
-    reconcile(label) {
-      const row = JSON.parse(run(active,'php','/checks/ledger.php','drain',String(timing.ledger.length + 1)))
+    reconcile(label, withMail = false) {
+      const row = JSON.parse(run(active,'php','/checks/ledger.php','drain',String(timing.ledger.length + 1),...(withMail ? ['mail'] : [])))
       assert.equal(row.framework,packages[active].laravel)
       assert.equal(row.cancelled,['rollbackMs','restoreMs'].includes(label) ? 1 : 0)
       timing.ledger.push({label,...row})
       console.log(label, row)
+      return row
     },
   }
 }

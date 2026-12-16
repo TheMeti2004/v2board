@@ -1,9 +1,12 @@
 <?php
 // Called only in the isolated rehearsal, with the active version's no-dev dependencies.
+use App\Jobs\SendEmailJob;
 use App\Models\Order;
 use App\Services\OrderService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
+use Laravel\Horizon\Contracts\JobRepository;
 use Laravel\Horizon\Contracts\MasterSupervisorRepository;
 use Symfony\Component\Process\Process;
 
@@ -24,6 +27,8 @@ try {
         'release cache');
     ensureTrial(DB::getSchemaBuilder()->hasColumn('v2_server_v2node', 'trusted_x_forwarded_for'), 'SQL revision');
     $number = (int) $argv[2];
+    $mail = ($argv[3] ?? '') === 'mail';
+    $recipient = "trial-$number@example.test";
     $masters = app(MasterSupervisorRepository::class);
     ensureTrial(!$masters->all(), 'another Horizon master');
     $trade = 'trial-deposit-' . $number;
@@ -36,9 +41,25 @@ try {
         ensureTrial((new OrderService($order))->paid("receipt-$number"), 'first payment');
         ensureTrial(!(new OrderService($order->fresh()))->paid('duplicate'), 'duplicate payment');
         ensureTrial(Queue::size('order_handle') === 1, 'one queued order');
+        if ($mail) {
+            ensureTrial(config('mail.default', config('mail.driver')) === 'array'
+                && !config('v2board.email_host') && !Queue::size('send_email'), 'test mail transport');
+            SendEmailJob::dispatch([
+                'email' => $recipient, 'subject' => "Trial $number", 'template_name' => 'notify',
+                'template_value' => ['name' => 'Trial', 'url' => 'https://panel.example.test', 'content' => 'Test'],
+            ]);
+        }
         exit(0);
     }
     ensureTrial($argv[1] === 'drain' && Queue::size('order_handle') === 1, 'expected pending job');
+    $metrics = [];
+    if ($mail) {
+        ensureTrial(Queue::size('send_email') === 1, 'one queued email');
+        foreach (['send_email', 'order_handle'] as $name) {
+            $job = json_decode(Redis::lindex("queues:$name", 0), true, 512, JSON_THROW_ON_ERROR);
+            $pendingJobs[$name] = [$job['id'], (float) $job['pushedAt']];
+        }
+    }
     $env = str_starts_with($app->version(), '13.') ? 'staging' : 'local';
     $process = new Process([PHP_BINARY, 'artisan', 'horizon', '--environment=' . $env]);
     $start = microtime(true);
@@ -48,7 +69,7 @@ try {
             usleep(100000);
             ensureTrial($process->isRunning(), 'Horizon stopped');
             ensureTrial(microtime(true) - $start < 30, 'order processing timeout');
-        } while (Queue::size('order_handle') || count($masters->all()) !== 1);
+        } while (Queue::size('order_handle') || ($mail && Queue::size('send_email')) || count($masters->all()) !== 1);
         $duration = (int) round((microtime(true) - $start) * 1000);
         $process->signal(SIGTERM);
         ensureTrial($process->setTimeout(75)->wait() === 0, 'Horizon shutdown');
@@ -58,6 +79,17 @@ try {
     ensureTrial(!$masters->all() && !DB::table('failed_jobs')->exists(), 'no worker or job failure');
     foreach (config("horizon.environments.$env.V2board.queue") as $queue) {
         ensureTrial(!Queue::size($queue), "queue $queue");
+    }
+    if ($mail) {
+        foreach ($pendingJobs as $name => [$id, $pushed]) {
+            $record = app(JobRepository::class)->getJobs([$id])->sole();
+            ensureTrial($record->status === 'completed' && $pushed > 0 && $record->reserved_at >= $pushed,
+                "Horizon timing for $name");
+            $metrics['waitMs'][$name] = (int) round(($record->reserved_at - $pushed) * 1000);
+        }
+        ensureTrial(DB::table('v2_mail_log')->where('email', $recipient)->whereNull('error')->count() === 1
+            && DB::table('v2_mail_log')->count() === $number, 'one test email without delivery errors');
+        $metrics['emails'] = $number;
     }
     $paid = Order::where('status', 3);
     $total = (int) $paid->sum('total_amount');
@@ -71,7 +103,7 @@ try {
         ensureTrial((clone $paid)->where('trade_no', "trial-deposit-$i")->sole()->callback_no === "receipt-$i",
             "receipt $i");
     }
-    echo json_encode(['framework' => $app->version(), 'horizonDrainMs' => $duration, 'paid' => $total,
+    echo json_encode($metrics + ['framework' => $app->version(), 'horizonDrainMs' => $duration, 'paid' => $total,
         'wallet' => $balance, 'pending' => $open->total_amount, 'cancelled' => Order::where('status', 2)->count()]);
 } catch (Throwable $e) {
     fwrite(STDERR, get_class($e) . ' at ' . basename($e->getFile()) . ':' . $e->getLine() . PHP_EOL);

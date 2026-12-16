@@ -9,9 +9,11 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { upgradeTrial } from './upgrade.mjs'
+import { canaryTrial } from './canary.mjs'
 
 const { chromium, expect } = createRequire(new URL('../../frontend/package.json',import.meta.url))('@playwright/test')
-const [before, after, cache, output, checkout, nextCache] = process.argv.slice(2)
+const [before, after, cache, output, checkout, nextCache, rollout] = process.argv.slice(2)
+if (rollout && (!nextCache || !['--canary','--rehearse-stop'].includes(rollout))) throw Error('Invalid rollout mode')
 if (!output) throw Error('Usage: node tests/release/trial.mjs OLD_DIR NEW_DIR COMPOSER_CACHE NEW_EVIDENCE_DIR [CHECKOUT [NEXT_CACHE]]')
 const cwd = fileURLToPath(new URL('../..',import.meta.url))
 const input = mkdtempSync(join(tmpdir(),'v2board-trial-'))
@@ -85,6 +87,10 @@ async function trial(method, previous, candidate, fresh = false) {
       assert.equal(state.users.length,8)
     }
     await health()
+    if (rollout) {
+      await canaryTrial({upgrade,compose,env,origin,evidence,drill:rollout==='--rehearse-stop'})
+      return
+    }
     let session
     if (upgrade) {
       const login = await fetch(origin+'/api/v1/passport/auth/login',{method:'POST',redirect:'error',
@@ -289,9 +295,9 @@ try {
   assert.notEqual(previous,candidate)
   mkdirSync(output)
   execFileSync('git',['-c','core.autocrlf=false','-c','core.eol=lf','archive','--format=tar','--output='+join(input,'source.tar'),candidate],{cwd:checkout || cwd})
-  for (const method of ['package','git']) {
+  for (const method of rollout ? ['package'] : ['package','git']) {
     await trial(method,previous,candidate)
-    if (nextCache) await trial(method,previous,candidate,true)
+    if (nextCache && !rollout) await trial(method,previous,candidate,true)
   }
 } finally {
   if(dirname(input)===resolve(tmpdir()) && basename(input).startsWith('v2board-trial-'))

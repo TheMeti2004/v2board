@@ -36,6 +36,32 @@ docker compose --profile tools stop phpmyadmin
 docker compose --profile tools down
 ```
 
+## جابه‌جایی لوکال بین Laravel 8 و Laravel 13
+
+این مسیر برای نصب محلی ویندوز با PowerShell 7.4 به بالا، پورت 8080 و تنظیمات معمول پروژه است. نصب پایه از [compose.yaml](../compose.yaml) و Laravel 8 استفاده می‌کند. ابتدا باید app و web و Horizon و زمان‌بند نسخهٔ پایه فعال باشند. فقط برای اولین آماده‌سازی نسخهٔ ۱۳، وقتی نسخهٔ ۸ فعال است، دستورات زیر را اجرا کنید. فایل قفل، کتابخانه‌ها، کش تنظیمات و قالب‌های کامپایل‌شدهٔ نسخهٔ ۱۳ جدا هستند.
+
+```powershell
+docker compose -f compose.yaml -f docker/php85/local.yaml build app
+docker compose -f compose.yaml -f docker/php85/local.yaml run --rm --no-deps app composer install --no-scripts --no-plugins --prefer-dist --no-interaction
+docker compose -f compose.yaml -f docker/php85/local.yaml run --rm --no-deps app sh -ec 'chown www-data:www-data bootstrap/cache storage/framework/views && php artisan package:discover'
+```
+
+در زمان جابه‌جایی از ثبت تغییر در پنل و phpMyAdmin خودداری کنید. [اسکریپت انتقال](switch-local.ps1) ابتدا تنظیمات دو نسخه را مقایسه می‌کند و پشتیبان رمزگذاری‌شده را در MySQL موقت بازیابی می‌کند. سپس ورودی وب و زمان‌بند را برای مدت کوتاهی متوقف می‌کند و منتظر خالی شدن صف می‌ماند. قبل از راه‌اندازی دوبارهٔ پردازشگرها، سلامت، دو صفحهٔ پیش‌فرض پنل و اثرانگشت خروجی دیتابیس را می‌سنجد. در صورت خطا هنگام فعال‌سازی، برای راه‌اندازی دوبارهٔ نسخهٔ قبلی تلاش می‌کند. دیتابیس و Redis در هر دو نسخه مشترک می‌مانند.
+
+```powershell
+pwsh -NoProfile -File docker/switch-local.ps1 -Target 13
+docker compose exec app php artisan --version
+docker compose exec app php artisan horizon:status
+```
+
+انتخاب نسخهٔ ۱۳ با یک کپی محلی از [تنظیمات PHP 8.5](php85/local.yaml) در `compose.override.yaml` حفظ می‌شود. از این پس `docker compose up -d` هم همان نسخه را اجرا می‌کند. برای برگشت از نصب فعال ۱۳ به ۸ دستور زیر را اجرا کنید. اسکریپت پس از موفقیت فقط نسخهٔ محلی فایل تنظیمات خودش را حذف می‌کند. فایل سفارشی را جایگزین نمی‌کند. داده‌های بعد از انتقال حفظ می‌شوند.
+
+```powershell
+pwsh -NoProfile -File docker/switch-local.ps1 -Target 8
+```
+
+از حذف Volumeها، اجرای مجدد Seeder، تغییر کلید برنامه یا خالی کردن Redis خودداری کنید. قبل از رفتن به شاخه‌ای که از این تنظیمات پشتیبانی نمی‌کند، نسخهٔ ۸ را برگردانید. برای آزمون انتقال تدریجی با دادهٔ ساختگی [راهنمای انتشار](../docs/release.md#p89-local-traffic-rehearsal) را ببینید.
+
 ## ساخت روی یک سیستم تازه
 
 این بخش فقط برای کلون جدید و دیتابیس خالی است. اسکریپت اول از روی .env.example تنظیمات می‌سازد و فایل موجود را بازنویسی نمی‌کند.

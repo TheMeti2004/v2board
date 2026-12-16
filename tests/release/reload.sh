@@ -12,7 +12,16 @@ old=$(cat "$workers")
 kill -USR2 1
 for i in $(seq 1 100); do
     current=$(cat "$workers")
-    if [ -n "$current" ] && [ "$current" != "$old" ] && php -r '$s = @fsockopen("127.0.0.1", 9000); exit($s ? 0 : 1);'; then
+    # A shorter list may contain only old workers draining during SIGUSR2.
+    # Wait for a replacement generation before handing requests to FPM.
+    ready=no
+    for pid in $current; do
+        case " $old " in
+            *" $pid "*) ready=no; break ;;
+            *) ready=yes ;;
+        esac
+    done
+    if [ "$ready" = yes ] && php -r '$s = @fsockopen("127.0.0.1", 9000); exit($s ? 0 : 1);'; then
         exit 0
     fi
     sleep .1

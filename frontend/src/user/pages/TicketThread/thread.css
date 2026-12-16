@@ -1,0 +1,21 @@
+.user-ticket-thread {
+  --thread-header: 3.75rem;
+  --thread-heading: 1.125rem;
+  --thread-composer: 3.4375rem;
+  --thread-subject-padding: .625rem;
+  height: 100vh;
+  height: 100dvh;
+  text-align: start;
+}
+.user-ticket-thread > header { min-height: var(--thread-header) }
+.user-ticket-thread .thread-subject { flex: 1; padding-inline: var(--thread-subject-padding); font-size: var(--thread-heading) }
+.user-ticket-thread .js-chat-messages { flex: 1; min-height: 0; overscroll-behavior: contain }
+.user-ticket-thread .thread-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: start;
+  unicode-bidi: plaintext;
+}
+.user-ticket-thread .js-chat-form { min-height: var(--thread-composer); flex-shrink: 0 }
+.user-ticket-thread .js-chat-input { resize: none; text-align: start; min-width: 0 }
+.user-ticket-thread :focus-visible { outline: 2px solid currentColor !important; outline-offset: -2px }

@@ -1,0 +1,28 @@
+.user-knowledge {
+  --knowledge-reader-width: 80%;
+  --knowledge-list-indent: 2.25rem;
+  overflow-wrap: anywhere;
+}
+.user-knowledge :is(a, button, input):focus-visible { outline: 2px solid currentColor; outline-offset: -2px }
+.user-knowledge .ant-empty-description { color: var(--gray-dark, #343a40) }
+.user-knowledge .ant-drawer {
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  text-align: start;
+  background: transparent;
+}
+.user-knowledge .ant-drawer::backdrop { background: transparent }
+.user-knowledge .ant-drawer-content-wrapper {
+  inset-inline-end: 0;
+  width: var(--knowledge-reader-width);
+}
+.user-knowledge .ant-drawer-content { overscroll-behavior: contain }
+.user-knowledge .ant-drawer-title { padding-inline-end: 2rem }
+.user-knowledge .ant-drawer-close { right: auto; inset-inline-end: 0 }
+.user-knowledge .custom-html-style pre { direction: ltr; text-align: start }
+[dir=rtl] .user-knowledge .custom-html-style :is(ul, ol) { padding-inline: var(--knowledge-list-indent) 0 }
+[dir=rtl] .user-knowledge .custom-html-style td { text-align: start }

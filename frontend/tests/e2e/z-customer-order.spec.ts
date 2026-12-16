@@ -47,5 +47,6 @@ test('register without a verification requirement, then submit a pending top-up'
   expect(trade).toMatch(/^\d+$/)
   await expect(page).toHaveURL(origin+preview+'order/'+trade)
   await expect(page.locator('#page-header')).toBeVisible()
-  await expect(page.getByTestId('user-language')).toHaveCount(0)
+  await expect(page.getByTestId('user-order-detail')).toBeVisible()
+  await expect(page.getByTestId('user-order-detail')).toContainText('12.34')
 })

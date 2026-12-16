@@ -1,0 +1,41 @@
+.user-invite :focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px }
+.user-invite .display-4, .user-invite .ant-table td, .user-invite .block-header { overflow-wrap: anywhere }
+.user-invite .invite-actions { gap: .5rem }
+.user-invite .invite-actions .ant-btn { white-space: normal; height: auto; min-height: 2rem }
+.user-invite .invite-stat {
+  --invite-stat-inset: .3125rem;
+  position: relative;
+  padding-block: var(--invite-stat-inset);
+  justify-content: space-between;
+  gap: .5rem;
+  overflow-wrap: anywhere;
+}
+.user-invite .invite-stat > bdi { text-align: right }
+[dir=rtl] .user-invite .invite-stat > bdi { text-align: left }
+.user-invite .invite-help button { font: inherit; color: inherit; cursor: help }
+.user-invite .invite-help .ant-tooltip { bottom: 100%; inset-inline-start: 0 }
+.user-invite .ant-tooltip-inner, .user-invite .ant-modal { text-align: start }
+.user-invite .ant-tooltip-inner { overflow-wrap: anywhere }
+.user-invite .block-header { flex-wrap: wrap; row-gap: .5rem }
+.user-invite .block-options { max-width: 100%; padding-inline: 1.25rem 0 }
+.user-invite .block-options .btn { max-width: 100%; white-space: normal }
+.user-invite .ant-table table, .user-invite .ant-table-thead > tr > th { text-align: start }
+.user-invite .ant-table tr > :last-child { text-align: end }
+.user-invite .ant-table button { font: inherit; vertical-align: baseline; white-space: normal }
+.user-invite .ant-empty-description { color: var(--gray-dark, #343a40) }
+.user-invite .ant-pagination button { padding: 0; color: inherit }
+.user-invite .ant-pagination :is(.ant-pagination-prev, .ant-pagination-next) {
+  border: none;
+  background: transparent;
+}
+.user-invite .ant-pagination button:disabled { opacity: .5; cursor: default }
+.user-invite .ant-pagination select { margin-inline-start: .5rem }
+.user-invite .ant-modal-title { padding-inline-end: 2rem }
+[dir=rtl] .user-invite .ant-table-pagination { float: left }
+[dir=rtl] .user-invite .ant-btn > .anticon + span,
+[dir=rtl] .user-invite .ant-modal-footer button + button { margin-inline: .5rem 0 }
+[dir=rtl] .user-invite input::placeholder { direction: rtl; text-align: right }
+@media (max-width: 575px) {
+  .user-invite .block-header .block-title { flex-basis: 100% }
+  .user-invite .block-options { padding-inline: 0 }
+}

@@ -4,6 +4,7 @@ namespace App\Services;
 
 
 use App\Models\Payment;
+use App\Support\FrontendPreview;
 
 class PaymentService
 {
@@ -44,12 +45,10 @@ class PaymentService
             $parseUrl = parse_url($notifyUrl);
             $notifyUrl = $this->config['notify_domain'] . $parseUrl['path'];
         }
-        $currentBase = $this->currentBase();
-        if ($currentBase) { 
-            $returnUrl = $currentBase . '/#/order/' . $order['trade_no'];
-        } else {
-            $returnUrl = url('/#/order/' . $order['trade_no']);
-        }
+        // Keep the opt-in preview on a local gateway round trip. Never accept a client return URL.
+        $returnBase = $this->currentBase() ?: rtrim(url('/'), '/');
+        $query = FrontendPreview::requested('user') ? '?ui=preview' : '';
+        $returnUrl = $returnBase . '/' . $query . '#/order/' . $order['trade_no'];
         return $this->payment->pay([
             'notify_url' => $notifyUrl,
             'return_url' => $returnUrl,

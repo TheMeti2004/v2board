@@ -41,7 +41,9 @@ export function UserLayout({path, children}: {path:string; children:ReactNode}) 
   },[sidebar,mobile])
   const settings = window.settings
   const darkHeader = settings.theme.header === 'dark'
-  const title = menu.find(([,href]) => href === path)?.[0]
+  const section = '/' + path.split('/')[1]
+  const title = path.startsWith('/plan/') ? '配置订阅' : path.startsWith('/order/') ? '订单详情'
+    : menu.find(([,href]) => href === section)?.[0]
   const button = darkHeader ? 'btn btn-primary' : 'btn'
   useEffect(() => {
     function close(event:KeyboardEvent) {
@@ -83,7 +85,7 @@ export function UserLayout({path, children}: {path:string; children:ReactNode}) 
       <div className="content-side content-side-full">
         <ul className="nav-main">{menu.map(([key,href,icon]) => href ?
           <li key={href} className="nav-main-item">
-            <a href={'#'+href} className={'nav-main-link' + (path===href?' active':'')}
+            <a href={'#'+href} className={'nav-main-link' + (section===href?' active':'')}
               aria-current={path===href?'page':undefined} onClick={() => setSidebar(false)}>
               <i className={'nav-main-link-icon si si-'+icon} />
               <span className="nav-main-link-name">{t(key)}</span>

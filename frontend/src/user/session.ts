@@ -4,11 +4,13 @@ export function hasSession() {
 
 export function destination(value?: string | null) {
   const route = value?.replace(/^\//, '').replace(/\/(?=\?|$)/, '') ?? ''
+  if (/^knowledge\?id=[1-9]\d{0,9}$/.test(route)) return '/' + route
+  if (/^plan\/[1-9]\d{0,9}\?period=onetime_price$/.test(route)) return '/' + route
   if (/^(dashboard|node|traffic|profile)\?[\w.%-]+=[\w.%-]+(?:&[\w.%-]+=[\w.%-]+)*$/.test(route)) {
     const query = new URLSearchParams(route.split('?')[1])
     if ([...query.keys()].every(key => ['page','tab','sort','from'].includes(key))) return '/' + route
   }
-  return /^(dashboard|node|traffic|profile|invite|knowledge|(?:order|plan|ticket)(?:\/[\w-]+)?)$/.test(route)
+  return /^(dashboard|node|traffic|profile|invite|knowledge|(?:plan|ticket)(?:\/[1-9]\d{0,9})?|order(?:\/[\w-]+)?)$/.test(route)
     ? '/' + route : '/dashboard'
 }
 
@@ -27,9 +29,16 @@ export function loginTarget(redirect?: string | null) {
   return '#/login' + (redirect ? '?redirect=' + encodeURIComponent(destination(redirect).slice(1)) : '')
 }
 
+export function clearPendingActions() {
+  sessionStorage.removeItem('v2board:profile:pending-deposit')
+  sessionStorage.removeItem('v2board:plan:pending-order')
+  sessionStorage.removeItem('v2board:order:pending-checkout')
+  sessionStorage.removeItem('v2board:invite:pending')
+}
+
 export function signOut(redirect?: string | null) {
   localStorage.removeItem('authorization')
-  sessionStorage.removeItem('v2board:profile:pending-deposit')
+  clearPendingActions()
   const target = loginTarget(redirect)
   window.dispatchEvent(new CustomEvent('user:logout', {detail:target}))
   if (location.hash !== target) location.replace(target)

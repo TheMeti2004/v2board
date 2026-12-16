@@ -1,0 +1,18 @@
+.user-plans, .plan-description { overflow-wrap: anywhere }
+.user-plans .v2board-plan-tabs button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.user-plans :is(button, a):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.user-plans .v2board-sold-out-tag { flex-shrink: 0 }
+.plan-description { overflow-x: auto; text-align: start }
+.plan-description .si { vertical-align: sub }
+/* Keep links supplied in the description reachable above the stretched card link. */
+.user-plans .plan-description a { position: relative; z-index: 2 }
+[dir=rtl] .plan-description.v2board-plan-content { padding-right: 1.25rem; padding-left: 0 }

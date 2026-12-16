@@ -1,7 +1,10 @@
 <script>
 (function () {
     const assets = @json($preview);
-    const enabled = () => /^(?:#\/?(?:login|register|forgetpassword|dashboard|profile|node|traffic)?\/?)?(?:\?.*)?$/.test(location.hash);
+    function enabled() {
+        const path = location.hash.split('?')[0].replace(/^#\/?/, '').replace(/\/$/, '');
+        return /^(?:login|register|forgetpassword|dashboard|profile|node|traffic|invite|knowledge|(?:plan|ticket)(?:\/[1-9]\d{0,9})?|order(?:\/[\w-]+)?)?$/.test(path);
+    }
     const preview = enabled();
     let leaving = false;
 

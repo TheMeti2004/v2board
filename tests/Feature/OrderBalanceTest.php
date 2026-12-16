@@ -1,0 +1,142 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\V1\User\OrderController;
+use App\Jobs\OrderHandleJob;
+use App\Models\Order;
+use App\Services\OrderService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Tests\TestCase;
+
+// Only loaded by PHPUnit. Return the computed invoice instead of contacting a gateway.
+class InvoiceStub
+{
+    public function __construct($config) {}
+
+    public function pay($order)
+    {
+        return ['type' => 1, 'data' => $order['return_url'] . '?amount=' . $order['total_amount']];
+    }
+}
+
+class OrderBalanceTest extends TestCase
+{
+    private $buyer = ['user' => ['id' => 1]];
+    private $purchase = ['plan_id' => 1, 'period' => 'month_price'];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Queue::fake();
+        if (!class_exists('App\Payments\InvoiceStub', false)) {
+            class_alias(InvoiceStub::class, 'App\Payments\InvoiceStub');
+        }
+        config([
+            'database.default' => 'wallet_test',
+            'database.connections.wallet_test' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''],
+            'frontend.user' => 'preview',
+            'v2board.deposit_bounus' => [],
+            'v2board.new_order_event_id' => 0,
+            'v2board.renew_order_event_id' => 0,
+        ]);
+        DB::statement('CREATE TABLE v2_user (id INTEGER PRIMARY KEY, balance INTEGER DEFAULT 0, plan_id INTEGER,
+            group_id INTEGER, transfer_enable INTEGER, expired_at INTEGER, speed_limit INTEGER, device_limit INTEGER,
+            u INTEGER DEFAULT 0, d INTEGER DEFAULT 0, updated_at INTEGER)');
+        DB::statement('CREATE TABLE v2_plan (id INTEGER PRIMARY KEY, month_price INTEGER, reset_price INTEGER,
+            transfer_enable INTEGER, group_id INTEGER, show INTEGER, renew INTEGER)');
+        DB::statement('CREATE TABLE v2_order (id INTEGER PRIMARY KEY, trade_no TEXT UNIQUE, user_id INTEGER,
+            plan_id INTEGER, type INTEGER, period TEXT, status INTEGER DEFAULT 0, total_amount INTEGER,
+            balance_amount INTEGER, coupon_id INTEGER, discount_amount INTEGER, invite_user_id INTEGER,
+            handling_amount INTEGER, payment_id INTEGER, paid_at INTEGER, callback_no TEXT, created_at INTEGER, updated_at INTEGER)');
+        DB::statement('CREATE TABLE v2_payment (id INTEGER PRIMARY KEY, payment TEXT, enable INTEGER, config TEXT,
+            uuid TEXT, notify_domain TEXT, handling_fee_percent REAL, handling_fee_fixed INTEGER)');
+        DB::statement('CREATE TABLE v2_coupon (id INTEGER PRIMARY KEY, code TEXT, type INTEGER, value INTEGER,
+            show INTEGER, started_at INTEGER, ended_at INTEGER)');
+        DB::table('v2_plan')->insert(['id' => 1, 'month_price' => 1000, 'reset_price' => 200,
+            'transfer_enable' => 10, 'group_id' => 1, 'show' => 1, 'renew' => 1]);
+        DB::table('v2_user')->insert(['id' => 1]);
+        foreach (['save', 'checkout', 'cancel'] as $action) {
+            $this->app['router']->post('/_test/' . $action, [OrderController::class, $action]);
+        }
+    }
+
+    private function saveOrder(array $fields): Order
+    {
+        $response = $this->postJson('/_test/save', $this->buyer + $fields)->assertOk();
+        return Order::where('trade_no', $response->json('data'))->firstOrFail();
+    }
+
+    public function test_partial_balance_fee_and_single_refund(): void
+    {
+        DB::table('v2_user')->update(['balance' => 300]);
+        DB::table('v2_payment')->insert(['id' => 1, 'payment' => 'InvoiceStub', 'enable' => 1,
+            'uuid' => 'demo', 'handling_fee_percent' => 2.5, 'handling_fee_fixed' => 50, 'config' => '{}']);
+        $order = $this->saveOrder($this->purchase);
+        $this->assertSame([1, 300, 700], [$order->type, $order->balance_amount, $order->total_amount]);
+        $this->assertSame(0, DB::table('v2_user')->value('balance'));
+        $this->postJson('/_test/save', $this->buyer + $this->purchase)->assertStatus(500);
+        $this->assertSame(1, Order::count());
+        $body = $this->buyer + ['trade_no' => $order->trade_no, 'method' => 1];
+        $invoice = $this->postJson('/_test/checkout?ui=preview', $body)->assertOk()->json('data');
+        $this->assertSame('ui=preview', parse_url($invoice, PHP_URL_QUERY));
+        $this->assertSame('/order/' . $order->trade_no . '?amount=768', parse_url($invoice, PHP_URL_FRAGMENT));
+        $this->assertSame(68, $order->fresh()->handling_amount);
+        $this->postJson('/_test/cancel', $body)->assertOk();
+        $this->postJson('/_test/cancel', $body)->assertStatus(500);
+        $this->assertSame(2, $order->fresh()->status);
+        $this->assertSame(300, DB::table('v2_user')->value('balance'));
+        Queue::assertNothingPushed();
+    }
+
+    public function test_discounted_order_without_balance_and_hidden_renewal(): void
+    {
+        DB::table('v2_coupon')->insert(['code' => 'SAVE', 'type' => 2, 'value' => 20, 'show' => 1,
+            'started_at' => time() - 60, 'ended_at' => time() + 3600]);
+        $order = $this->saveOrder($this->purchase + ['coupon_code' => 'SAVE']);
+        $this->assertSame([200, 800], [$order->discount_amount, $order->total_amount]);
+        $this->postJson('/_test/cancel', $this->buyer + ['trade_no' => $order->trade_no])->assertOk();
+        DB::table('v2_plan')->update(['show' => 0]);
+        $this->postJson('/_test/save', $this->buyer + $this->purchase)->assertStatus(500);
+        DB::table('v2_user')->update(['plan_id' => 1, 'transfer_enable' => 100, 'expired_at' => time() + 86400]);
+        $renew = $this->saveOrder($this->purchase);
+        $this->assertSame([2, 1000], [$renew->type, $renew->total_amount]);
+        $this->assertSame(0, DB::table('v2_user')->value('balance'));
+    }
+
+    public function test_balance_covers_price_and_reset_is_a_separate_order(): void
+    {
+        DB::table('v2_user')->update(['balance' => 1250]);
+        $order = $this->saveOrder($this->purchase);
+        $this->assertSame([1000, 0], [$order->balance_amount, $order->total_amount]);
+        $body = $this->buyer + ['trade_no' => $order->trade_no];
+        $this->postJson('/_test/checkout', $body)->assertOk()->assertJson(['type' => -1, 'data' => true]);
+        $this->postJson('/_test/checkout', $body)->assertStatus(500);
+        Queue::assertPushed(OrderHandleJob::class, 1);
+        (new OrderService($order->fresh()))->open();
+        $this->assertSame(3, $order->fresh()->status);
+        $this->assertSame(250, DB::table('v2_user')->value('balance'));
+        $reset = $this->saveOrder(['period' => 'reset_price', 'plan_id' => 1]);
+        $this->assertSame([4, 200, 0], [$reset->type, $reset->balance_amount, $reset->total_amount]);
+        $this->assertSame(50, DB::table('v2_user')->value('balance'));
+        $this->assertSame(2, Order::count());
+    }
+
+    public function test_deposit_receipt_credits_wallet_only_once(): void
+    {
+        $fields = ['period' => 'deposit', 'plan_id' => 0];
+        $this->postJson('/_test/save', $this->buyer + $fields + ['deposit_amount' => 0])->assertStatus(500);
+        $order = $this->saveOrder($fields + ['deposit_amount' => 525]);
+        $this->assertSame([9, 0, 525], [$order->type, $order->plan_id, $order->total_amount]);
+        $this->assertSame(0, DB::table('v2_user')->value('balance'));
+        $this->assertTrue((new OrderService($order))->paid('simulated-receipt'));
+        $pending = $order->fresh();
+        (new OrderService($pending))->open();
+        (new OrderService($pending))->open();
+        $this->assertSame(3, $order->fresh()->status);
+        $this->assertSame(525, DB::table('v2_user')->value('balance'));
+        $this->assertSame(1, Order::count());
+        Queue::assertPushed(OrderHandleJob::class, 1);
+    }
+}

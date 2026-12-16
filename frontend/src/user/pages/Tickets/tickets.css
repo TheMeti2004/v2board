@@ -1,0 +1,27 @@
+.user-tickets .block-header { flex-wrap: wrap; row-gap: .5rem }
+.user-tickets .block-options { padding-inline: 1.25rem 0 }
+.user-tickets .ant-table-scroll table {
+  --ticket-table-width: 900px;
+  width: var(--ticket-table-width);
+  text-align: start;
+}
+.user-tickets .ant-table-thead > tr > th { text-align: start }
+.user-tickets .ant-table tr > :last-child {
+  position: sticky;
+  inset-inline-end: 0;
+  background-color: inherit;
+  text-align: end;
+}
+.user-tickets .ant-table td { white-space: nowrap }
+.user-tickets .ant-table td:nth-child(2) { white-space: normal; overflow-wrap: anywhere }
+.user-tickets .ant-table-placeholder,
+.user-tickets .ant-empty-normal { color: inherit }
+.user-tickets :focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
+.user-tickets .ant-table-body:focus-visible { outline-offset: -2px }
+.user-tickets .ant-modal { text-align: start; overflow-wrap: anywhere }
+.user-tickets .ant-modal-title { padding-inline-end: 2rem }
+.user-tickets .ant-modal-footer button + button { margin-inline: .5rem 0 }
+[dir=rtl] .user-tickets .ant-input::placeholder { text-align: right; direction: rtl }
+@media (prefers-reduced-motion: reduce) {
+  .user-tickets .ant-badge-status-processing::after { animation: none }
+}

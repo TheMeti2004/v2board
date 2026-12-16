@@ -7,6 +7,13 @@ import { readSubscription } from '../src/user/pages/Dashboard/model'
 describe('customer preview',() => {
   it('accepts known redirects and never leaves the application',() => {
     expect(destination('/order/1200')).toBe('/order/1200')
+    expect(destination('/order/E2E-1')).toBe('/order/E2E-1')
+    expect(destination('knowledge?id=18')).toBe('/knowledge?id=18')
+    expect(destination('knowledge?id=18&token=x')).toBe('/dashboard')
+    expect(destination('plan/0')).toBe('/dashboard')
+    expect(destination('plan/42?period=onetime_price')).toBe('/plan/42?period=onetime_price')
+    expect(destination('plan/42?period=onetime_price&amount=0')).toBe('/dashboard')
+    expect(destination('ticket/abc')).toBe('/dashboard')
     expect(destination('profile')).toBe('/profile')
     expect(destination('/traffic/')).toBe('/traffic')
     expect(destination('traffic/?tab=month')).toBe('/traffic?tab=month')

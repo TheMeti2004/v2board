@@ -32,6 +32,14 @@ const routes = [
   ['U06','/profile','input[type=password]',''],
   ['U07','/node','.alert-dark',''],
   ['U08','/traffic','.ant-table-placeholder',''],
+  ['U09','/plan','.block-header.plan','Demo Premium'],
+  ['U10','/plan/2','.v2board-select','10.00'],
+  ['U11','/order','tbody td','E2E-COMPLETE-001'],
+  ['U12','/order/E2E-COMPLETE-001','.v2board-order-info','E2E-COMPLETE-001'],
+  ['U13','/invite','.display-4','0.00'],
+  ['U14','/knowledge','.v2board-knowledge-search-bar',''],
+  ['U15','/ticket','tbody td','Demo ticket'],
+  ['U16','/ticket/1','.js-chat-messages','Sample question'],
 ] as const
 
 // Playwright routing turns off the HTTP cache. The test proxy enforces same-origin CSP.
@@ -65,7 +73,7 @@ for (const [id, route, target, content] of routes) {
             if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents++
           })
           if (user) {
-            if (id >= 'U05') await customer(request,page)
+            if (id >= 'U05') await customer(request,page,id >= 'U09' ? 2 : 1)
           } else if (id !== 'A02' && id !== 'A03') await signIn(request, page)
           for (const cache of ['cold','warm']) {
             if (cache === 'warm') await page.goto('about:blank')

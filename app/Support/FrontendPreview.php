@@ -4,14 +4,15 @@ namespace App\Support;
 
 class FrontendPreview
 {
+    public static function requested(string $panel): bool
+    {
+        return in_array($panel, ['admin', 'user'], true) && app()->environment('local', 'testing') &&
+            config('frontend.' . $panel) === 'preview' && request()->query('ui') === 'preview';
+    }
+
     public static function assets(string $panel): ?array
     {
-        if (!in_array($panel, ['admin', 'user'], true) || !app()->environment('local', 'testing') ||
-            config('frontend.' . $panel) !== 'preview' ||
-            request()->query('ui') !== 'preview') {
-            return null;
-        }
-
+        if (!self::requested($panel)) return null;
         return self::manifest(public_path('build/v2board'), $panel);
     }
 

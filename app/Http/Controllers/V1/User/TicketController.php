@@ -221,6 +221,17 @@ class TicketController extends Controller
     }
 
     private function sendNotify(Ticket $ticket, string $message, $userid = null)
+    {
+        if (!config('v2board.telegram_bot_enable', 0)) return;
+        // The ticket or reply has already been saved. A failed notification must not invite a replay.
+        try {
+            $this->notifyTelegram($ticket, $message, $userid);
+        } catch (\Throwable $error) {
+            logger()->warning('Ticket notification failed', ['ticket_id' => $ticket->id, 'exception' => get_class($error)]);
+        }
+    }
+
+    private function notifyTelegram(Ticket $ticket, string $message, $userid)
 	{
 		$telegramService = new TelegramService();
 		if (!empty($userid)) {

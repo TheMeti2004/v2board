@@ -1,0 +1,50 @@
+.user-orders .ant-table-scroll table {
+  --order-table-width: 900px;
+  width: var(--order-table-width);
+  text-align: start;
+}
+.user-orders .ant-table-thead > tr > th { text-align: start }
+.user-orders .ant-table tr > :nth-child(3),
+.user-orders .ant-table tr > :last-child { text-align: end }
+.user-orders .ant-table tr > :last-child {
+  position: sticky;
+  inset-inline-end: 0;
+  background-color: inherit;
+}
+.user-orders .ant-table td { white-space: nowrap }
+.user-orders .ant-table td:first-child { white-space: normal; overflow-wrap: anywhere }
+.user-orders .ant-empty-description { color: var(--gray-dark, #343a40) }
+.user-orders :focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px }
+.user-orders :is(.ant-table-body, .am-list-item):focus-visible { outline-offset: -2px }
+.user-orders .am-list-item .am-list-line .am-list-content {
+  text-align: start;
+  overflow-wrap: anywhere;
+  padding-inline-end: .5rem;
+}
+.user-orders .am-list-item .am-list-line .am-list-brief { white-space: normal }
+.user-orders .am-list-item .am-list-line .am-list-extra {
+  text-align: end;
+  flex-basis: auto;
+  max-width: 50%;
+  overflow-wrap: anywhere;
+}
+.user-orders .am-list-item .am-list-arrow { flex-shrink: 0 }
+[dir=rtl] .user-orders .am-list-item {
+  --order-list-inset: 15px;
+  padding-inline: var(--order-list-inset) 0;
+}
+[dir=rtl] .user-orders .am-list-line { padding-inline: 0 var(--order-list-inset) }
+[dir=rtl] .user-orders .am-list-line .am-list-arrow { margin-inline: .5rem 0; transform: scaleX(-1) }
+.user-orders .ant-modal-confirm {
+  --order-confirm-width: 416px;
+  width: var(--order-confirm-width);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.user-orders .ant-modal-confirm-btns { display: flex; flex-wrap: wrap; row-gap: .5rem }
+.user-orders .ant-modal-confirm-btns button { white-space: normal; height: auto; min-height: 2rem }
+[dir=rtl] .user-orders .ant-modal-confirm-body > .anticon { float: right; margin-inline: 0 1rem }
+[dir=rtl] .user-orders .ant-modal-confirm-content { margin: .5rem 2.375rem 0 0 }
+@media (prefers-reduced-motion: reduce) {
+  .user-orders .ant-badge-status-processing::after { animation: none }
+}

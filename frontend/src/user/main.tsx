@@ -9,7 +9,7 @@ import { Entry } from './pages/Entry'
 import { ForgetPassword } from './pages/ForgetPassword'
 import { Login } from './pages/Login'
 import { Register } from './pages/Register'
-import { hasSession, loginTarget } from './session'
+import { clearPendingActions, hasSession, loginTarget } from './session'
 import { customerPage } from './routes'
 import './user.css'
 
@@ -35,8 +35,10 @@ function PrivatePage({path}: {path:string}) {
   if (error) return <div role="alert" className="alert alert-danger">{error}
     <button className="btn btn-link" onClick={() => location.reload()}>{t('retry')}</button></div>
   if (!account) return <div role="status" className="spinner-grow text-primary m-4"><span className="sr-only">{t('loading')}</span></div>
+  const page = customerPage(path)
+  // The ticket conversation uses the full viewport, including its own header.
   return <AccountContext.Provider value={account}>
-    <UserLayout path={path}>{customerPage(path)}</UserLayout>
+    {path.startsWith('/ticket/') ? page : <UserLayout path={path}>{page}</UserLayout>}
   </AccountContext.Provider>
 }
 
@@ -73,7 +75,7 @@ export function mount() {
   window.addEventListener('storage',event => {
     if (event.storageArea !== localStorage || (event.key && event.key !== 'authorization')) return
     clear()
-    sessionStorage.removeItem('v2board:profile:pending-deposit')
+    clearPendingActions()
     navigate()
   })
   window.addEventListener('pageshow', event => { if (event.persisted) { clear(); navigate() } })

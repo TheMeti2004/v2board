@@ -20,6 +20,11 @@ export function get<T>(path: string, signal: AbortSignal) {
   return request<T>(path, signal)
 }
 
+// Paginated reads (such as commission history) include a total alongside data.
+export function getEnvelope<T>(path: string, signal: AbortSignal) {
+  return request<T>(path, signal, undefined, true)
+}
+
 export function post<T>(path: string, body: object, signal: AbortSignal) {
   return request<T>(path, signal, body)
 }

@@ -1,0 +1,14 @@
+.user-order-detail .order-icon { max-width: 33%; max-height: 2rem }
+.user-order-detail .order-credit > div {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-top: 1rem;
+}
+.user-order-detail .v2board-order-info > div > span { min-width: 0 }
+.user-order-detail .StripeElement--focus { outline: 2px solid currentColor; outline-offset: 2px }
+.user-order-detail .v2board-payment-qrcode { text-align: center }
+[dir=rtl] .user-order-detail .block-options { padding-inline: 1.25rem 0 }
+@media (max-width: 575px) {
+  .user-order-detail .v2board-order-info > div { gap: .5rem }
+}

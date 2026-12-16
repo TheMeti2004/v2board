@@ -1,6 +1,9 @@
 <?php
 // This script runs only in an empty test container. It does not import the local .env or cache.
-if (getenv('APP_ENV') !== 'testing' || !is_dir('/settings') || getcwd() !== '/var/www/html') {
+require __DIR__ . '/guard.php';
+$upgrade = $argv[1] === 'backend' && isUpgradeTestStack();
+if (getenv('APP_ENV') !== 'testing' || (!$upgrade && !is_dir('/settings')) || getcwd() !== '/var/www/html'
+    || file_exists('.env') || file_exists('config/v2board.php')) {
     throw new RuntimeException('Run using compose.testing.yaml');
 }
 foreach (['bootstrap/cache', 'config/theme', 'storage/logs', 'storage/framework/views',
@@ -25,8 +28,12 @@ file_put_contents('config/theme/default.php', '<?php return ' . var_export($valu
 if ($argv[1] === 'backend') {
     foreach ([
         'php tests/backend/check.php negative',
-        'CACHE_DRIVER=array QUEUE_CONNECTION=sync php vendor/bin/phpunit --do-not-cache-result --colors=never',
+        'php vendor/bin/phpunit --do-not-cache-result --colors=never' . ($upgrade ? ' --display-all-issues' : ''),
+        'php tests/backend/check.php runtime uncached',
+        'php artisan config:cache',
+        'php tests/backend/check.php runtime cached',
         'php tests/backend/check.php integration',
+        'php artisan config:clear',
         'php tests/backend/check.php compatibility',
     ] as $command) {
         passthru($command, $status);
@@ -41,7 +48,6 @@ if ($argv[1] === 'backend') {
 require 'vendor/autoload.php';
 $app = require 'bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-require __DIR__ . '/guard.php';
 assertTestStack();
 if ($argv[1] === 'worker') {
     pcntl_exec(PHP_BINARY, ['artisan', 'queue:work', 'redis', '--queue=ui_e2e']);

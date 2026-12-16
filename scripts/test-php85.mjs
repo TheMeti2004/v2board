@@ -33,11 +33,12 @@ for (const name of [...new Set([...current.keys(), ...target.keys()])].sort()) {
 }
 console.log('Target lock compared with current runtime', counts)
 compose('build', 'verify')
-try {
-  for (const mode of ['development', 'production']) {
+for (const mode of ['development', 'production']) {
+  try {
     console.log('Clean install:', mode)
     compose('run', '--rm', '-T', 'verify', mode)
+  } finally {
+    // The development checks seed MySQL and start Horizon. Give no-dev fresh services.
+    compose('down', '--timeout', '5', '--volumes')
   }
-} finally {
-  compose('down', '--timeout', '5', '--volumes')
 }

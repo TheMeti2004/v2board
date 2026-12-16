@@ -11,6 +11,7 @@ x-test-app: &test-app
     - ./artisan:/var/www/html/artisan:ro
     - ./routes:/var/www/html/routes:ro
     - ./library:/var/www/html/library:ro
+    - ./database/migrations:/var/www/html/database/migrations:ro
     - ./resources:/var/www/html/resources:ro
     - ./tests:/var/www/html/tests:ro
     - ./phpunit.xml:/var/www/html/phpunit.xml:ro

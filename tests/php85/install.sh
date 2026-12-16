@@ -43,8 +43,13 @@ php tests/php85/application.php
 SCRIPT_FILENAME="$PWD/tests/php85/application.php" REQUEST_METHOD=GET SCRIPT_NAME=/application.php \
     cgi-fcgi -bind -connect 127.0.0.1:9000 > /tmp/health-response
 grep -q '^v2board-health-ok' /tmp/health-response || { cat /tmp/health-response; exit 1; }
-php tests/backend/check.php compatibility
 if [ "$UPGRADE_MODE" = development ]; then
-    mkdir -p config/theme
-    vendor/bin/phpunit --do-not-cache-result --colors=never --display-all-issues
+    # Same fixtures and PHP checks as the current runtime, with private test services.
+    export APP_URL=http://127.0.0.1:18080 REDIS_QUEUE=ui_e2e REDIS_PREFIX=v2board_upgrade_
+    export CACHE_DRIVER=redis
+    export E2E_RUN="$(php -r 'echo bin2hex(random_bytes(10));')"
+    export E2E_PASSWORD="$(php -r 'echo bin2hex(random_bytes(24));')"
+    php tests/e2e/start.php backend
+else
+    php tests/backend/check.php compatibility
 fi

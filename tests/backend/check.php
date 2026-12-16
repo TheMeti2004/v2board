@@ -5,6 +5,7 @@ $checks = [
     'integration' => __DIR__ . '/integration.php',
     'negative' => __DIR__ . '/../e2e/negative.php',
     'production' => __DIR__ . '/production.php',
+    'runtime' => __DIR__ . '/runtime.php',
 ];
 $check = $checks[$argv[1]];
 array_splice($argv, 1, 1);

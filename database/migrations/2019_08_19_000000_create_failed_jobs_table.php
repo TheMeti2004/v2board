@@ -13,6 +13,14 @@ class CreateFailedJobsTable extends Migration
      */
     public function up()
     {
+        // Both SQL installers already create this table without a migration entry.
+        if (Schema::hasTable('failed_jobs')) {
+            if (!Schema::hasColumns('failed_jobs', ['id', 'connection', 'queue', 'payload', 'exception', 'failed_at'])) {
+                throw new RuntimeException('Existing failed_jobs table does not match the database queue driver.');
+            }
+            return;
+        }
+
         Schema::create('failed_jobs', function (Blueprint $table) {
             $table->bigIncrements('id');
             $table->text('connection');
@@ -30,6 +38,6 @@ class CreateFailedJobsTable extends Migration
      */
     public function down()
     {
-        Schema::dropIfExists('failed_jobs');
+        // The SQL installer and older workers share this table. Keep their failure history on rollback.
     }
 }

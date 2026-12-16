@@ -104,6 +104,26 @@ class PanelAccessTest extends TestCase
         $this->assertSame([], $unexpected);
     }
 
+    public function test_framework_provider_uses_the_panel_model_without_granting_panel_access(): void
+    {
+        $guard = $this->app['auth']->guard('web');
+        $provider = $guard->getProvider();
+        $this->assertInstanceOf(\Illuminate\Contracts\Auth\UserProvider::class, $provider);
+        $user = $provider->retrieveById(3);
+        $this->assertInstanceOf(User::class, $user);
+        $this->assertInstanceOf(\Illuminate\Contracts\Auth\Authenticatable::class, $user);
+        $this->assertSame(3, $user->getAuthIdentifier());
+        $user->password = 'fixture-hash';
+        $this->assertSame('fixture-hash', $user->getAuthPassword());
+        $this->assertSame('', $user->getRememberTokenName());
+        $user->setRememberToken('unused');
+        $this->assertArrayNotHasKey('remember_token', $user->getAttributes());
+        $guard->setUser($user);
+        $this->getJson('/api/v1/user/checkLogin')->assertForbidden();
+        $this->getJson($this->admin . 'fetch')->assertForbidden();
+        $this->getJson('/monitor/api/masters')->assertForbidden();
+    }
+
     /** @dataProvider roles */
     #[DataProvider('roles')]
     public function test_personal_orders_are_owner_scoped($id, $user, $staff, $admin): void

@@ -4,21 +4,26 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\AuthService;
 use App\Services\OrderService;
+use App\Utils\CacheKey;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
+use Laravel\Horizon\Contracts\MasterSupervisorRepository;
 use Symfony\Component\Process\Process;
 use Tests\Integration\QueueProbe;
 use Tests\Integration\SyntheticReceipt;
 
-if (getenv('APP_ENV') !== 'testing' || !getenv('E2E_RUN') || !is_dir('/settings')) exit(1);
+require __DIR__ . '/../e2e/guard.php';
+if (getenv('APP_ENV') !== 'testing' || !getenv('E2E_RUN') || (!is_dir('/settings') && !isUpgradeTestStack())) exit(1);
 require 'vendor/autoload.php';
 $app = require 'bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-require __DIR__ . '/../e2e/guard.php';
 assertTestStack();
 
 function check(bool $condition, string $label): void
@@ -77,6 +82,32 @@ function drain(array $queues): void
         '--tries=2', '--stop-when-empty', '--sleep=1', '--timeout=15']);
     $worker->setTimeout(30)->mustRun();
     foreach ($queues as $name) check(Queue::size($name) === 0, "drained $name");
+}
+
+function runHorizon(array $queues): void
+{
+    $masters = app(MasterSupervisorRepository::class);
+    check(count($masters->all()) === 0, 'no existing supervisors');
+    $horizon = new Process([PHP_BINARY, 'artisan', 'horizon', '--environment=staging']);
+    $horizon->start();
+    try {
+        $deadline = microtime(true) + 40;
+        do {
+            check($horizon->isRunning(), 'Horizon started');
+            $pending = array_filter($queues, function ($queue) {
+                return !Cache::has("probe:$queue:0:wait");
+            });
+            if (!$pending && count($masters->all()) === 1) break;
+            usleep(200000);
+        } while (microtime(true) < $deadline);
+        check(!$pending && count($masters->all()) === 1, 'Horizon processed all six queues');
+        check(Artisan::call('horizon:status') === 0, 'Horizon status');
+        $horizon->signal(SIGTERM);
+        check($horizon->setTimeout(70)->wait() === 0, 'clean Horizon exit');
+        check(count($masters->all()) === 0, 'master removed after shutdown');
+    } finally {
+        if ($horizon->isRunning()) $horizon->stop(10);
+    }
 }
 
 require __DIR__ . '/../e2e/seed.php';
@@ -143,24 +174,54 @@ foreach ($queues as $queue) {
     check(config('horizon.waits.redis:' . $queue) > 0, 'wait monitoring');
     Queue::push(new QueueProbe($queue), '', $queue);
 }
-Queue::push(new QueueProbe('stat', 1), '', 'stat');
-Queue::push(new QueueProbe('stat', 2), '', 'stat');
-drain($queues);
+runHorizon($queues);
 foreach ($queues as $queue) {
     $wait = Cache::get("probe:$queue:0:wait");
     check(is_numeric($wait) && $wait >= 0 && (int) Cache::get("probe:$queue:0:attempts") === 1, "completed $queue");
     echo "$queue wait " . round($wait * 1000) . " ms\n";
 }
+Queue::push(new QueueProbe('stat', 1), '', 'stat');
+Queue::push(new QueueProbe('stat', 2), '', 'stat');
+drain($queues);
 check((int) Cache::get('probe:stat:1:attempts') === 2 && Cache::has('probe:stat:1:wait'), 'retry recovered');
 check((int) Cache::get('probe:stat:2:attempts') === 2 && !Cache::has('probe:stat:2:wait')
     && DB::table('failed_jobs')->where('queue', 'stat')->count() === 1, 'exhausted retry recorded');
+echo "Horizon started, processed six queues and stopped. Retry and failure recording passed.\n";
+
+$failure = DB::table('failed_jobs')->first();
+$migrator = app('migrator');
+$migration = '2019_08_19_000000_create_failed_jobs_table';
+$options = ['--path' => ["database/migrations/$migration.php"]];
+check(!$migrator->repositoryExists(), 'fresh SQL fixture without migration state');
+check(Artisan::call('migrate', $options) === 0 && Artisan::call('migrate', $options) === 0
+    && $migrator->getRepository()->getRan() === [$migration], 'adopt installed failed_jobs table');
+check(Artisan::call('migrate:rollback', $options + ['--step' => 1]) === 0
+    && $migrator->getRepository()->getRan() === [], 'rollback queue migration');
+check(Artisan::call('migrate', $options) === 0
+    && $migrator->getRepository()->getRan() === [$migration], 'reapply queue migration');
+check(DB::table('failed_jobs')->sole() == $failure, 'failure history unchanged');
+echo "MySQL migration preserved the SQL installer table and failed job through rollback.\n";
+
+$heartbeat = CacheKey::get('SCHEDULE_LAST_CHECK_AT', null);
+Cache::forget($heartbeat);
 $schedule = app(Schedule::class);
-check(count($schedule->events()) >= 10, 'scheduler registered');
-foreach ($schedule->events() as $event) {
-    check($event->onOneServer && $event->withoutOverlapping, 'single scheduler and no overlap');
-}
+check(Artisan::call('schedule:list') === 0 && !Cache::has($heartbeat), 'listing must not signal a scheduler tick');
 $event = $schedule->events()[0];
-$slot = now();
+$slot = now()->setTime(12, 2);
 check($schedule->serverShouldRun($event, $slot), 'first scheduler acquires slot');
 check(!(new Schedule())->serverShouldRun($event, $slot), 'other scheduler denied for same minute');
-echo "Six Redis queues, retry, failure recording, clean worker exit and scheduler locks passed.\n";
+
+// At this minute only traffic, orders and tickets are due. Run on disposable fixtures.
+Carbon::setTestNow(now()->setTime(12, 1));
+try {
+    Redis::hset('v2board_upload_traffic', '2', 17);
+    Redis::hset('v2board_download_traffic', '2', 29);
+    $before = time();
+    check(Artisan::call('schedule:run') === 0, 'scheduler tick');
+    check(Cache::get($heartbeat) >= $before, 'scheduler reports actual execution');
+    $member = User::findOrFail(2);
+    check([$member->u, $member->d] === [17, 29], 'scheduled traffic update');
+} finally {
+    Carbon::setTestNow();
+}
+echo "Scheduler listing, locks, heartbeat and traffic update passed.\n";

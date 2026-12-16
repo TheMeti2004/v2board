@@ -6,6 +6,7 @@
 - The [new local installation](../docker/README.fa.md#fresh) requires explicit initialization. Existing installations must [identify the P8 runtime](../docker/README.fa.md#transition) before switching. Both P8 layouts share a Git revision and have separate dependency and image records.
 - The fresh installer checks for an empty database and creates one administrator. The P8-to-P9 upgrade preserves the schema. Historical SQL replay is disabled.
 - The P8 runtime files live in the [pinned recovery version](p9-baseline.md). Session, Redis and queued job compatibility checks remain part of the backend suite.
+- Activation now checks worker access through parent directories and requires a separate compiled view directory for each release. The Linux rehearsal switches to a verified standby PHP-FPM master while old requests drain. The local preview guide builds configuration as the web worker.
 
 ## Panels and release tooling
 

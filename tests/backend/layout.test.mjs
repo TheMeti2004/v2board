@@ -5,6 +5,11 @@ import { existsSync, readFileSync } from 'node:fs'
 const root = new URL('../../', import.meta.url)
 const read = file => readFileSync(new URL(file, root), 'utf8')
 
+test('the preview guide caches configuration as the local PHP worker', () => {
+  const commands = read('frontend/README.fa.md').split(/\r?\n/).filter(line => line.endsWith('artisan config:cache'))
+  assert.deepEqual(commands, ['docker compose exec -T --user www-data app php artisan config:cache'])
+})
+
 test('daily and clean installs share the root runtime files', () => {
   const clean = read('tests/php85/compose.yaml')
   assert.match(clean, /^    build: \.\.\/\.\.\/docker\s*$/m)

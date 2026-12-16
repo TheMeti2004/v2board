@@ -90,28 +90,50 @@ function checkDependencies(string $dir, string $revision, string $profile): void
         && $version === ltrim($actual['laravel/framework']['version'], 'v'), 'Unexpected Laravel version');
 }
 
-function checkReleaseAccess(string $dir, string $shared): void
+function checkWorkerMode(string $path, array $user, int $needed): void
+{
+    $stat = stat($path);
+    checkRelease((bool) $stat, "Missing runtime path: $path");
+    $group = posix_getgrgid($stat['gid']);
+    $member = $stat['gid'] === $user['gid'] || in_array($user['name'], $group['members'] ?? [], true);
+    $shift = $stat['uid'] === $user['uid'] ? 6 : ($member ? 3 : 0);
+    checkRelease((($stat['mode'] >> $shift) & $needed) === $needed, "Missing PHP-FPM access: $path");
+}
+
+function checkReleaseAccess(string $dir, string $shared, array $config): void
 {
     $user = posix_getpwnam(getenv('V2BOARD_WEB_USER') ?: 'www-data');
     checkRelease($user && $user['uid'] !== 0, 'Specify an unprivileged PHP-FPM user');
     checkRelease((fileperms("$shared/.env") & 0007) === 0, 'Shared environment must be private');
+    $views = "$dir/bootstrap/cache/views";
+    checkRelease(($config['view']['compiled'] ?? null) === $views && realpath($views) === $views,
+        'Expected this release to use its own compiled views directory');
+    $theme = $config['v2board']['frontend_theme'] ?? 'default';
     $paths = [
+        $views => 7, "$dir/public/index.php" => 4, "$dir/vendor/autoload.php" => 4,
+        "$dir/bootstrap/app.php" => 4, "$dir/bootstrap/cache/frontend.sha256" => 4,
+        "$dir/config" => 5, "$dir/config/theme" => 5,
         "$dir/bootstrap/cache" => 7, "$dir/bootstrap/cache/config.php" => 4,
         "$shared/.env" => 4, "$shared/config/v2board.php" => 6,
         "$shared/storage/logs" => 7, "$shared/storage/framework/cache" => 7,
-        "$shared/storage/framework/sessions" => 7, "$shared/storage/framework/views" => 7,
+        "$shared/storage/framework/sessions" => 7, "$dir/public/theme/$theme/dashboard.blade.php" => 4,
     ];
     foreach (glob("$dir/bootstrap/cache/*.php") as $path) $paths[$path] = 4;
     foreach (glob("$shared/config/theme/*.php") as $path) $paths[$path] = 6;
-    if (getenv('VIEW_COMPILED_PATH')) $paths[getenv('VIEW_COMPILED_PATH')] = 7;
+    $checked = [];
     foreach ($paths as $path => $needed) {
-        checkRelease($needed === 7 ? is_dir($path) : is_file($path), "Missing runtime path: $path");
-        $stat = stat($path);
-        checkRelease($stat && !($stat['mode'] & 0002), "Unsafe permissions: $path");
-        $group = posix_getgrgid($stat['gid']);
-        $member = $stat['gid'] === $user['gid'] || in_array($user['name'], $group['members'] ?? [], true);
-        $shift = $stat['uid'] === $user['uid'] ? 6 : ($member ? 3 : 0);
-        checkRelease((($stat['mode'] >> $shift) & $needed) === $needed, "Missing PHP-FPM access: $path");
+        checkRelease(($needed & 1) ? is_dir($path) : is_file($path), "Missing runtime path: $path");
+        checkRelease(!(fileperms($path) & 0002), "Unsafe permissions: $path");
+        checkWorkerMode($path, $user, $needed);
+        // Check both sides of links, including shared settings and custom themes.
+        foreach ([$path, realpath($path)] as $location) {
+            $parent = dirname($location);
+            while (!isset($checked[$parent])) {
+                checkWorkerMode($parent, $user, 1);
+                $checked[$parent] = true;
+                $parent = dirname($parent);
+            }
+        }
     }
 }
 
@@ -176,6 +198,9 @@ function activateRelease(string $dir, string $revision, string $pin): void
     checkRelease(is_link($current) || !file_exists($current), 'Never replace a live directory');
     checkRelease(realpath($current) !== $dir, 'Release already active');
     checkRelease(realpath("$dir/bootstrap/cache") === "$dir/bootstrap/cache", 'Use a per-release cache');
+    $views = "$dir/bootstrap/cache/views";
+    checkRelease(getenv('VIEW_COMPILED_PATH') === $views && is_dir($views) && realpath($views) === $views,
+        'Expected this release to have VIEW_COMPILED_PATH set to ' . $views);
     linkState($dir, "$site/shared");
     if (is_link($current)) keepOpenTabs($current, $dir);
     checkRelease(chdir($dir), 'Cannot enter staged release');
@@ -189,7 +214,7 @@ function activateRelease(string $dir, string $revision, string $pin): void
         'Missing application key or active theme');
     verifyRelease($dir, $revision, $pin);
     checkRelease(file_put_contents("$dir/bootstrap/cache/frontend.sha256", $pin) === 64, 'Cannot pin frontend');
-    checkReleaseAccess($dir, "$site/shared");
+    checkReleaseAccess($dir, "$site/shared", $config);
     $next = "$site/.current-" . bin2hex(random_bytes(6));
     checkRelease(symlink($dir, $next) && rename($next, $current), 'Cannot switch current release');
 }

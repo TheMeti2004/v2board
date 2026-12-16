@@ -1,10 +1,8 @@
-upstream previous_php { server test-web:9000; }
-upstream candidate_php { server test-next:9000; }
-
-# Resolve current once per request. Never pass a request to the other PHP version.
 map_hash_bucket_size 128;
+# Each Nginx generation pins the document root and both upstreams together.
+include /tmp/v2board-live.conf;
 map $http_x_trial_cohort $trial_path {
-    default current;
+    default $live_root;
     include /tmp/v2board-cohorts-*.inc;
 }
 map $realpath_root $pool {
@@ -15,6 +13,10 @@ map $realpath_root $pool {
 
 server {
     listen 80;
+    # Chrome preconnects may send no headers. Expire these before the 15s drain
+    # deadline on this loopback gateway, without interrupting upstream work.
+    client_header_timeout 3s;
+    fastcgi_next_upstream off;
     root /site/$trial_path/public;
     add_header X-Trial-Pool $pool always;
     add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; form-action 'self'; base-uri 'self'" always;

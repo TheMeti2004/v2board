@@ -55,9 +55,11 @@ USER_UI=preview
 ```
 
 ```powershell
-docker compose exec -T app php artisan config:cache
+docker compose exec -T --user www-data app php artisan config:cache
 docker compose restart app horizon scheduler
 ```
+
+کش تنظیمات را با کاربر اجرای PHP یعنی `www-data` بسازید. اجرای این دستور با کاربر پیش‌فرض کانتینر فایل را به نام `root` می‌سازد و در شروع بعدی هر سه سرویس متوقف می‌شوند.
 
 در نشانی مدیریت نصب محلی، `#/dashboard` را به `?ui=preview#/dashboard` تغییر دهید. اگر نشست معتبر ندارید، با حساب مدیر وارد شوید. برای مقایسهٔ همان صفحه با پنل قبلی از `?ui=legacy#/dashboard` استفاده کنید. اگر از قبل پارامتر دیگری پیش از `#` وجود دارد از `&ui=preview` استفاده کنید. برای بازگشت سریع از پیکان بالای جدول یا `?ui=legacy#/plan` استفاده کنید. برای خاموش کردن کامل پیش‌نمایش، `ADMIN_UI=legacy` را تنظیم کنید و دستور کش تنظیمات را دوباره اجرا کنید.
 

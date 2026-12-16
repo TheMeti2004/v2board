@@ -1,6 +1,6 @@
 # Build, stage and roll back a release
 
-This runbook targets Linux with a local filesystem supporting atomic rename and symlinks. The root lock targets Laravel 13. The tested setup uses PHP 8.5.x, Composer 2, MySQL 8.4 and Redis 7. The Composer constraint `^8.5` also permits later minor versions of PHP 8. Use 8.5 for CLI, FPM and workers until each newer version has passed the same checks. See [the image recipe](../docker/Dockerfile) and [the extension checks](../tests/php85/runtime.php). PDO SQLite is required for development tests. The web root is `$SITE/current/public`. Use a separate deployment account and a trusted copy of the verifier. Keep packages and the shared directory outside the web root.
+This runbook targets Linux with a local filesystem supporting atomic rename and symlinks. The root lock targets Laravel 13. The tested setup uses PHP 8.5.x, Composer 2, MySQL 8.4 and Redis 7. The Composer constraint `^8.5` also permits later minor versions of PHP 8. Use 8.5 for CLI, FPM and workers until each newer version has passed the same checks. See [the image recipe](../docker/Dockerfile) and [the extension checks](../tests/php85/runtime.php). PDO SQLite is required for development tests. Serve the resolved `public` directory of the selected release. Use a separate deployment account and a trusted copy of the verifier. Keep packages and the shared directory outside the web root.
 
 The two panels still default to `legacy`. Preparing a candidate, changing a panel setting, publishing a release and deleting the fallback are separate decisions. Review [the outstanding asset and dependency items](assets.md) first. Do not run `init.sh` or the upstream updater on an existing installation. This release procedure makes no schema changes.
 
@@ -112,23 +112,49 @@ Finish the shared environment before activation. Set production mode, disable de
 
 For an existing installation, reuse the verified shared state. Skip all first-install commands, key generation, seeders and SQL imports. `sh update.sh "$STAGE" "$REV" "$PIN"` delegates to the release activator below. Use a trusted copy of the wrapper and its verifier. The historical Artisan command `v2board:update` now exits unsuccessfully before doing any work. The cumulative `database/update.sql` remains historical reference material. An older incompatible schema needs a separately reviewed migration and restore rehearsal.
 
+Use the absolute, physical staging directory. Set `V2BOARD_WEB_USER` to the unprivileged PHP-FPM user if it differs from `www-data`. Grant the deployment and worker accounts traversal of all parent directories and read access to code. Make shared storage, site and theme settings, `bootstrap/cache` and the private views directory writable by the worker. Initialize installed theme settings as PHP files returning an empty array. Keep the shared environment private, for example mode `0640` with the worker group. Remove world write bits and check the modes of generated PHP files after a restrictive installer umask. The verifier checks ordinary Unix mode bits. Also verify access as the actual service account if using ACLs or additional host restrictions.
+
+```sh
+export VIEW_COMPILED_PATH="$STAGE/bootstrap/cache/views"
+mkdir -p "$VIEW_COMPILED_PATH"
+```
+
+Grant the worker access as above before continuing. Set the same absolute `VIEW_COMPILED_PATH` in the matching PHP-FPM pool and background processes. Each release needs a separate real directory. Check it again in the generated Laravel configuration before admitting traffic.
+
+### Switch PHP without interrupting requests
+
+1. Keep the current gateway generation pinned to the **physical** old public directory and its healthy PHP-FPM socket. Pause writes, drain jobs and stop old writers. Keep the old web pool running. On a first installation keep the site private.
+2. Run the activation command below. It checks the staged configuration and access before renaming the `current` symlink under a site lock. An existing gateway pinned to the old directory continues serving it.
+3. Start or refresh a separate, inactive PHP-FPM master with its own socket and matching PHP version. Check the actual FastCGI process against the selected physical path, cached configuration, MySQL and Redis. If these checks fail, keep the previous gateway and restore the previous release selection before restarting writers.
+4. Validate the gateway configuration and gracefully switch the public directory and socket together. Keep the previous PHP master available until every old gateway worker has drained. Allow time for active requests and idle browser connections waiting for initial headers. If drain times out, stop and investigate before reusing either socket. Avoid sending a reload signal to a live PHP master or automatically replaying writes.
+5. Check health and the served UI through the gateway. Start the selected Horizon and scheduler once, then reopen writes. Retain the previous code, settings, hashes and packages. If only one master is available, put the gateway in maintenance mode and drain all connections before restarting PHP.
+
 ```sh
 php "$TOOL" activate "$STAGE" "$REV" "$PIN"
 ```
 
-Before activation set `V2BOARD_WEB_USER` to the unprivileged PHP-FPM user if it differs from `www-data`. Grant read access to the shared `.env` only to its owner and the worker group, for example with mode `0640`. Give the worker read access to the shared environment, write access to shared settings and storage, and its own writable `bootstrap/cache` including a release-specific `views` directory. Initialize missing installed theme settings as PHP files returning an empty array, writable by the worker. Remove world write bits from extracted files. If the installer ran with a restrictive umask, grant the PHP-FPM group read access to the generated PHP files in `bootstrap/cache` before activation. Set `VIEW_COMPILED_PATH` to the absolute views directory for each release when building its config. Keep web and CLI settings aligned.
+Repeat the standby and drain procedure for configuration changes and rollback. The [test gateway](../tests/release/switch.sh) illustrates the order in an isolated Docker project. Adapt process supervision and socket names to the host.
 
-The command takes a site lock, verifies the files, links shared state, retains old hashed assets for open tabs, refreshes the staged Laravel configuration and verifies the files again. A single rename switches the `current` symlink. Serve only the public directory, resolve the real path for PHP-FPM, and reload PHP and long-running workers using the site's process manager. Check scheduler and Horizon too. Keep the previous directory, hashes and packages.
+Test health at `/api/v1/health`, authentication for each role, an admin plan deep link, customer orders and the active theme. First set `ADMIN_UI=new` alone in the shared environment and rebuild configuration for the physical active release.
 
-Test health at `/api/v1/health`, authentication for each role, an admin plan deep link, customer orders and the active theme. First set `ADMIN_UI=new` alone in the shared environment and run `php "$SITE/current/artisan" config:cache`. Verify the filtered user count in a bulk confirmation and cancel it before enabling `USER_UI=new` the same way. Reload workers after each switch. The new mode requires an activated package. Local and testing environments may also use `preview` with `?ui=preview` before the hash. An explicit `?ui=legacy` forces the old entry. Custom themes use their own template.
+```sh
+ACTIVE=$(readlink -f "$SITE/current")
+export VIEW_COMPILED_PATH="$ACTIVE/bootstrap/cache/views"
+CACHE="$ACTIVE/bootstrap/cache"
+APP_CONFIG_CACHE="$CACHE/config.next.php" php "$ACTIVE/artisan" config:cache
+mv "$CACHE/config.next.php" "$CACHE/config.php"
+```
+
+Run the cache commands as the worker account with a single writer and stop on error. The same-directory rename keeps a complete cache available while older requests finish. Verify the filtered user count in a bulk confirmation and cancel it before enabling `USER_UI=new` the same way. Apply the same gateway handoff after each switch. The new mode requires an activated package. Local and testing environments may also use `preview` with `?ui=preview` before the hash. An explicit `?ui=legacy` forces the old entry. Custom themes use their own template.
 
 Monitor the application log for `Payment received for cancelled order`. Use the recorded order and receipt references to reconcile the payment with the provider. The callback acknowledges the receipt while keeping the cancellation and any wallet refund intact. No automatic gateway refund is issued.
 
-For an isolated UI failure, set just the affected panel to `legacy`, rebuild the configuration cache and reload the PHP web workers and long-running application workers. Check the actual served HTML in a fresh request. The rehearsal reproduced stale UI selection when CLI cache generation succeeded but an existing web worker still served an older OPcache entry. A CLI-only OPcache reset cannot confirm the state of the web workers.
+For an isolated UI failure, set just the affected panel to `legacy`, rebuild the configuration cache and repeat the standby handoff and restart long-running application workers. Check the actual served HTML in a fresh request. The rehearsal reproduced stale UI selection when CLI cache generation succeeded but an existing web worker still served an older OPcache entry. A CLI-only OPcache reset cannot confirm the state of the web workers.
 
 For a wrong build or code mismatch, supply the old revision and its own trusted digest to the same verifier.
 
 ```sh
+export VIEW_COMPILED_PATH="$SITE/releases/$OLD_REV/bootstrap/cache/views"
 php "$TOOL" activate "$SITE/releases/$OLD_REV" "$OLD_REV" "$OLD_PIN"
 ```
 
@@ -140,7 +166,7 @@ Measure recovery through a successful health check, then check login, deep links
 
 For each release set `VIEW_COMPILED_PATH` to its own absolute path before running Artisan. Use the same non-root application account, PHP binary and environment for the web and background processes. For a production environment set `APP_ENV=production`, `APP_DEBUG=false`, `QUEUE_CONNECTION=redis` and `CACHE_DRIVER=redis`. Verify the Redis connection and keep existing key prefixes.
 
-Run one supervised `php artisan horizon` and one `php artisan schedule:work` from the active release. If using cron, run `php artisan schedule:run` every minute instead of starting `schedule:work`. During a switch, pause incoming writes, let jobs finish and stop the old workers and scheduler. Prevent the process manager from restarting them on the old code. After the switch restart PHP-FPM, Horizon and scheduling against the selected release and check them before reopening traffic.
+Run one supervised `php artisan horizon` and one `php artisan schedule:work` from the active release. If using cron, run `php artisan schedule:run` every minute instead of starting `schedule:work`. During a switch, pause incoming writes, let jobs finish and stop the old workers and scheduler. Prevent the process manager from restarting them on the old code. After the gateway handoff start Horizon and scheduling against the selected release and check them before reopening writes.
 
 ```sh
 cd "$SITE/current"
@@ -154,7 +180,7 @@ Check the health endpoint, the scheduler heartbeat, failed jobs, pending orders 
 
 Use a private checkout at the exact candidate commit with complete Git history, including the P8 merge and historical SQL parent. Install the pinned Node version, Chrome, Docker Compose with support for `!override` and `npm --prefix frontend ci`. Reserve loopback port 18080. Load the reviewed P8 images and both P8 archives from [the recovery baseline](p9-baseline.md). Build the candidate image using `docker compose --env-file .env.example -f compose.yaml build app`. The two PHP 8.5 configurations can share the same archive cache when their locks match. Each pool installs into a separate directory and checks its own lock.
 
-Keep the P8 package directory in `P8`, the candidate package directory in `OUT` and the trusted record from step 1 in `RECORD`. Populate `CACHE82` and `CACHE85` with Composer's `files` subdirectory for each production lock. The tests use no external payment or mail delivery. Both PHP pools share a disposable site, database and Redis instance. Keep evidence directories private, new and outside the checkout.
+Keep the P8 package directory in `P8`, the candidate package directory in `OUT` and the trusted record from step 1 in `RECORD`. Populate `CACHE82` and `CACHE85` with Composer's `files` subdirectory for each production lock. The tests use no external payment or mail delivery. Both PHP versions have a serving and standby master. All four share a disposable site, database and Redis instance. Keep evidence directories private, new and outside the checkout.
 
 Choose a new absolute path for `EVIDENCE` and create it with private permissions.
 
@@ -166,6 +192,6 @@ node tests/release/trial.mjs "$P8" "$OUT" "$CACHE82" "$CACHE85" "$RECORD" "$EVID
 node tests/release/trial.mjs "$P8" "$OUT" "$CACHE82" "$CACHE85" "$RECORD" "$EVIDENCE/traffic" all --canary
 ```
 
-The matrix covers the full package and Git export with matching assets for each of three starting points. Use `fresh`, `p8-root` or `p8-php85` in place of the default `all` to repeat one case. Append `matrix package` or `matrix git` to that selection to check just one format. Each fresh case installs the schema and authenticates the generated administrator. Each upgrade starts with existing synthetic records. Before switching, the tests exercise missing files, bad digests, incorrect PHP, insufficient permissions and inconsistent installed metadata. Both PHP pools are checked before serving requests. Each run verifies sessions, orders, a custom theme, a browser tab opened before rollback and the recovery of the candidate.
+The matrix covers the full package and Git export with matching assets for each of three starting points. Use `fresh`, `p8-root` or `p8-php85` in place of the default `all` to repeat one case. Append `matrix package` or `matrix git` to that selection to check just one format. Each fresh case installs the schema and authenticates the generated administrator. Each upgrade starts with existing synthetic records. Before switching, the tests exercise missing files, bad digests, incorrect PHP, insufficient permissions and inconsistent installed metadata. Before each handoff the standby answers real FastCGI probes. Chrome also reads tickets continuously across three switches and fails on interrupted reads. Each run verifies sessions, orders, a custom theme, a browser tab opened before rollback and the recovery of the candidate.
 
 The separate traffic runs route 20 synthetic cohorts through 0%, 5%, 25%, 50% and 100%. The stop drill injects a one-unit discrepancy in a copy of the measured wallet total at 5%. All sessions must return to the original pool and its actual wallet, receipts, pending order and mail count must be preserved. Only the private gateway accepts the cohort header. Never use a client-supplied header for real promotion decisions. This exercise is distinct from changing a Windows Docker installation. Keep the live checkout untouched until its separate transition is approved.

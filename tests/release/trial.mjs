@@ -1,6 +1,8 @@
 // Exercise a package and a clean Git export in temporary Compose projects.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
+import { connect } from 'node:net'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -22,6 +24,11 @@ if (!output || !['all','fresh',...Object.keys(profiles)].includes(source) ||
 const cwd = fileURLToPath(new URL('../..',import.meta.url))
 const input = mkdtempSync(join(tmpdir(),'v2board-trial-'))
 const origin = 'http://127.0.0.1:18080'
+// The controller blocks on Compose while old Nginx workers drain. Never reuse
+// one of its idle sockets across generations. Browser traffic stays untouched.
+const request = (path,opts={}) => fetch(origin+path,{
+  ...opts,headers:{...opts.headers,Connection:'close'},
+})
 const adminPages = [
   ['plan','plan-add'],['login','login-submit'],['','dashboard-commission'],
   ['server/group','group-edit'],['user','user-row-actions'],['order','order-detail'],
@@ -64,8 +71,8 @@ async function trial(method, old, target, install) {
     const ready = async (startup = false) => {
       const attempts = startup ? 90 : 30
       for (let i=0; i<attempts; i++) {
-        const response = await fetch(origin+'/__e2e',{
-          signal:AbortSignal.timeout(2000), redirect:'error', headers:{Connection:'close'},
+        const response = await request('/__e2e',{
+          signal:AbortSignal.timeout(2000), redirect:'error',
         }).catch(error => { if (!startup) throw error })
         if (response && ![502,503,504].includes(response.status)) {
           const status = await response.json()
@@ -86,9 +93,9 @@ async function trial(method, old, target, install) {
     }
     await ready(true)
     const health = async () => {
-      const data = await (await fetch(origin+'/api/v1/health')).json()
+      const data = await (await request('/api/v1/health')).json()
       assert.deepEqual(data.data.checks, {mysql:true,redis:true})
-      const state = await (await fetch(origin+'/__e2e')).json()
+      const state = await (await request('/__e2e')).json()
       assert.equal(state.run,run)
       upgrade.verify(state)
       assert.equal(state.plans.length,3)
@@ -99,14 +106,14 @@ async function trial(method, old, target, install) {
       await canaryTrial({upgrade,compose,env,origin,evidence,drill:rollout==='--rehearse-stop'})
       return
     }
-    const login = await fetch(origin+'/api/v1/passport/auth/login',{method:'POST',redirect:'error',
+    const login = await request('/api/v1/passport/auth/login',{method:'POST',redirect:'error',
       body:new URLSearchParams({email:'sample6@example.test',password:env.E2E_PASSWORD})})
     assert.equal(login.status,200)
     const session = (await login.json()).data.auth_data
     assert(session)
     upgrade.enqueue()
     upgrade.reconcile('initial')
-    assert.equal((await fetch(origin+'/')).status,200,'first theme initialization')
+    assert.equal((await request('/')).status,200,'first theme initialization')
     const snapshot = step('snapshot')
     const activate = async (version, key) => {
       if (key === 'upgradeMs') upgrade.enqueue()
@@ -116,7 +123,7 @@ async function trial(method, old, target, install) {
       await health()
       assert.equal(step('snapshot'),snapshot)
       timing[key] = Math.round(performance.now()-start)
-      const check = await fetch(origin+'/api/v1/user/checkLogin',{headers:{Authorization:session},redirect:'error'})
+      const check = await request('/api/v1/user/checkLogin',{headers:{Authorization:session},redirect:'error'})
       assert.equal(check.status,200)
       assert.equal((await check.json()).data.is_login,true)
       if (key !== 'upgradeMs') upgrade.enqueue()
@@ -124,7 +131,7 @@ async function trial(method, old, target, install) {
     }
     const admin = '/test-admin'
     const entry = async (base, on) => {
-      const res = await fetch(origin+base)
+      const res = await request(base)
       assert.equal(res.status,200)
       const html = await res.text()
       const match = html.replaceAll('\\/','/').match(/\/build\/v2board\/(?:admin|user)\/main-[\w-]+\.js/)
@@ -147,10 +154,10 @@ async function trial(method, old, target, install) {
       await entry('/',false)
       await mode('preview','preview')
       const oldJs = await entry('/?ui=preview',true)
-      const oldBytes = await (await fetch(origin+oldJs)).text()
+      const oldBytes = await (await request(oldJs)).text()
       assert(oldBytes.length>10000)
       await activate(candidate,'upgradeMs')
-      assert.equal(await (await fetch(origin+oldJs)).text(),oldBytes)
+      assert.equal(await (await request(oldJs)).text(),oldBytes)
     }
     await mode('new','legacy')
     await mode('new','new')
@@ -161,11 +168,11 @@ async function trial(method, old, target, install) {
     await mode('new','new')
     step('theme','sample')
     await ready()
-    assert.match(await (await fetch(origin+'/')).text(), /custom theme survived/)
+    assert.match(await (await request('/')).text(), /custom theme survived/)
     step('theme','default')
     await ready()
     const newJs = await entry('/',true)
-    const newBytes = await (await fetch(origin+newJs)).text()
+    const newBytes = await (await request(newJs)).text()
     assert(newBytes.length>10000)
     browser=await chromium.launch({channel:'chrome'})
     const problems=[]
@@ -184,6 +191,56 @@ async function trial(method, old, target, install) {
       return page
     }
     const staff=await open(0), user=await open(4), guest=await open(null), member=await open(2)
+    // Keep requests running in Chrome while synchronous Compose steps block Node.
+    // A GET lost during a rotation must fail the test, even if the next one works.
+    async function checkContinuity() {
+      const tab = await browser.newPage({baseURL:origin,serviceWorkers:'block'})
+      await tab.goto('/api/v1/health')
+      await tab.evaluate(token => {
+        window.samples = []
+        window.running = true
+        window.polling = (async () => {
+          while (window.running) {
+            try {
+              const response = await fetch('/api/v1/user/ticket/fetch?id=1', {
+                headers:{Authorization:token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000),
+              })
+              const status = response.status
+              if (status === 200) {
+                const body = await response.json()
+                if (!body.data) throw Error('Missing ticket')
+              }
+              window.samples.push(status)
+            } catch { window.samples.push(0) }
+            await new Promise(resolve => setTimeout(resolve, 10))
+          }
+        })()
+      }, await member.evaluate(() => localStorage.authorization))
+      await tab.waitForFunction(() => window.samples.length > 0)
+      const counts = []
+      // Include a browser-style preconnect that never submits a request.
+      const idle = connect(Number(new URL(origin).port),'127.0.0.1')
+      try {
+        await once(idle,'connect')
+        for (let i=0; i<3; i++) {
+          const before = await tab.evaluate(() => window.samples.length)
+          await mode('new','new')
+          counts.push(await tab.evaluate(() => window.samples.length) - before)
+        }
+      } finally {
+        idle.destroy()
+      }
+      const statuses = await tab.evaluate(async () => {
+        window.running = false
+        await window.polling
+        return window.samples
+      })
+      await tab.close()
+      assert.deepEqual(statuses.filter(status => status !== 200), [], 'Interrupted ticket reads')
+      assert(counts.every(n => n > 1), 'Expected traffic during each rotation')
+      timing.ticketReads = counts
+    }
+    await checkContinuity()
     for (const page of [staff,user,guest,member]) {
       page.on('response',res=>{
         if (res.status() >= 400) problems.push(res.status()+' '+new URL(res.url()).pathname)
@@ -283,13 +340,13 @@ async function trial(method, old, target, install) {
     assert.equal(stillLoggedIn,true)
     timing.openTab = true
     if (fresh) step('reject')
-    assert.equal(await (await fetch(origin+newJs)).text(),newBytes)
+    assert.equal(await (await request(newJs)).text(),newBytes)
     await entry('/',false)
     await entry(admin,false)
     await mode('preview','preview')
     step('theme','sample')
     await ready()
-    assert.match(await (await fetch(origin+'/')).text(), /custom theme survived/)
+    assert.match(await (await request('/')).text(), /custom theme survived/)
     step('theme','default')
     await ready()
     await mode('preview','preview')
@@ -312,7 +369,7 @@ async function trial(method, old, target, install) {
     // Limit diagnostics to gateway failures and omit request URLs and credentials.
     const log = compose('logs','--tail=50','test-gateway')
     for (const line of log.split('\n')) {
-      const failure = line.match(/\[error\] [^,]+/)
+      const failure = line.match(/\[(?:error|emerg)\] [^,]+/)
       if (failure) console.error(failure[0])
     }
     throw error

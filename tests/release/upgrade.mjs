@@ -33,6 +33,42 @@ export function upgradeTrial({compose, env, cwd, evidence, timing, fresh, target
   let active = fresh ? next : old
   const pool = rev => rev === next ? 'test-next' : 'test-web'
   const run = (rev,...args) => compose('exec','-T',pool(rev),...args)
+  let live
+  let switching = false
+  function rotate(rev) {
+    // The gateway starts after the initial activation. Later changes use a
+    // separate FPM master, so neither in-flight reads nor writes need a retry.
+    assert(!switching, 'Previous gateway switch did not finish draining')
+    const primary = pool(rev)
+    const offline = live?.[rev] === primary ? primary+'-spare' : primary
+    compose('exec','-T',offline,'sh','/checks/reload.sh','offline')
+    if (!live) return
+
+    // Use the candidate's FastCGI client for both PHP versions. Check the
+    // actual web process, including its loaded config, before serving traffic.
+    const probe = (script,uri) => {
+      const response = run(next,'env','-i','REQUEST_METHOD=GET','SERVER_PROTOCOL=HTTP/1.1',
+        'HTTP_HOST=127.0.0.1:18080','RELEASE_ROOT=/site/releases/'+rev+'/public',
+        'SCRIPT_FILENAME='+script,'SCRIPT_NAME=/index.php','REQUEST_URI='+uri,
+        '/usr/bin/cgi-fcgi','-bind','-connect',offline+':9000')
+      const [headers,body] = response.split(/\r?\n\r?\n/)
+      assert.doesNotMatch(headers,/^Status: (?!200)/mi)
+      return JSON.parse(body)
+    }
+    const state = probe('/checks/status.php','/__e2e')
+    assert.equal(state.run,env.E2E_RUN)
+    assert.equal(state.revision,rev)
+    assert.equal(state.php,targets[rev].php)
+    assert.equal(state.framework,targets[rev].laravel)
+    assert.equal(state.cached,true)
+    const health = probe('/site/releases/'+rev+'/public/index.php','/api/v1/health')
+    assert.deepEqual(health.data.checks,{mysql:true,redis:true})
+    const selected = {...live,[rev]:offline}
+    switching = true
+    compose('exec','-T','test-gateway','sh','/switch.sh','switch',selected[old],selected[next])
+    live = selected
+    switching = false
+  }
   const step = (action,...args) => {
     const rev = action === 'activate' ? args[0] : action === 'reject' ? next : active
     if (action === 'reject') {
@@ -41,18 +77,16 @@ export function upgradeTrial({compose, env, cwd, evidence, timing, fresh, target
         'grep -q "Unexpected PHP version" /tmp/error; test "$(readlink current)" = "/site/releases/$2"', 'negative',next,old)
     }
     const result = run(rev,'sh','/checks/step.sh',action,...args)
-    if (action === 'reject') timing.rejections = ['extra .env','php','revision','pin','installed.json','installed.php','permissions','asset','manifest','source']
+    if (action === 'reject') timing.rejections = ['extra .env','php','revision','pin','installed.json','installed.php',
+      'permissions','parent traversal','missing views','wrong views','linked views','asset','manifest','source']
+    if (['activate','mode','theme'].includes(action)) rotate(rev)
     if (action === 'activate') active = rev
-    if (['activate','mode','theme'].includes(action)) {
-      // Only signal the FPM master of this throwaway pool, wait for replacement workers.
-      run(rev,'sh','/checks/reload.sh')
-    }
     return result
   }
   const packages = {}
-  const checkRuntime = rev => {
+  const checkRuntime = (rev,service) => {
     const target = targets[rev]
-    const id = compose('ps','-q',pool(rev)).trim()
+    const id = compose('ps','-q',service).trim()
     assert.match(id,/^[a-f0-9]{64}$/)
     const image = execFileSync('docker',['inspect','--format','{{.Image}}',id],{encoding:'utf8'}).trim()
     assert.equal(image,target.identity)
@@ -62,9 +96,10 @@ export function upgradeTrial({compose, env, cwd, evidence, timing, fresh, target
     step,
     async start() {
       schema(cwd,env,fresh)
-      compose('up','-d','--pull','never','test-web','test-next')
+      compose('up','-d','--pull','never','test-web','test-next','test-web-spare','test-next-spare')
       for (const rev of [old,next]) {
-        checkRuntime(rev)
+        checkRuntime(rev,pool(rev))
+        checkRuntime(rev,pool(rev)+'-spare')
         const data = JSON.parse(run(rev,'sh','/checks/stage.sh',rev))
         writeFileSync(join(evidence,rev+'.json'),JSON.stringify(data,null,2))
         for (const key of ['php','laravel','lock']) assert.equal(data[key],targets[rev][key])
@@ -75,6 +110,7 @@ export function upgradeTrial({compose, env, cwd, evidence, timing, fresh, target
       step('activate',active)
       run(active,'sh','-ec','cd /site/current && php /checks/seed.php')
       compose('up','-d','--pull','never','test-gateway')
+      live = {[old]:pool(old),[next]:pool(next)}
       console.log('Isolated FPM pools ready:',timing.method, timing.install)
     },
     password() {

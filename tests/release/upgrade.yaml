@@ -1,4 +1,4 @@
-# Two independently pinned FPM pools. Only the private test gateway has a loopback port.
+# Two independently pinned runtimes, each with a standby FPM master.
 x-runtime: &runtime
   working_dir: /site
   entrypoint: [php-fpm, -F]
@@ -47,20 +47,22 @@ x-settings: &settings
   HORIZON_MAX_PROCESSES: "6"
 
 services:
-  test-web:
+  test-web: &previous
     <<: *runtime
     image: ${PREVIOUS_IMAGE:?}
     environment:
       <<: *settings
       COMPOSER_CACHE_DIR: /previous-cache
       VIEW_COMPILED_PATH: /site/releases/${PREVIOUS}/bootstrap/cache/views
-  test-next:
+  test-web-spare: *previous
+  test-next: &candidate
     <<: *runtime
     image: ${CANDIDATE_IMAGE:?}
     environment:
       <<: *settings
       COMPOSER_CACHE_DIR: /candidate-cache
       VIEW_COMPILED_PATH: /site/releases/${CANDIDATE}/bootstrap/cache/views
+  test-next-spare: *candidate
   test-wrong-php:
     profiles: [negative]
     image: v2board-local:dev
@@ -86,6 +88,7 @@ services:
       service: test-redis
   test-gateway:
     image: nginx:stable-alpine
+    entrypoint: [sh, /switch.sh, start]
     depends_on: [test-web, test-next]
     environment:
       CANDIDATE: ${CANDIDATE}
@@ -94,6 +97,7 @@ services:
     networks: [default, gateway]
     volumes:
       - site:/site:ro
+      - ./switch.sh:/switch.sh:ro
       - ./gateway.conf.template:/etc/nginx/templates/default.conf.template:ro
     ports: ["127.0.0.1:18080:80"]
 

@@ -66,8 +66,9 @@ function Conversation({ id }: { id: number }) {
     return <main className="ticket-thread d-flex flex-column bg-white" data-testid="ticket-thread">
         <header className="block-content-full bg-gray-lighter p-3 d-flex align-items-center">
             <a className="ticket-subject text-black text-truncate" href={ticketListHref()}
-                title={t('工单管理')} data-testid="ticket-back">
-                <span className="sr-only">{t('工单管理')} </span><bdi>{ticket.subject}</bdi>
+                title={t('返回工单列表')} data-testid="ticket-back">
+                <i className="fa fa-arrow-left ticket-arrow" aria-hidden="true" />
+                <span className="sr-only">{t('返回工单列表')} · </span><bdi className="text-truncate">{ticket.subject}</bdi>
             </a>
             {!closed && icon('ticket-close', closeLabel, 'check', () => { clearError(); setPanel('close') }, busy || !!loadError)}
             {icon('ticket-user', t('用户管理'), 'user', () => setPanel('account'), !plans)}
@@ -123,7 +124,7 @@ function Conversation({ id }: { id: number }) {
         </form>
         {panel === 'account' && plans && <AccountForm user={owner} plans={plans} actions={actions} />}
         {panel === 'traffic' && <Traffic id={owner.id} close={() => setPanel(undefined)} />}
-        {panel === 'close' && <AdminModal kind="confirm" title={tr('Close this ticket?', 'این تیکت بسته شود؟', '关闭此工单？')}
+        {panel === 'close' && <AdminModal kind="confirm" title={t('确定关闭此工单吗？')}
             submit={t('关闭')} danger
             busy={busy} disabled={closed || !!loadError} feedback={actionError && <div role="alert">{actionError}</div>}
             onClose={() => { clearError(); setPanel(undefined) }}

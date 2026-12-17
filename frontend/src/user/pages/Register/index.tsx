@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { post, userError } from '../../api'
 import { t } from '../../i18n'
+import { PasswordFields } from '../../layout/PasswordFields'
 import { AuthBox } from '../../layout/AuthBox'
 import { Captcha, SendCode, useGuest } from '../../layout/Verification'
 
@@ -22,6 +23,7 @@ export function Register() {
   const [captcha, setCaptcha] = useState('')
   const [captchaKey, setCaptchaKey] = useState(0)
   const [error, setError] = useState('')
+  const [mismatch, setMismatch] = useState(false)
   const [busy, setBusy] = useState(false)
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
@@ -71,7 +73,7 @@ export function Register() {
       return
     }
     if (password !== data.get('confirmation')) {
-      setError(t('passwordMismatch'))
+      setMismatch(true)
       form.querySelector<HTMLInputElement>('[name="confirmation"]')?.focus()
       return
     }
@@ -112,9 +114,10 @@ export function Register() {
           onChange={() => setError('')} noValidate aria-describedby={message ? 'register-error' : undefined}>
           {message && <div role="alert" id="register-error" className="alert alert-danger text-break mb-3">{message}</div>}
           <div className={suffixes.length ? 'form-group v2board-email-whitelist-enable' : 'form-group'}>
-            <input type="text" name="email" inputMode="email" autoComplete="username"
+            <label htmlFor="register-email">{t('邮箱')}</label>
+            <input id="register-email" type="text" name="email" inputMode="email" autoComplete="username"
               className="form-control form-control-alt" data-testid="register-email"
-              aria-label={t('邮箱')} placeholder={t('邮箱')} value={address} required disabled={busy}
+              placeholder={t('邮箱')} value={address} required disabled={busy}
               onChange={event => setAddress(event.target.value)} />
             {suffixes.length > 0 && <select className="form-control form-control-alt"
               aria-label={`${t('邮箱')} @`} value={selected} disabled={busy}
@@ -124,31 +127,24 @@ export function Register() {
           </div>
           {needsCaptcha && config.recaptcha_site_key &&
             <Captcha key={captchaKey} siteKey={config.recaptcha_site_key} onChange={setCaptcha} />}
-          {config.is_email_verify === 1 && <div className="form-group form-row">
+          {config.is_email_verify === 1 && <div className="form-group form-row align-items-end">
             <div className="col-9">
-              <input type="text" name="email_code" inputMode="numeric" autoComplete="one-time-code"
+              <label htmlFor="register-code">{t('邮箱验证码')}</label>
+              <input id="register-code" type="text" name="email_code" inputMode="numeric" autoComplete="one-time-code"
                 className="form-control form-control-alt" data-testid="register-code"
-                aria-label={t('邮箱验证码')} placeholder={t('邮箱验证码')} required disabled={busy} />
+                placeholder={t('邮箱验证码')} required disabled={busy} />
             </div>
             <div className="col-3">
               <SendCode email={email} captcha={needsCaptcha ? captcha : undefined} disabled={disabled}
                 onSent={finishVerification} onError={finishVerification} />
             </div>
           </div>}
+          <PasswordFields page="register" busy={busy} mismatch={mismatch} clearMismatch={() => setMismatch(false)} />
           <div className="form-group">
-            <input type="password" name="password" autoComplete="new-password"
-              className="form-control form-control-alt" data-testid="register-password"
-              aria-label={t('密码')} placeholder={t('密码')} required disabled={busy} />
-          </div>
-          <div className="form-group">
-            <input type="password" name="confirmation" autoComplete="new-password"
-              className="form-control form-control-alt" data-testid="register-confirm"
-              aria-label={`${t('确认')} ${t('密码')}`} placeholder={t('密码')} required disabled={busy} />
-          </div>
-          <div className="form-group">
-            <input key={invite} type="text" name="invite_code" autoComplete="off"
+            <label htmlFor="register-invite">{inviteLabel}</label>
+            <input id="register-invite" key={invite} type="text" name="invite_code" autoComplete="off"
               className="form-control form-control-alt" data-testid="register-invite"
-              aria-label={inviteLabel} placeholder={inviteLabel} defaultValue={invite}
+              placeholder={inviteLabel} defaultValue={invite}
               required={config.is_invite_force === 1} disabled={busy || Boolean(invite)} />
           </div>
           {config.tos_url && <div className="form-group">

@@ -29,7 +29,7 @@ export function UsersTable({ rows, groups, sort, sortType, changeSort, target, o
     const { t, rtl } = window.adminI18n
     const fixed = rtl ? 'ant-table-fixed-columns-in-body' : 'plan-fixed-right'
     const now = Date.now() / 1000
-    return <div className="ant-table v2board-table">
+    return <div className="ant-table v2board-table v2-user-list">
         <div className="ant-table-scroll">
             <div className="ant-table-body overflow-auto" role="region" aria-label={t('用户管理')} tabIndex={0}>
                 <table className="users-table" aria-label={t('用户管理')}>

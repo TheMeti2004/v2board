@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { EmptyState } from '../../../shared/EmptyState'
 import { t } from '../../i18n'
 import { useSection } from '../../useSection'
-import { readCurrency } from '../Dashboard/model'
 import { labels, planContent } from './content'
-import { formatPrice, periodLabels, readPlans } from './model'
+import { formatMoney, periodLabels, readPlans, readPriceConfig } from './model'
 import './plans.css'
 
 const filters = [
@@ -16,7 +15,7 @@ export function Plans() {
   const [filter, setFilter] = useState<Filter>(() =>
     filters.find(([id]) => id === history.state?.planFilter)?.[0] ?? 'all')
   const plans = useSection('user/plan/fetch', readPlans)
-  const currency = useSection('user/comm/config', readCurrency)
+  const currency = useSection('user/comm/config', readPriceConfig)
   const failed = plans.failed || currency.failed
   const ready = plans.data && currency.data !== undefined
   const cards = plans.data?.flatMap(plan => {
@@ -57,18 +56,18 @@ export function Plans() {
           <div className="block block-link-pop block-rounded m-3 mx-xl-0 position-relative" data-testid={'plan-' + plan.id}>
             <div className="block-header plan">
               <h3 className="block-title"><bdi>{plan.name}</bdi></h3>
-              {almostSoldOut && <span className="v2board-sold-out-tag">{labels.almostSold}</span>}
+              {almostSoldOut && <span className="v2board-sold-out-tag">{t('即将售罄')}</span>}
             </div>
             <div className="block-content bg-gray-light">
               <div className="py-2">
-                <p className="h1 mb-2">{period ? <bdi dir="ltr">{currency.data} {formatPrice(period.price)}</bdi> : '—'}</p>
+                <p className="h1 mb-2">{period && currency.data ? <bdi dir="ltr">{formatMoney(period.price, currency.data)}</bdi> : '—'}</p>
                 <p className="h6 text-muted">{period ? t(periodLabels[period.key]) : labels.unavailable}</p>
               </div>
             </div>
             <div className="block-content py-3">
               {planContent(plan.content)}
               {soldOut || !period ? <button type="button" disabled className="btn btn-sm btn-alt-primary">
-                {soldOut ? labels.sold : labels.unavailable}
+                {soldOut ? t('已售罄') : labels.unavailable}
               </button> : <a className="btn btn-sm btn-alt-primary stretched-link"
                 href={'#/plan/' + plan.id + (filter === 'traffic' ? '?period=onetime_price' : '')}>
                 {t('立即订阅')}<span className="sr-only"> {plan.name}</span>

@@ -1,4 +1,4 @@
-import { adminGet, adminPost, tr } from '../../api'
+import { adminGet, adminPost } from '../../api'
 
 export type Values = Record<string, unknown>
 export type Field = {
@@ -17,23 +17,14 @@ function isRecord(value: unknown): value is Values {
 }
 
 // Only translate known schema labels. Theme names, custom copy and option values are data.
-const labels = new Set(['主题色', '背景', '边栏风格', '奶绿色', '黑色', '暗蓝色', '亮', '暗'])
+const labels = new Set([
+    '主题色', '背景', '边栏风格', '奶绿色', '黑色', '暗蓝色', '亮', '暗', '默认主题',
+    '默认(蓝色)', '顶部风格', '自定义页脚HTML', '请选择主题颜色', '请输入背景图片URL',
+    '请选择边栏风格', '请选择顶部风格', '可以实现客服JS代码的加入等',
+])
 function label(value: unknown, fallback = '') {
-    const { t } = window.adminI18n
     if (typeof value !== 'string' || !value) return fallback
-    if (labels.has(value)) return t(value)
-    switch (value) {
-        case '默认主题': return tr('Default theme', 'قالب پیش‌فرض', value)
-        case '默认(蓝色)': return tr('Default (blue)', 'پیش‌فرض (آبی)', value)
-        case '顶部风格': return tr('Header style', 'سبک نوار بالایی', value)
-        case '自定义页脚HTML': return tr('Custom footer HTML', 'کد HTML پانوشت', value)
-        case '请选择主题颜色': return tr('Choose a theme color', 'رنگ قالب را انتخاب کنید', value)
-        case '请输入背景图片URL': return tr('Enter a background image URL', 'نشانی تصویر پس‌زمینه را وارد کنید', value)
-        case '请选择边栏风格': return tr('Choose a sidebar style', 'سبک نوار کناری را انتخاب کنید', value)
-        case '请选择顶部风格': return tr('Choose a header style', 'سبک نوار بالایی را انتخاب کنید', value)
-        case '可以实现客服JS代码的加入等': return tr('You can add a support chat script here.', 'می‌توانید کد گفت‌وگوی پشتیبانی را اینجا اضافه کنید.', value)
-        default: return value
-    }
+    return labels.has(value) ? window.adminI18n.t(value) : value
 }
 
 function readField(field: unknown): Field {

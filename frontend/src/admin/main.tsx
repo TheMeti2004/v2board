@@ -4,6 +4,7 @@ import '../../../public/assets/admin/i18n/en-US.js'
 import '../../../public/assets/admin/i18n/fa-IR.js'
 import { useEffect, useState } from 'react'
 import { get, HttpError } from '../shared/http'
+import { darkMode, isDark } from '../shared/darkMode'
 import { checkAdmin, continueToAdmin, exchangeLogin, tr } from './api'
 import { Login } from './pages/Login'
 import { Entry } from './pages/Entry'
@@ -121,6 +122,7 @@ export function mount() {
     stylesheet.href = `/assets/admin/theme/${theme}.css`
     document.head.appendChild(stylesheet)
     document.documentElement.classList.add('admin-preview')
+    if (isDark()) darkMode(true)
     const app = createRoot(root)
     let generation = 0
     function render(expiredSession = false) {

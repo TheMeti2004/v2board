@@ -22,8 +22,7 @@
     pointer-events: none;
 }
 
-/* Preserve the compact table row while keeping the handles easy to tap. */
-.admin-plans .plan-sort::before,
+/* Keep the compact links and switches easy to tap on management pages. */
 .admin-plans .plan-link::before,
 .admin-plans .ant-switch::before {
     content: "";

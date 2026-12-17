@@ -57,6 +57,18 @@ services:
       - ../../phpunit.xml:/var/www/html/phpunit.xml:ro
       - ../../public/theme/default/config.json:/var/www/html/public/theme/default/config.json:ro
       - ../../public/theme/default/dashboard.blade.php:/var/www/html/public/theme/default/dashboard.blade.php:ro
+      # Blade reads asset modification times. Keep local overrides and uploads outside the fixture.
+      - ../../public/assets/tables.css:/var/www/html/public/assets/tables.css:ro
+      - ../../public/assets/accessibility.css:/var/www/html/public/assets/accessibility.css:ro
+      - ../../public/assets/legacy-tables.js:/var/www/html/public/assets/legacy-tables.js:ro
+      - ../../public/assets/legacy-accessibility.js:/var/www/html/public/assets/legacy-accessibility.js:ro
+      - ../../public/assets/admin/i18n.css:/var/www/html/public/assets/admin/i18n.css:ro
+      - ../../public/assets/admin/dashboard-stats.css:/var/www/html/public/assets/admin/dashboard-stats.css:ro
+      - ../../public/assets/admin/settings-tabs.js:/var/www/html/public/assets/admin/settings-tabs.js:ro
+      - ../../public/theme/default/assets/i18n:/var/www/html/public/theme/default/assets/i18n:ro
+      - ../../public/theme/default/assets/customer.css:/var/www/html/public/theme/default/assets/customer.css:ro
+      - ../../public/theme/default/assets/legacy-customer.js:/var/www/html/public/theme/default/assets/legacy-customer.js:ro
+      - ../../public/theme/default/assets/legacy-commerce.js:/var/www/html/public/theme/default/assets/legacy-commerce.js:ro
       - ../../app:/var/www/html/app:ro
       - ../../artisan:/var/www/html/artisan:ro
       - ../../bootstrap/app.php:/var/www/html/bootstrap/app.php:ro

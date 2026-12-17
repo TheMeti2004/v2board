@@ -99,14 +99,16 @@ export function Login() {
         onInput={() => setError('')} noValidate>
         {error && <div role="alert" className="alert alert-danger">{t(error)}</div>}
         <div className="form-group">
-          <input type="text" name="email" autoComplete="username" inputMode="email" readOnly={busy}
+          <label htmlFor="login-email">{t('邮箱')}</label>
+          <input id="login-email" type="text" name="email" autoComplete="username" inputMode="email" readOnly={busy}
             className="form-control form-control-alt" data-testid="login-email"
-            placeholder={t('邮箱')} aria-label={t('邮箱')} />
+            placeholder={t('邮箱')} />
         </div>
         <div className="form-group">
-          <input type="password" name="password" autoComplete="current-password" readOnly={busy}
+          <label htmlFor="login-password">{t('密码')}</label>
+          <input id="login-password" type="password" name="password" autoComplete="current-password" readOnly={busy}
             className="form-control form-control-alt" data-testid="login-password"
-            placeholder={t('密码')} aria-label={t('密码')} />
+            placeholder={t('密码')} />
         </div>
         <div className="form-group mb-0">
           <button type="submit" className="btn btn-block btn-primary font-w400" disabled={busy}

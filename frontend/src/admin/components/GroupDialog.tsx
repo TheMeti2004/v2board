@@ -1,11 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
+import { showModal } from '../../shared/dialog'
 
-// Each mounted dialog owns its focus. Closing the top one returns focus to its opener.
-export function showModal(dialog: HTMLDialogElement | null) {
-    if (!dialog) return
-    dialog.showModal()
-    return () => dialog.close()
-}
+export { showModal }
 
 interface DialogProps {
     busy: boolean
@@ -26,10 +22,11 @@ interface ModalProps extends DialogProps {
 export function AdminModal({ kind, title, children, feedback, submit, danger, busy, disabled, onClose, onSubmit }: ModalProps) {
     const { t } = window.adminI18n
     const titleId = useId()
+    const descriptionId = useId()
     const close = () => { if (!busy) onClose() }
     return (
         <dialog ref={showModal} className="ant-modal-mask admin-modal" data-testid={`${kind}-dialog`}
-            aria-labelledby={titleId} aria-busy={busy}
+            aria-labelledby={titleId} aria-describedby={kind === 'confirm' ? descriptionId : undefined} aria-busy={busy}
             onCancel={event => { event.preventDefault(); close() }}
             onClick={event => { if (event.target === event.currentTarget) close() }}>
             <div className="ant-modal">
@@ -41,12 +38,12 @@ export function AdminModal({ kind, title, children, feedback, submit, danger, bu
                     <div className="ant-modal-header">
                         <div className="ant-modal-title" id={titleId}>{title}</div>
                     </div>
-                    <div className="ant-modal-body">
+                    <div className="ant-modal-body" id={descriptionId}>
                         {children}
                         {feedback}
                     </div>
                     <div className="ant-modal-footer">
-                        <button className="ant-btn" type="button" disabled={busy} onClick={close}
+                        <button className="ant-btn" type="button" disabled={busy} onClick={close} data-initial-focus={kind === 'confirm' || undefined}
                             data-testid={`${kind}-cancel`}>{t('取消')}</button>
                         <button className={danger ? 'ant-btn ant-btn-danger' : 'ant-btn ant-btn-primary'}
                             type="button" disabled={busy || disabled} onClick={onSubmit}

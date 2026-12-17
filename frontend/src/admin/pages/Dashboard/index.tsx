@@ -49,7 +49,6 @@ type Summary = Awaited<ReturnType<typeof overview>>
 
 function Stats({ stats, unit }: { stats: Summary, unit?: string }) {
     const { t } = window.adminI18n
-    const inset = 'pr-4 pr-sm-5 pl-0 pl-sm-3'
     const number = 'display-4 text-black font-w300 mb-2'
     const monthly = [
         ['本月收入', stats.month],
@@ -59,22 +58,22 @@ function Stats({ stats, unit }: { stats: Summary, unit?: string }) {
     ] as const
     return <>
         <div className="col-lg-12">
-            <div className="block border-bottom mb-0 v2board-stats-bar" tabIndex={0}>
+            <div className="block border-bottom mb-0 v2board-stats-bar">
                 <div className="block-content">
-                    <div className="d-flex align-items-center">
-                        <div className={inset}>
-                            <i className="fa fa-users fa-2x text-gray-light float-right" aria-hidden="true" />
-                            <div className="text-muted mb-1 dashboard-stat-label">{t('在线人数')}</div>
+                    <div className="d-flex">
+                        <div>
+                            <i className="fa fa-users fa-2x text-gray-light" aria-hidden="true" />
+                            <div className="text-muted">{t('在线人数')}</div>
                             <div className={number}>{stats.online}</div>
                         </div>
-                        <div className={inset}>
-                            <i className="fa fa-chart-line fa-2x text-gray-light float-right" aria-hidden="true" />
-                            <p className="text-muted w-75 mb-1">{t('今日收入')}</p>
+                        <div>
+                            <i className="fa fa-chart-line fa-2x text-gray-light" aria-hidden="true" />
+                            <div className="text-muted">{t('今日收入')}</div>
                             <p className={number}><bdi dir="ltr">{stats.today}<span className="font-size-h5 font-w600 text-muted">{unit}</span></bdi></p>
                         </div>
-                        <div className={inset}>
-                            <i className="fa fa-user fa-2x text-gray-light float-right" aria-hidden="true" />
-                            <div className="text-muted mb-1 dashboard-stat-label">{t('实时注册')}</div>
+                        <div>
+                            <i className="fa fa-user fa-2x text-gray-light" aria-hidden="true" />
+                            <div className="text-muted">{t('实时注册')}</div>
                             <div className={number}>{stats.registrations}</div>
                         </div>
                     </div>
@@ -82,11 +81,11 @@ function Stats({ stats, unit }: { stats: Summary, unit?: string }) {
             </div>
         </div>
         <div className="col-lg-12">
-            <div className="block border-bottom mb-0 v2board-stats-bar" tabIndex={0}>
+            <div className="block border-bottom mb-0 v2board-stats-bar">
                 <div className="block-content block-content-full">
-                    <div className="d-flex align-items-center">
+                    <div className="d-flex">
                         {monthly.map(([label, value], index) =>
-                            <div key={label} className={index === 0 ? inset : 'px-4 px-sm-5 border-start'}>
+                            <div key={label} className={index === 0 ? undefined : 'border-start'}>
                                 <p className="fs-3 text-dark mb-0"><bdi dir="ltr">{value}{typeof value === 'string' && unit && ' ' + unit}</bdi></p>
                                 <p className="text-muted mb-0">{t(label)}</p>
                             </div>)}

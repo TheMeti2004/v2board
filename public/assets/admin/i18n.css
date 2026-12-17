@@ -1,3 +1,44 @@
+/* The original catalog sets a remote photo inline, independent of config.json.
+   Override it before the browser fetches it. Keep custom backgrounds intact. */
+.block.bg-image.bg-primary[style*="images.unsplash.com"],
+.theme-settings [data-theme="default"] {
+    background-image: url("/theme/default/assets/images/preview.svg") !important;
+}
+
+.block.bg-image.bg-primary .btn-outline-light {
+    color: #172f49;
+    border-color: currentColor;
+    background-color: rgba(255,255,255,.55);
+}
+
+.block.bg-image.bg-primary .btn-outline-light:not(:disabled):hover,
+.block.bg-image.bg-primary .btn-outline-light:focus-visible {
+    background-color: white;
+}
+
+@media (max-height: 760px) {
+    .ant-modal.legacy-theme-editor {
+        top: 1rem;
+        padding-bottom: 1rem;
+    }
+}
+
+html:not(.admin-preview) .block.bg-image.bg-primary .py-4:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+html:not(.admin-preview) .block.bg-image.bg-primary .mr-2 {
+    margin-inline: 0 !important;
+}
+
+@media (min-width: 768px) {
+    [dir="rtl"] .block.bg-image.bg-primary > .bg-gd-white-op-l {
+        background-image: linear-gradient(90deg, rgba(255,255,255,.3), rgba(255,255,255,.98) 50%) !important;
+    }
+}
+
 .admin-language {
     display: inline-flex;
     position: relative;
@@ -119,6 +160,17 @@ html[dir="rtl"] body {
     background: #fafafa;
 }
 
+/* The legacy dashboard and theme alerts sit in a padding-free mobile shell. */
+@media (max-width: 991.98px) {
+    html:not(.admin-preview) #main-container > .p-0.p-lg-4 > .row {
+        margin-inline: 0;
+    }
+
+    html:not(.admin-preview) #main-container > .p-0.p-lg-4 > .row > :is(.col-lg-12, .col-lg-6) {
+        padding-inline: 0;
+    }
+}
+
 [dir="rtl"] #page-header-user-dropdown .ml-1 {
     margin-left: 0 !important;
     margin-right: .25rem;
@@ -206,4 +258,74 @@ html[dir="rtl"] body {
 [dir="rtl"] .ant-table-pagination.ant-pagination {
     float: left;
     direction: ltr;
+}
+
+/* Legacy server management uses a physical right float and a left margin.
+   Flex follows the page direction and keeps the order action at the far end. */
+.v2board-table-action:has(> input.ant-input) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.v2board-table-action > input.ant-input.ml-2 {
+    margin-left: 0 !important;
+}
+
+.v2board-table-action > input.ant-input + .ant-btn-primary {
+    margin-inline-start: auto;
+}
+
+@media (max-width: 767.98px) {
+    .v2board-table-action > input.ant-input {
+        flex: 1 1 10rem;
+        min-width: 0;
+    }
+}
+
+/* The old slider moves by a negative margin-left. Only its track runs LTR. */
+[dir="rtl"] .legacy-settings-tabs {
+    direction: ltr;
+}
+
+[dir="rtl"] .legacy-settings-tabs > .ant-tabs-bar,
+[dir="rtl"] .legacy-settings-tabs > .ant-tabs-content > .ant-tabs-tabpane {
+    direction: rtl;
+}
+
+.legacy-settings-tabs .ant-tabs-nav-scroll {
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.legacy-settings-tabs .ant-tabs-nav {
+    transform: none !important;
+}
+
+[dir="rtl"] .legacy-settings-tabs .ant-tabs-nav .ant-tabs-tab:not(:last-child) {
+    margin: 0 0 0 32px;
+}
+
+/* Ant measures the ink bar from the left. Anchor it to the active tab instead. */
+.legacy-settings-tabs .ant-tabs-ink-bar {
+    display: none !important;
+}
+
+.legacy-settings-tabs .ant-tabs-tab-active::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 1px;
+    height: 2px;
+    background: #1890ff;
+}
+
+.legacy-settings-tabs .ant-tabs-tab-arrow-show[aria-disabled="false"] {
+    color: rgba(0, 0, 0, .45);
+    cursor: pointer;
+}
+
+.legacy-settings-tabs .ant-tabs-tab-arrow-show[aria-disabled="true"] {
+    color: rgba(0, 0, 0, .25);
+    cursor: not-allowed;
 }

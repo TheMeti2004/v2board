@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { HttpError } from '../../../shared/http'
 import { adminPost, testAdminEmail, tr } from '../../api'
 import { AdminModal } from '../../components/GroupDialog'
@@ -49,10 +49,26 @@ export function SystemSettings() {
         setArrows({ back: overflow && offset > 1, forward: overflow && offset + element.clientWidth < element.scrollWidth - 1 })
     }
 
-    useEffect(() => {
+    function revealTab() {
+        const strip = scroll.current
+        const selected = strip?.querySelector('[aria-selected="true"]')
+        if (!strip || !selected) return
+        // Only move the strip, never the form or the document beneath it.
+        const bounds = strip.getBoundingClientRect()
+        const box = selected.getBoundingClientRect()
+        if (box.left < bounds.left) strip.scrollBy(box.left - bounds.left, 0)
+        else if (box.right > bounds.right) strip.scrollBy(box.right - bounds.right, 0)
+    }
+
+    useLayoutEffect(revealTab, [tab, !!settings])
+
+    useLayoutEffect(() => {
         if (!scroll.current) return
         measureTabs()
-        const observer = new ResizeObserver(measureTabs)
+        const observer = new ResizeObserver(() => {
+            revealTab()
+            measureTabs()
+        })
         observer.observe(scroll.current)
         observer.observe(scroll.current.firstElementChild!)
         return () => observer.disconnect()
@@ -66,14 +82,15 @@ export function SystemSettings() {
     }
 
     function select(next: Tab) {
-        if (disabled || next === tab) return
-        if (form?.dirty && !window.confirm(message('unsaved'))) {
-            document.getElementById('tab-' + tab)?.focus()
+        if (disabled) return
+        if (next === tab || (form?.dirty && !window.confirm(message('unsaved')))) {
+            document.getElementById('tab-' + tab)?.focus({ preventScroll: true })
+            revealTab()
             return
         }
         reset()
         setTab(next)
-        document.getElementById('tab-' + next)?.focus()
+        document.getElementById('tab-' + next)?.focus({ preventScroll: true })
     }
 
     function navigate(event: KeyboardEvent) {

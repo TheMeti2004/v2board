@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { showModal } from '../../../shared/dialog'
 import { EmptyState } from '../../../shared/EmptyState'
 import { get } from '../../api'
 import { dateText } from '../../format'
@@ -70,8 +71,7 @@ export function Knowledge() {
   useLayoutEffect(() => {
     const element = dialog.current
     if (!element) return
-    element.showModal()
-    return () => element.close()
+    return showModal(element)
   }, [selected])
 
   useEffect(() => {

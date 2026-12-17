@@ -45,7 +45,7 @@ Keep Composer and PHPUnit settings at the root and build from `docker/Dockerfile
 1. Check the Laravel route, controller and request validation. Keep server-side authorization and amounts authoritative. Match the current layout, navigation and language behavior.
 2. Edit the appropriate folder under `frontend/src/admin/pages` or `frontend/src/user/pages`. Update the route map and the matching Blade bootstrap allowlist together if you add a route. Keep the default theme boundary. Keep shared API code under `frontend/src/shared`.
 3. Test the direct link, refresh, browser back, expired session, empty and failed responses, keyboard operation and mobile layout. Exercise pending writes and lost responses with the isolated stack. Never submit a real payment in tests.
-4. Check both panels with independent language settings. Compare 1440, 768 and 390 pixel widths. Add regression tests for changes in behavior.
+4. Check both panels with independent language settings. Compare 1440, 768, 390 and 320 pixel widths. Add regression tests for changes in behavior. See the [P10 UI baseline](docs/p10-baseline.md) for the initial findings and the checks for each fix.
 
 ## Translate
 

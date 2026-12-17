@@ -1,0 +1,106 @@
+/* The legacy and React dashboards share the same two summary bars. */
+.v2board-stats-bar {
+    container: stats / inline-size;
+    white-space: normal;
+    overflow: visible;
+}
+
+.v2board-stats-bar .d-flex {
+    flex-wrap: wrap;
+    align-items: flex-start !important;
+    gap: 1rem clamp(1rem, 5cqi, 4rem);
+    padding-inline: clamp(0px, 5cqi - 2rem, 1rem);
+}
+
+/* The bundled UI sets physical padding on each item, even in RTL. */
+.v2board-stats-bar .d-flex > div {
+    max-width: 100%;
+    padding-inline: 0 !important;
+}
+
+.v2board-stats-bar .block-content:not(.block-content-full) .d-flex > div {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    align-items: center;
+    gap: .25rem .625rem;
+}
+
+.v2board-stats-bar .fa-2x {
+    grid-area: 1 / 2;
+    justify-self: start;
+}
+
+/* Override both the old inline 120px width and the w-75 utility. */
+.v2board-stats-bar .fa-2x + .text-muted {
+    width: auto !important;
+    margin-bottom: 0 !important;
+}
+
+.v2board-stats-bar .display-4,
+.v2board-stats-bar .fs-3 {
+    direction: ltr;
+    unicode-bidi: isolate;
+    overflow-wrap: break-word;
+}
+
+.v2board-stats-bar .display-4 {
+    grid-column: 1 / -1;
+    max-width: 100%;
+    min-width: 0;
+    font-size: clamp(2rem, 5cqi, 3.5rem);
+}
+
+.v2board-stats-bar .display-4 span {
+    display: inline-block;
+    margin-inline-start: .3em;
+}
+
+.v2board-stats-bar .fs-3 {
+    width: max-content;
+    max-width: 100%;
+}
+
+.v2board-stats-bar .block-content-full .d-flex > div {
+    flex: 1 1 0;
+}
+
+@container stats (max-width: 56rem) {
+    .v2board-stats-bar .block-content-full .d-flex > div {
+        flex-basis: 40%;
+    }
+}
+
+@container stats (max-width: 36rem) {
+    .v2board-stats-bar .block-content:not(.block-content-full) .d-flex > div {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .v2board-stats-bar .fa-2x {
+        font-size: 1.25rem;
+        width: 1.25em;
+        text-align: center;
+    }
+
+    .v2board-stats-bar .display-4 {
+        margin-left: auto;
+        margin-bottom: 0 !important;
+        font-size: clamp(1.25rem, 6.5cqi, 2rem);
+    }
+
+    [dir="rtl"] .v2board-stats-bar .display-4 {
+        margin-left: 0;
+        margin-right: auto;
+    }
+
+    .v2board-stats-bar .block-content:not(.block-content-full) {
+        padding-bottom: 1.25rem;
+    }
+}
+
+/* The legacy chart positions its legend text to the right of each symbol. */
+html[dir="rtl"]:not(.admin-preview) #orderChart svg {
+    direction: ltr;
+}

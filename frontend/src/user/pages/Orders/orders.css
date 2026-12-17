@@ -26,6 +26,7 @@
   text-align: end;
   flex-basis: auto;
   max-width: 50%;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 .user-orders .am-list-item .am-list-arrow { flex-shrink: 0 }

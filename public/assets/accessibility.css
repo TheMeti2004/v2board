@@ -1,0 +1,96 @@
+/* Keyboard-only cues shared by the default panel shells. */
+.skip-main {
+    position: fixed;
+    z-index: 1100;
+    inset-block-start: .5rem;
+    inset-inline-start: .5rem;
+    padding: .5rem 1rem;
+    background: #fff;
+    color: #141f33;
+    border-radius: .25rem;
+}
+.skip-main:not(:focus) { transform: translateY(-200%); }
+#page-container :is(#page-header, #sidebar) :is(a, button, .dropdown-item):focus-visible,
+#page-container .v2board-shortcuts-item:focus-visible,
+.subscription-menu [role=button]:focus-visible,
+.user-legacy .ant-dropdown-menu [role=menuitem]:focus-visible,
+:is(.ant-modal, .ant-drawer, dialog) :is(button, a, [role=button]):focus-visible,
+.thread-controls [role=button]:focus-visible,
+:is(.thread-back, .ticket-subject, .thread-subject):focus-visible,
+#page-container .skip-main:focus-visible {
+    outline: 2px solid #14233b !important;
+    outline-offset: -2px !important;
+    box-shadow: inset 0 0 0 4px #fff !important;
+}
+/* Use the readable foreground when DarkReader recolors the inner edge. */
+html[data-darkreader-mode] #page-container :is(#page-header, #sidebar) :is(a, button, .dropdown-item):focus-visible,
+html[data-darkreader-mode] #page-container :is(.skip-main, .v2board-shortcuts-item):focus-visible,
+html[data-darkreader-mode] :is(.thread-back, .ticket-subject, .thread-subject):focus-visible,
+html[data-darkreader-mode] :is(.ant-modal, .ant-drawer, dialog) :is(button, a, [role=button]):focus-visible {
+    outline-color: currentColor !important;
+}
+.user-ticket-thread .thread-subject:focus-visible { box-shadow: none !important; }
+/* Keep the existing action colors but give small text enough contrast. */
+html:not([data-darkreader-mode]) .ant-modal button.ant-btn-danger:enabled {
+    background: #b82730;
+    border-color: #b82730;
+    color: #fff;
+}
+html:not([data-darkreader-mode]) .ant-modal .ant-btn:not(.ant-btn-danger, .ant-btn-primary):enabled:is(:focus, :hover) {
+    color: #085aaa;
+    border-color: #085aaa;
+}
+html:not([data-darkreader-mode]) .ant-modal .ant-modal-close { color: #535c68; }
+#page-container #main-container:focus-visible { outline-offset: -2px; }
+:is(.thread-back, .ticket-subject, .thread-subject) {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 1.75rem;
+    gap: .5rem;
+}
+.ticket-arrow { flex: none; font-size: .9em; }
+.user-legacy .subscription-close {
+    inset-inline: auto 0;
+    width: 2rem;
+    height: 2rem;
+    font-size: 1.25rem;
+    color: inherit;
+}
+.subscription-menu > :first-child { padding-inline-end: 2.25rem; }
+.thread-controls > [hidden] { display: none !important; }
+.thread-controls > div { flex-shrink: 0; }
+.ticket-question.ant-modal {
+    position: fixed;
+    inset: min(100px, 10vh) 0 auto;
+    width: min(416px, calc(100vw - 1rem));
+    max-height: 85dvh;
+    padding: 0;
+    margin: 0 auto;
+    border: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+.ticket-question::backdrop { background: rgb(0 0 0 / 45%); }
+.ticket-question .ant-modal-footer { display: flex; justify-content: flex-end; gap: .5rem; }
+.ticket-question .ant-modal-footer .ant-btn { margin: 0; }
+[dir=rtl] .ticket-arrow { transform: scaleX(-1); }
+.thread-controls {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    text-align: start;
+}
+.thread-controls .thread-back {
+    flex: 1;
+    color: inherit;
+    font-size: 1.125rem;
+    padding-inline: .625rem;
+}
+.thread-controls [role=button] {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 1.625rem;
+    min-height: 1.625rem;
+}

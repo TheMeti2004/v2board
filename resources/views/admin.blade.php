@@ -7,10 +7,13 @@
     <link rel="stylesheet" href="/assets/admin/umi.css?v={{$version}}">
     <link rel="stylesheet" href="/assets/admin/plan.css?v={{$version}}">
     <link rel="stylesheet" href="/assets/admin/i18n.css?v={{filemtime(public_path('assets/admin/i18n.css'))}}">
+    <link rel="stylesheet" href="/assets/admin/dashboard-stats.css?v={{filemtime(public_path('assets/admin/dashboard-stats.css'))}}">
+    <link rel="stylesheet" href="/assets/tables.css?v={{filemtime(public_path('assets/tables.css'))}}">
+    <link rel="stylesheet" href="/assets/accessibility.css?v={{filemtime(public_path('assets/accessibility.css'))}}">
     @if (is_file(public_path('assets/admin/custom.css')))
         <link rel="stylesheet" href="/assets/admin/custom.css?v={{$version}}">
     @endif
-    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>{{$title}}</title>
     <!-- <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Nunito+Sans:300,400,400i,600,700"> -->
     <script>window.routerBase = "/";</script>
@@ -45,6 +48,9 @@
         '/assets/admin/i18n.js?v=' . (@filemtime(public_path('assets/admin/i18n.js')) ?: $version),
         '/assets/admin/i18n/en-US.js?v=' . (@filemtime(public_path('assets/admin/i18n/en-US.js')) ?: $version),
         '/assets/admin/i18n/fa-IR.js?v=' . (@filemtime(public_path('assets/admin/i18n/fa-IR.js')) ?: $version),
+        '/assets/admin/settings-tabs.js?v=' . filemtime(public_path('assets/admin/settings-tabs.js')),
+        '/assets/legacy-tables.js?v=' . filemtime(public_path('assets/legacy-tables.js')),
+        '/assets/legacy-accessibility.js?v=' . filemtime(public_path('assets/legacy-accessibility.js')),
         '/assets/admin/vendors.async.js?v=' . $version,
         '/assets/admin/components.async.js?v=' . $version,
         '/assets/admin/umi.js?v=' . (@filemtime(public_path('assets/admin/umi.js')) ?: $version),

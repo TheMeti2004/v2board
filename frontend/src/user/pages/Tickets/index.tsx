@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { showModal } from '../../../shared/dialog'
 import { EmptyState } from '../../../shared/EmptyState'
 import { post } from '../../api'
 import { rtl, t } from '../../i18n'
 import { useSection } from '../../useSection'
 import { integer } from '../OrderDetail/model'
 import { orderTime } from '../Orders/time'
-import { label, policyError, ticketText } from './messages'
+import { policyError } from './messages'
 import './tickets.css'
 
 const priorities = ['低', '中', '高']
@@ -26,7 +27,7 @@ function readTickets(value: unknown) {
     return {
       id, subject: row.subject, priority: t(priority), closed: status === 1,
       badge: status ? 'success' : reply ? 'processing' : 'error',
-      state: status ? ticketText('已关闭') : label(reply ? 'answered' : 'pending'),
+      state: t(status ? '已关闭' : reply ? '已答复' : '待处理'),
       created: orderTime(integer(row.created_at), false), updated: orderTime(integer(row.updated_at), false),
     }
   })
@@ -62,9 +63,10 @@ export function Tickets() {
     const element = dialog.current
     if (!element) return
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    element.showModal()
-    subject.current?.focus()
-    return () => element.close()
+    const cleanup = showModal(element)
+    if (action === 'new') subject.current?.focus()
+    else element.querySelector<HTMLButtonElement>('.ant-modal-footer button')?.focus()
+    return cleanup
   }, [action])
   useLayoutEffect(() => {
     if (review && !loading) (retry.current ?? view.current ?? create.current)?.focus()
@@ -140,11 +142,11 @@ export function Tickets() {
   return <div className="content content-full user-tickets" data-testid={data ? 'user-tickets' : undefined}>
     <div className={'block block-rounded js-appear-enabled' + (loading ? ' block-mode-loading' : '')} aria-busy={loading}>
       <div className="block-header block-header-default">
-        <h3 className="block-title" id="ticket-history">{ticketText('工单历史')}</h3>
+        <h3 className="block-title" id="ticket-history">{t('工单历史')}</h3>
         <div className="block-options">
           <button type="button" className="btn btn-primary btn-sm btn-rounded px-3" aria-haspopup="dialog"
             disabled={!data || busy || review?.unknown} ref={create} onClick={() => setAction('new')} data-testid="ticket-new">
-            {ticketText('新的工单')}
+            {t('新的工单')}
           </button>
         </div>
       </div>
@@ -154,7 +156,7 @@ export function Tickets() {
           <button type="button" className="btn btn-link alert-link" ref={retry} onClick={recheck} disabled={loading}
             data-testid="ticket-recheck">{t('retry')}</button>
         </div>}
-        {!failed && <div className="ant-table">
+        {!failed && <div className="ant-table v2-ticket-list">
           <div className="ant-table-scroll">
             <div className="ant-table-body overflow-auto" role="region" aria-labelledby="ticket-history" tabIndex={loading ? -1 : 0}>
               <table aria-labelledby="ticket-history">
@@ -162,10 +164,10 @@ export function Tickets() {
                   <tr>
                     <th scope="col">#</th>
                     <th scope="col">{t('主题')}</th>
-                    <th scope="col">{ticketText('工单级别')}</th>
-                    <th scope="col">{ticketText('工单状态')}</th>
+                    <th scope="col">{t('工单级别')}</th>
+                    <th scope="col">{t('工单状态')}</th>
                     <th scope="col">{t('创建时间')}</th>
-                    <th scope="col">{ticketText('最后回复')}</th>
+                    <th scope="col">{t('最后回复')}</th>
                     <th scope="col">{t('操作')}</th>
                   </tr>
                 </thead>
@@ -184,12 +186,12 @@ export function Tickets() {
                     <td><bdi dir="ltr">{row.updated}</bdi></td>
                     <td>
                       <a href={'#/ticket/' + row.id} ref={review?.id === row.id ? view : undefined} data-testid="ticket-view">
-                        {ticketText('查看')}<span className="sr-only"> <bdi dir="ltr">#{row.id}</bdi></span>
+                        {t('查看')}<span className="sr-only"> <bdi dir="ltr">#{row.id}</bdi></span>
                       </a>
                       <span className="ant-divider ant-divider-vertical" aria-hidden="true" />
                       <button type="button" className="btn-link p-0 border-0 bg-transparent" aria-haspopup="dialog"
                         disabled={row.closed || busy || review?.unknown} onClick={() => setAction(row)} data-testid="ticket-close">
-                        {ticketText('关闭')}<span className="sr-only"> <bdi dir="ltr">#{row.id}</bdi></span>
+                        {t('关闭')}<span className="sr-only"> <bdi dir="ltr">#{row.id}</bdi></span>
                       </button>
                     </td>
                   </tr>)}
@@ -209,32 +211,32 @@ export function Tickets() {
       <form className="ant-modal" style={{ width: action === 'new' ? modalWidth.create : modalWidth.close }}
         onSubmit={submit} method="dialog" noValidate>
         <div className="ant-modal-content">
-          <button type="button" className="ant-modal-close" onClick={dismiss} disabled={busy} aria-label={ticketText('关闭')}>
+          <button type="button" className="ant-modal-close" onClick={dismiss} disabled={busy} aria-label={t('关闭')}>
             <span className="ant-modal-close-x"><i className="fa fa-times" aria-hidden="true" /></span>
           </button>
           <div className="ant-modal-header">
-            <div id="ticket-title" className="ant-modal-title">{action === 'new' ? ticketText('新的工单') : label('confirmClose')}</div>
+            <div id="ticket-title" className="ant-modal-title">{action === 'new' ? t('新的工单') : t('确定关闭此工单吗？')}</div>
           </div>
           <div className="ant-modal-body">
             {action === 'new' ? <>
               <div className="form-group">
                 <label htmlFor="ticket-subject">{t('主题')}</label>
                 <input id="ticket-subject" data-testid="ticket-subject" {...fieldProps('subject')} ref={subject} dir="auto"
-                  placeholder={ticketText('请输入工单主题')} value={draft.subject} required maxLength={255} readOnly={locked}
+                  placeholder={t('请输入工单主题')} value={draft.subject} required maxLength={255} readOnly={locked}
                   onChange={event => setDraft({ ...draft, subject: event.target.value })} />
               </div>
               <div className="form-group">
-                <label htmlFor="ticket-level">{ticketText('工单等级')}</label>
+                <label htmlFor="ticket-level">{t('工单等级')}</label>
                 <select id="ticket-level" data-testid="ticket-level" {...fieldProps('level')} value={draft.level} required disabled={locked}
                   onChange={event => setDraft({ ...draft, level: event.target.value })}>
-                  <option value="" disabled>{ticketText('请选择工单等级')}</option>
+                  <option value="" disabled>{t('请选择工单等级')}</option>
                   {priorities.map((key, index) => <option value={index} key={key}>{t(key)}</option>)}
                 </select>
               </div>
               <div className="form-group">
-                <label htmlFor="ticket-body">{ticketText('消息')}</label>
+                <label htmlFor="ticket-body">{t('消息')}</label>
                 <textarea id="ticket-body" data-testid="ticket-body" {...fieldProps('message')} rows={5} dir="auto"
-                  placeholder={ticketText('请描述你遇到的问题')} value={draft.message} required readOnly={locked}
+                  placeholder={t('请描述你遇到的问题')} value={draft.message} required readOnly={locked}
                   onChange={event => setDraft({ ...draft, message: event.target.value })} />
               </div>
               {validate && Object.values(invalid).some(Boolean) &&
@@ -247,7 +249,7 @@ export function Tickets() {
             <button type="submit" className="ant-btn ant-btn-primary" data-testid={action === 'new' ? 'ticket-submit' : 'ticket-close-confirm'}
               disabled={locked}>
               {busy ? <span className="spinner-border spinner-border-sm" role="status" aria-label={t('loading')} />
-                : action === 'new' ? t('确认') : ticketText('关闭')}
+                : action === 'new' ? t('确认') : t('关闭')}
             </button>
           </div>
         </div>

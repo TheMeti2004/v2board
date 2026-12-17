@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { post, userError } from '../../api'
 import { t } from '../../i18n'
+import { PasswordFields } from '../../layout/PasswordFields'
 import { AuthBox } from '../../layout/AuthBox'
 import { Captcha, SendCode, useGuest } from '../../layout/Verification'
 import { signOut } from '../../session'
@@ -11,6 +12,7 @@ export function ForgetPassword() {
     const [captcha, setCaptcha] = useState('')
     const [captchaKey, setCaptchaKey] = useState(0)
     const [error, setError] = useState('')
+    const [mismatch, setMismatch] = useState(false)
     const [busy, setBusy] = useState(false)
     const pending = useRef<AbortController | null>(null)
     useEffect(() => () => pending.current?.abort(), [])
@@ -44,7 +46,7 @@ export function ForgetPassword() {
             return
         }
         if (password !== fields.get('confirmation')) {
-            setError(t('passwordMismatch'))
+            setMismatch(true)
             form.querySelector<HTMLInputElement>('[name="confirmation"]')?.focus()
             return
         }
@@ -74,17 +76,19 @@ export function ForgetPassword() {
                 aria-busy={busy} aria-label={t('重置密码')} aria-describedby={message ? 'forget-error' : undefined}>
                 {message && <div role="alert" id="forget-error" className="alert alert-danger">{message}</div>}
                 <div className="form-group">
-                    <input type="text" name="email" inputMode="email" autoComplete="username" data-testid="forget-email"
-                        className="form-control form-control-alt" placeholder={t('邮箱')} aria-label={t('邮箱')}
+                    <label htmlFor="forget-email">{t('邮箱')}</label>
+                    <input id="forget-email" type="text" name="email" inputMode="email" autoComplete="username" data-testid="forget-email"
+                        className="form-control form-control-alt" placeholder={t('邮箱')}
                         value={address} onChange={event => setAddress(event.target.value)} required disabled={busy} />
                 </div>
                 {needsCaptcha && config.recaptcha_site_key &&
                     <Captcha key={captchaKey} siteKey={config.recaptcha_site_key} onChange={setCaptcha} />}
-                <div className="form-group form-row">
+                <div className="form-group form-row align-items-end">
                     <div className="col-9">
-                        <input type="text" name="email_code" inputMode="numeric" autoComplete="one-time-code"
+                        <label htmlFor="forget-code">{t('邮箱验证码')}</label>
+                        <input id="forget-code" type="text" name="email_code" inputMode="numeric" autoComplete="one-time-code"
                             className="form-control form-control-alt" data-testid="forget-code" required disabled={busy}
-                            placeholder={t('邮箱验证码')} aria-label={t('邮箱验证码')} />
+                            placeholder={t('邮箱验证码')} />
                     </div>
                     <div className="col-3">
                         <SendCode email={email} isforget={1} captcha={needsCaptcha ? captcha : undefined}
@@ -96,16 +100,7 @@ export function ForgetPassword() {
                             }} />
                     </div>
                 </div>
-                <div className="form-group">
-                    <input type="password" name="password" autoComplete="new-password" data-testid="forget-password"
-                        className="form-control form-control-alt" placeholder={t('密码')} aria-label={t('新密码')}
-                        required disabled={busy} />
-                </div>
-                <div className="form-group">
-                    <input type="password" name="confirmation" autoComplete="new-password" data-testid="forget-confirm"
-                        className="form-control form-control-alt" placeholder={t('密码')} aria-label={`${t('确认')} ${t('新密码')}`}
-                        required disabled={busy} />
-                </div>
+                <PasswordFields page="forget" busy={busy} mismatch={mismatch} clearMismatch={() => setMismatch(false)} />
                 <div className="form-group mb-0">
                     <button className="btn btn-block btn-primary font-w400" type="submit"
                         data-testid="forget-submit" disabled={busy}>

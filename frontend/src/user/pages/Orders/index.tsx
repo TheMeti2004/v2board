@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { showModal } from '../../../shared/dialog'
 import { EmptyState } from '../../../shared/EmptyState'
 import { post } from '../../api'
 import { rtl, t } from '../../i18n'
@@ -7,7 +8,7 @@ import { cancelLabel, cancelWarning, orderPeriod, orderStatus } from '../OrderDe
 import { integer, readStatus } from '../OrderDetail/model'
 import { label } from '../PlanDetail/messages'
 import { validTrade } from '../PlanDetail/order'
-import { formatPrice } from '../Plans/model'
+import { formatMoney, readPriceConfig } from '../Plans/model'
 import { orderTime } from './time'
 import './orders.css'
 
@@ -27,13 +28,15 @@ function readRows(value: unknown) {
     }
     seen.add(trade)
     const period = orderPeriod(row.period)
+    const status = readStatus(row.status)
     const created = integer(row.created_at)
     // The list endpoint omits the plan for top-ups and deleted plans.
     const plan = typeof row.plan?.name === 'string' && row.plan.name.trim() ? row.plan.name : undefined
     return {
-      trade, period, status: readStatus(row.status),
+      trade, period, status,
       name: row.period === 'deposit' || row.period === 'reset_price' ? period : plan ?? period,
-      amount: formatPrice(Math.max(0, integer(row.total_amount))),
+      // Pending orders have no selected checkout method in the list.
+      amount: Math.max(0, integer(row.total_amount)) + (status === 0 ? 0 : integer(row.handling_amount ?? 0)),
       date: orderTime(created, false), timestamp: orderTime(created),
     }
   })
@@ -50,25 +53,23 @@ function statusBadge(status: number) {
 }
 
 export function Orders() {
-  const { data, failed, reload } = useSection('user/order/fetch', readRows)
+  const orders = useSection('user/order/fetch', readRows)
+  const config = useSection('user/comm/config', readPriceConfig)
+  const { reload } = orders
+  const failed = orders.failed || config.failed
+  const data = config.data && orders.data
+  const money = (amount: number) => config.data && <bdi dir="ltr">{formatMoney(amount, config.data)}</bdi>
   const mobile = useSyncExternalStore(subscribeWidth, () => narrow.matches || /mobile/i.test(navigator.userAgent))
   const [selected, setSelected] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [review, setReview] = useState<{trade: string, acknowledged: boolean}>()
   const pending = useRef<AbortController | null>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
   const details = useRef<HTMLAnchorElement>(null)
   const retry = useRef<HTMLButtonElement>(null)
   const loading = !data && !failed
   const unresolved = review && data && data.find(row => row.trade === review.trade)?.status !== 2
 
   useEffect(() => () => pending.current?.abort(), [])
-  useLayoutEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    element.showModal()
-    return () => element.close()
-  }, [selected])
   useLayoutEffect(() => {
     if (review && !loading) (retry.current ?? details.current)?.focus()
   }, [review, loading])
@@ -107,7 +108,10 @@ export function Orders() {
     <div className={'block block-rounded' + (loading ? ' block-mode-loading' : '')} aria-busy={loading}>
       <div className="bg-white">
         {failed ? <div className="alert alert-danger" role="alert">
-          {t('error')} <button type="button" ref={retry} className="btn btn-link alert-link" onClick={reload}>{t('retry')}</button>
+          {t('error')} <button type="button" ref={retry} className="btn btn-link alert-link" onClick={() => {
+            if (orders.failed) reload()
+            if (config.failed) config.reload()
+          }}>{t('retry')}</button>
         </div> : mobile ? <div className="am-list">
           <div className="am-list-body">
             {data?.map(row => <div key={row.trade}>
@@ -119,7 +123,7 @@ export function Orders() {
                     <div className="am-list-brief"><bdi dir="ltr">{row.timestamp}</bdi></div>
                   </div>
                   <div className="am-list-extra">
-                    <div><bdi dir="ltr">{row.amount}</bdi></div>
+                    <div>{money(row.amount)}</div>
                     <div>{statusBadge(row.status)}</div>
                   </div>
                   <div className="am-list-arrow am-list-arrow-horizontal" aria-hidden="true" />
@@ -145,7 +149,7 @@ export function Orders() {
                   {data?.map(row => <tr key={row.trade} className="ant-table-row bg-white">
                     <td><a href={'#/order/' + row.trade}><bdi dir="ltr">{row.trade}</bdi></a></td>
                     <td className="text-center"><span className="ant-tag">{row.period}</span></td>
-                    <td><bdi dir="ltr">{row.amount}</bdi></td>
+                    <td>{money(row.amount)}</td>
                     <td>{statusBadge(row.status)}</td>
                     <td><bdi dir="ltr">{row.date}</bdi></td>
                     <td>
@@ -169,14 +173,14 @@ export function Orders() {
         {data?.length === 0 && <EmptyState label={t('empty')} />}
       </div>
     </div>
-    {selected && <dialog ref={dialog} className="ant-modal-wrap ant-modal-mask w-100 mw-100 mh-100 border-0 p-0 m-0"
+    {selected && <dialog ref={showModal} className="ant-modal-wrap ant-modal-mask w-100 mw-100 mh-100 border-0 p-0 m-0"
       aria-labelledby="order-cancel-title" aria-describedby="order-cancel-warning" aria-busy={busy}
       onCancel={event => { event.preventDefault(); dismiss() }}>
       <div className="ant-modal ant-modal-confirm ant-modal-confirm-confirm">
         <div className="ant-modal-content"><div className="ant-modal-body"><div className="ant-modal-confirm-body-wrapper">
           <div className="ant-modal-confirm-body">
             <span className="anticon" aria-hidden="true"><i className="fa fa-question-circle" /></span>
-            <span className="ant-modal-confirm-title" id="order-cancel-title">{rtl ? 'توجه' : t('注意')}</span>
+            <span className="ant-modal-confirm-title" id="order-cancel-title">{cancelLabel()}</span>
             <div className="ant-modal-confirm-content" id="order-cancel-warning">
               {cancelWarning()}
               <div>{t('订单号')} <bdi dir="ltr">{selected}</bdi></div>
@@ -184,7 +188,7 @@ export function Orders() {
           </div>
           <div className="ant-modal-confirm-btns">
             <button type="button" className="ant-btn" onClick={dismiss} disabled={busy} data-testid="order-cancel-dismiss">
-              {t('取消')}
+              {t('保留订单')}
             </button>
             <button type="button" className="ant-btn ant-btn-primary" onClick={cancel} disabled={busy} data-testid="order-cancel-confirm">
               {busy ? <span className="spinner-border spinner-border-sm" role="status" aria-label={t('loading')} /> : cancelLabel()}

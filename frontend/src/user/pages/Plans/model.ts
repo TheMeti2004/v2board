@@ -15,6 +15,20 @@ export function formatPrice(minor: number) {
   return (minor / 100).toFixed(2)
 }
 
+export function readPriceConfig(value: unknown) {
+  if (!value || typeof value !== 'object') throw Error('Invalid price config')
+  const { currency, currency_symbol: symbol } = value as Record<string, unknown>
+  if ((symbol != null && typeof symbol !== 'string') || (currency != null && typeof currency !== 'string')) {
+    throw Error('Invalid currency')
+  }
+  return { symbol: symbol?.trim() ?? '', currency: currency?.trim() ?? '' }
+}
+
+export function formatMoney(minor: number, config: ReturnType<typeof readPriceConfig>) {
+  const { symbol, currency } = config
+  return [symbol !== currency && symbol, formatPrice(minor), currency].filter(Boolean).join(' ')
+}
+
 function integer(value: unknown) {
   const number = typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value
   if (typeof number !== 'number' || !Number.isSafeInteger(number)) throw Error('Invalid plan value')

@@ -1,13 +1,5 @@
 import { HttpError } from '../../../shared/http'
-import { readCurrency } from '../Dashboard/model'
 import type { BillingPeriod } from '../Plans/model'
-
-export function readConfig(value: unknown) {
-  const symbol = readCurrency(value)
-  const { currency } = value as Record<string, unknown>
-  if (currency != null && typeof currency !== 'string') throw Error('Invalid currency')
-  return { symbol, currency: currency ?? '' }
-}
 
 function integer(value: unknown) {
   const number = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value

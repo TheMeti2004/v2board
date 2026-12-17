@@ -2,11 +2,10 @@ import { languages, locale, t } from '../../i18n'
 import { periodLabels, type BillingPeriod } from '../Plans/model'
 
 const statuses = ['待支付', '开通中', '已取消', '已完成', '已折抵']
-const persianStatuses = ['در انتظار پرداخت', 'در حال پردازش', 'لغو شده', 'تکمیل شده', 'تهاتر شده']
 
 export function orderStatus(status: number) {
   const key = statuses[status]
-  return locale === 'fa-IR' ? persianStatuses[status] ?? '—' : key ? t(key) : '—'
+  return key ? t(key) : '—'
 }
 
 export function orderPeriod(period: string) {
@@ -16,13 +15,11 @@ export function orderPeriod(period: string) {
 }
 
 export function cancelLabel() {
-  return locale === 'fa-IR' ? 'لغو سفارش' : t('关闭订单')
+  return t('关闭订单')
 }
 
 export function cancelWarning() {
-  return locale === 'fa-IR'
-    ? 'اگر قبلاً پرداخت کرده‌اید، لغو سفارش ممکن است مانع ثبت پرداخت شود. سفارش لغو شود؟'
-    : t('如果你已经付款，取消订单可能会导致支付失败，确定取消订单吗？')
+  return t('如果你已经付款，取消订单可能会导致支付失败，确定取消订单吗？')
 }
 
 // Extra checkout states absent from the theme, in the language selector's order.

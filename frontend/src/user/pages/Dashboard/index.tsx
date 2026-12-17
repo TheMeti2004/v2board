@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { showModal } from '../../../shared/dialog'
 import { QRCodeSVG } from 'qrcode.react'
 import { HttpError } from '../../../shared/http'
 import { post } from '../../api'
@@ -27,7 +28,10 @@ export function Dashboard() {
   const [slide, setSlide] = useState(0)
   const [paused, setPaused] = useState(false)
   const [overlay, setOverlay] = useState<Overlay | null>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const alternative = useRef<HTMLAnchorElement>(null)
+  const qrButton = useRef<HTMLButtonElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
   const pending = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<'success' | 'error' | Action | null>(null)
@@ -63,17 +67,27 @@ export function Dashboard() {
     return () => window.clearInterval(timer)
   }, [notices.data, paused, overlay])
 
-  useLayoutEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    element.showModal()
-    return () => element.close()
-  }, [overlay])
 
   useEffect(() => () => pending.current?.abort(), [])
 
+  function open(next: Overlay, trigger: HTMLElement) {
+    opener.current = trigger
+    setOverlay(next)
+  }
+
+  useLayoutEffect(() => {
+    if (overlay === 'qr') closeButton.current?.focus()
+    if (!overlay && opener.current) {
+      const previous = opener.current
+      opener.current = null
+      if (previous.isConnected && !previous.matches(':disabled')) previous.focus()
+      else alternative.current?.focus()
+    }
+  }, [overlay])
+
   function dismiss() {
     if (!pending.current) setOverlay(overlay === 'qr' ? 'quick' : null)
+    if (overlay === 'qr') requestAnimationFrame(() => qrButton.current?.focus())
   }
 
   async function confirmAction() {
@@ -122,8 +136,8 @@ export function Dashboard() {
   const announcement = notice && <a className="block block-rounded bg-image mb-0 v2board-bg-pixels"
     style={notice.image ? { backgroundImage: 'url(' + JSON.stringify(notice.image) + ')', backgroundSize: 'cover' } : undefined}
     href="#/dashboard" role="button" aria-haspopup="dialog" data-testid="dashboard-notice"
-    onClick={event => { event.preventDefault(); setOverlay(notice) }}
-    onKeyDown={event => { if (event.key === ' ') { event.preventDefault(); setOverlay(notice) } }}>
+    onClick={event => { event.preventDefault(); open(notice, event.currentTarget) }}
+    onKeyDown={event => { if (event.key === ' ') { event.preventDefault(); open(notice, event.currentTarget) } }}>
     <div className="block-content bg-black-50">
       <div className="mb-5 mb-sm-7 d-sm-flex justify-content-sm-between align-items-sm-center">
         <p><span className="badge badge-danger p-2 text-uppercase">{t('公告')}</span></p>
@@ -144,7 +158,7 @@ export function Dashboard() {
     {highUsage && plan.rate < 100 && <div className="alert alert-info" role="alert">
       <p className="mb-0">{t('当前已使用流量达{rate}%', { rate: plan.rate })}{' '}
         {canReset && <button className="dashboard-inline text-primary" disabled={busy || uncertain}
-          data-testid="dashboard-reset-alert" onClick={() => setOverlay('reset')}><strong>{actions.reset}</strong></button>}
+          data-testid="dashboard-reset-alert" aria-haspopup="dialog" onClick={event => open('reset', event.currentTarget)}><strong>{actions.reset}</strong></button>}
       </p>
     </div>}
     {notices.failed && readError(t('公告'), notices.reload)}
@@ -199,9 +213,9 @@ export function Dashboard() {
                 <span className="font-w700">{t('在线设备 {alive_ip}/{device_limit}', { alive_ip: plan.online, device_limit: plan.limit })}</span>
               </p>
               {canReset && <div className="mb-4"><button className="ant-btn ant-btn-primary" data-testid="dashboard-reset"
-                disabled={busy || uncertain} onClick={() => setOverlay('reset')}>{actions.reset}</button></div>}
+                disabled={busy || uncertain} aria-haspopup="dialog" onClick={event => open('reset', event.currentTarget)}>{actions.reset}</button></div>}
               {canStart && <div className="mb-4"><button className="ant-btn ant-btn-primary" data-testid="dashboard-new-period"
-                disabled={busy || uncertain} onClick={() => setOverlay('period')}>{actions.period}</button></div>}
+                disabled={busy || uncertain} aria-haspopup="dialog" onClick={event => open('period', event.currentTarget)}>{actions.period}</button></div>}
               {expired && <div className="mb-4"><a className="ant-btn ant-btn-primary" href={planRoute}>{planLabel}</a></div>}
             </div>}
         </div>
@@ -218,12 +232,12 @@ export function Dashboard() {
               <i className="nav-main-link-icon si si-book-open" aria-hidden="true" />
             </a>
             <button className="v2board-shortcuts-item" disabled={!url} data-testid="dashboard-quick"
-              onClick={() => { setCopyStatus(''); setOverlay('quick') }}>
+              aria-haspopup="dialog" onClick={event => { setCopyStatus(''); open('quick', event.currentTarget) }}>
               <div>{t('一键订阅')}</div>
               <div className="description">{t('快速将节点导入对应客户端进行使用')}</div>
               <i className="nav-main-link-icon si si-feed" aria-hidden="true" />
             </button>
-            <a className="v2board-shortcuts-item" href={planRoute} data-testid="dashboard-plan">
+            <a ref={alternative} className="v2board-shortcuts-item" href={planRoute} data-testid="dashboard-plan">
               <div>{planLabel}</div>
               <div className="description">{t(renew ? '对您当前的订阅进行续费' : '对您当前的订阅进行购买')}</div>
               <i className={'nav-main-link-icon si si-' + (renew ? 'clock' : 'bag')} aria-hidden="true" />
@@ -237,9 +251,10 @@ export function Dashboard() {
         </div></div>
       </div>
     </div></div>
-    {overlay && <dialog ref={dialog} className={'dashboard-dialog ant-modal-wrap ant-modal-mask' +
+    {overlay && <dialog ref={showModal} className={'dashboard-dialog ant-modal-wrap ant-modal-mask' +
       (quick && mobile ? ' dashboard-sheet' : quick || overlay === 'qr' ? ' ant-modal-centered' : '')}
-      aria-label={title} aria-busy={busy} onCancel={event => { event.preventDefault(); dismiss() }}
+      aria-label={title} aria-busy={busy} aria-describedby={confirming ? 'dashboard-warning' : undefined}
+      onCancel={event => { event.preventDefault(); dismiss() }}
       onClick={event => { if (event.target === event.currentTarget) dismiss() }}>
       <div className={'ant-modal' + (confirming ? ' ant-modal-confirm ant-modal-confirm-confirm' : '')}>
         <div className="ant-modal-content">
@@ -247,7 +262,7 @@ export function Dashboard() {
             <div className="ant-modal-confirm-body">
               <span className="anticon" aria-hidden="true"><i className="fa fa-exclamation-circle" /></span>
               <span className="ant-modal-confirm-title">{title}</span>
-              <div className="ant-modal-confirm-content">
+              <div className="ant-modal-confirm-content" id="dashboard-warning">
                 {overlay === 'period' ? actions.warning : <>
                   {t('点击「确定」将会跳转到收银台，支付订单后系统将会清空您当月已使用流量。')}
                   {currency.data && <div className="mt-2">{t('流量重置包')} <bdi>{currency.data}{(plan.resetPrice / 100).toFixed(2)}</bdi></div>}
@@ -274,7 +289,7 @@ export function Dashboard() {
               <div>{t('复制订阅地址')}</div>
             </button>
             {copyStatus && <div role="status" className="text-center">{t(copyStatus)}</div>}
-            <button className="item___yrtOv" onClick={() => setOverlay('qr')} data-testid="dashboard-qr">
+            <button className="item___yrtOv" ref={qrButton} onClick={() => setOverlay('qr')} data-testid="dashboard-qr">
               <div><i className="fa fa-qrcode mr-2" aria-hidden="true" /></div>
               <div>{t('扫描二维码订阅')}</div>
             </button>
@@ -292,6 +307,10 @@ export function Dashboard() {
               <div className="mt-2">{t('使用支持扫码的客户端进行订阅')}</div>
             </> : <div role="alert">{t('error')}</div>}
           </div>}
+          {(quick || overlay === 'qr') && <button type="button" className="ant-modal-close subscription-close"
+            aria-label={t('关闭')} ref={closeButton} onClick={dismiss} data-testid="subscription-close">
+            <span aria-hidden="true">×</span>
+          </button>}
         </div>
       </div>
     </dialog>}

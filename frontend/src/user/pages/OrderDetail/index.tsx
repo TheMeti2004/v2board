@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useRef } from 'react'
+import { showModal } from '../../../shared/dialog'
 import { QRCodeSVG } from 'qrcode.react'
 import { rtl, t } from '../../i18n'
-import { formatPrice } from '../Plans/model'
+import { formatMoney, formatPrice } from '../Plans/model'
 import { cancelLabel, cancelWarning, label, orderPeriod, orderStatus } from './labels'
 import { useOrder } from './useOrder'
 import '../PlanDetail/detail.css'
@@ -15,14 +16,7 @@ export function OrderDetail({ tradeNo }: { tradeNo: string }) {
     order, config, failed, refresh, submit, method, methods, retryMethods, showCard, card,
     select, payment, fee, payable, locked, disabled, busy, notice, checkFailed, qr, overlay, setOverlay,
   } = useOrder(tradeNo)
-  const dialog = useRef<HTMLDialogElement>(null)
   const reopen = useRef<HTMLButtonElement>(null)
-  useLayoutEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    element.showModal()
-    return () => element.close()
-  }, [overlay])
 
   function dismiss() {
     if (busy) return
@@ -44,7 +38,7 @@ export function OrderDetail({ tradeNo }: { tradeNo: string }) {
     <div className="spinner-grow text-primary" role="status"><span className="sr-only">{t('loading')}</span></div>
   </div>
 
-  const { symbol, currency } = config
+  const { symbol } = config
   const { status, deposit, amount } = order
   const pending = status === 0
   const completed = status === 3 || status === 4
@@ -59,7 +53,7 @@ export function OrderDetail({ tradeNo }: { tradeNo: string }) {
   ].filter(row => row.value > 0)
   const cardTitle = rtl ? 'اطلاعات کارت اعتباری' : t('填写信用卡支付信息')
   const warning = checkFailed || payment === 'unknown' ? label('unknown') : notice
-  const total = <bdi dir="ltr">{symbol} {formatPrice(amount + fee)} {currency}</bdi>
+  const total = <bdi dir="ltr">{formatMoney(amount + fee, config)}</bdi>
   const wallet = deposit && <>
     <div><span>{label('bonus')}</span><span><bdi dir="ltr">{symbol}{formatPrice(order.bonus)}</bdi></span></div>
     <div><span>{label('credit')}</span><span><bdi dir="ltr">{symbol}{formatPrice(order.credit)}</bdi></span></div>
@@ -82,7 +76,7 @@ export function OrderDetail({ tradeNo }: { tradeNo: string }) {
                 {checkFailed && <div role="alert" className="alert alert-warning mt-3">{t('unknown')} {check}</div>}
               </div>}
               {status === 3 && !deposit && <div className="ant-result-subtitle">
-                {rtl ? 'پرداخت انجام شد و سرویس فعال است.' : t('订单已支付并开通。')}
+                {t('订单已支付并开通。')}
               </div>}
               {completed && <div className="ant-result-extra">
                 <a className="btn btn-primary btn-sm btn-danger btn-rounded px-3" href={deposit ? '#/profile' : '#/knowledge'}>
@@ -118,13 +112,16 @@ export function OrderDetail({ tradeNo }: { tradeNo: string }) {
             </h3>
             {pending && <div className="block-options">
               <button type="button" className="btn btn-primary btn-sm btn-danger btn-rounded px-3"
-                disabled={!!busy || checkFailed} aria-haspopup="dialog" data-testid="order-cancel"
+                disabled={!!busy || checkFailed || payment === 'unknown'} aria-haspopup="dialog" data-testid="order-cancel"
                 onClick={() => setOverlay('cancel')}>{busy === 'cancel' ? spinner : cancelLabel()}</button>
             </div>}
           </div>
           <div className="block-content pb-4">
             <div className="v2board-order-info">
               <div><span>{t('订单号')}：</span><span><bdi dir="ltr">{order.tradeNo}</bdi></span></div>
+              {pending && fee > 0 && <div>
+                <span>{t('手续费前金额')}：</span><span><bdi dir="ltr">{formatMoney(amount, config)}</bdi></span>
+              </div>}
               {adjustments.map(row => <div key={row.key}>
                 <span>{row.title}：</span><span><bdi dir="ltr">{symbol}{formatPrice(row.value)}</bdi></span>
               </div>)}
@@ -197,11 +194,11 @@ export function OrderDetail({ tradeNo }: { tradeNo: string }) {
           <h1 className="text-light mt-3 mb-3" data-testid="order-amount" aria-live="polite">{total}</h1>
           <button type="button" className="btn btn-block btn-primary" data-testid="order-checkout"
             disabled={disabled} onClick={() => submit('checkout')}>
-            {busy === 'checkout' ? spinner : locked ? t('等待支付中') :
+            {busy === 'checkout' ? spinner : checkFailed || payment === 'unknown' ? t('支付状态未知') : locked ? t('等待支付中') :
               <span><i className="far fa-check-circle" aria-hidden="true" /> {t('结账')}</span>}
           </button>
           {payable && !!methods?.length && !method && !locked && <div className="mt-3" role="status">{t('请选择支付方式')}</div>}
-          {qr && <button type="button" ref={reopen} className="btn btn-block btn-light"
+          {qr && !checkFailed && <button type="button" ref={reopen} className="btn btn-block btn-light"
             data-testid="order-qr-show" aria-haspopup="dialog" onClick={() => setOverlay('qr')}>{label('qr')}</button>}
           {(warning || locked) && <div className="alert alert-warning mt-3 mb-0" role={warning ? 'alert' : 'status'}>
             {warning || t('等待支付中')} <div className="mt-2">{check}</div>
@@ -210,7 +207,7 @@ export function OrderDetail({ tradeNo }: { tradeNo: string }) {
       </div>}
     </div>
     {back}
-    {overlay && <dialog ref={dialog} className={'ant-modal-wrap ant-modal-mask w-100 mw-100 mh-100 border-0 p-0 m-0' +
+    {overlay && <dialog ref={showModal} className={'ant-modal-wrap ant-modal-mask w-100 mw-100 mh-100 border-0 p-0 m-0' +
       (overlay === 'qr' ? ' ant-modal-centered v2board-payment-qrcode' : '')}
       aria-label={overlay === 'qr' ? t('等待支付中') : cancelLabel()} aria-busy={!!busy}
       aria-describedby={overlay === 'cancel' ? 'order-cancel-warning' : undefined}
@@ -231,7 +228,7 @@ export function OrderDetail({ tradeNo }: { tradeNo: string }) {
         <div className="ant-modal-content"><div className="ant-modal-body"><div className="ant-modal-confirm-body-wrapper">
           <div className="ant-modal-confirm-body">
             <span className="anticon" aria-hidden="true"><i className="fa fa-exclamation-circle" /></span>
-            <span className="ant-modal-confirm-title">{rtl ? 'توجه' : t('注意')}</span>
+            <span className="ant-modal-confirm-title">{cancelLabel()}</span>
             <div className="ant-modal-confirm-content" id="order-cancel-warning">
               {cancelWarning()}
               <div>{t('订单号')} <bdi dir="ltr">{order.tradeNo}</bdi></div>
@@ -239,7 +236,7 @@ export function OrderDetail({ tradeNo }: { tradeNo: string }) {
           </div>
           <div className="ant-modal-confirm-btns">
             <button type="button" className="ant-btn" disabled={!!busy} onClick={dismiss} data-testid="order-cancel-dismiss">
-              {t('取消')}
+              {t('保留订单')}
             </button>
             <button type="button" className="ant-btn ant-btn-primary" disabled={!!busy} data-testid="order-cancel-confirm"
               onClick={() => submit('cancel')}>{busy === 'cancel' ? spinner : cancelLabel()}</button>

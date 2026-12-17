@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { get, post, postEnvelope } from '../../api'
 import { t } from '../../i18n'
 import { useSection } from '../../useSection'
-import { readConfig } from '../PlanDetail/order'
+import { readPriceConfig } from '../Plans/model'
 import { label } from './labels'
 import { checkoutUrl, handlingFee, paymentRefused, readMethods, readOrder, readStatus, type PaymentMethod } from './model'
 import { useStripeCard } from './stripe'
@@ -16,7 +16,7 @@ export function useOrder(tradeNo: string) {
   const query = '?trade_no=' + encodeURIComponent(tradeNo)
   const parse = useCallback((value: unknown) => readOrder(value, tradeNo), [tradeNo])
   const detail = useSection('user/order/detail' + query, parse)
-  const config = useSection('user/comm/config', readConfig)
+  const config = useSection('user/comm/config', readPriceConfig)
   const order = detail.data
   const status = order?.status
   const payable = order?.status === 0 && order.amount > 0

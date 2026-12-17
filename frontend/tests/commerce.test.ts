@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readPlan, readPlans } from '../src/user/pages/Plans/model'
+import { formatMoney, readPlan, readPlans, readPriceConfig } from '../src/user/pages/Plans/model'
 import { clearAttempt, discount, markAttempt, readAttempt, readCoupon, readOrders, recoverTrade } from '../src/user/pages/PlanDetail/order'
 import { checkoutUrl, handlingFee, readMethods, readOrder, readStatus } from '../src/user/pages/OrderDetail/model'
 
@@ -8,6 +8,16 @@ const row = {plan, plan_id:1, period:'month_price', created_at:1700000000, statu
 const method = {id:2,payment:'Example',name:'Demo',handling_fee_percent:'2.50',handling_fee_fixed:50}
 
 describe('subscription purchase', () => {
+  it('formats the configured unit once, including zero and fractional prices', () => {
+    const eur = readPriceConfig({ currency: ' EUR ', currency_symbol: '€' })
+    expect(formatMoney(0, eur)).toBe('€ 0.00 EUR')
+    expect(formatMoney(5, eur)).toBe('€ 0.05 EUR')
+    expect(formatMoney(1050, readPriceConfig({ currency: 'CNY', currency_symbol: null }))).toBe('10.50 CNY')
+    expect(formatMoney(101, readPriceConfig({ currency: 'USD', currency_symbol: 'USD' }))).toBe('1.01 USD')
+    expect(formatMoney(123, readPriceConfig({ currency_symbol: '£' }))).toBe('£ 1.23')
+    expect(() => readPriceConfig({ currency: [] })).toThrow()
+  })
+
   it('distinguishes hidden plans, unlimited capacity, full plans and free periods',() => {
     const visible = readPlans([plan,{...plan,show:0,id:2},{...plan,capacity_limit:0,id:3}])
     expect(visible.map(p => p.remaining)).toEqual([null,0])

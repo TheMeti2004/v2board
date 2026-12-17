@@ -2,8 +2,7 @@ import { HttpError } from '../../../shared/http'
 import { getEnvelope } from '../../api'
 import { t } from '../../i18n'
 import { orderTime } from '../Orders/time'
-import { readConfig } from '../PlanDetail/order'
-import { formatPrice } from '../Plans/model'
+import { formatPrice, readPriceConfig } from '../Plans/model'
 import { label } from './messages'
 
 function numeric(value: unknown) {
@@ -24,7 +23,7 @@ function integer(value: unknown) {
 }
 
 export function readSettings(value: unknown) {
-  const currency = readConfig(value)
+  const currency = readPriceConfig(value)
   const config = value as Record<string, unknown>
   const methods: unknown = config.withdraw_methods ?? []
   if (!Array.isArray(methods) || methods.some(method => typeof method !== 'string' || !method.trim())) {

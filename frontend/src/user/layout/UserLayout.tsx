@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { disable, enable } from 'darkreader'
+import { isDark, saveDarkMode } from '../../shared/darkMode'
 import { locale, rtl, t } from '../i18n'
 import { signOut } from '../session'
 import { Language } from './Language'
@@ -17,14 +17,6 @@ const menu = [
   ['财务'], ['我的订单','/order','list'], ['我的邀请','/invite','users'],
   ['用户'], ['个人中心','/profile','user'], ['我的工单','/ticket','support'], ['流量明细','/traffic','bar-chart'],
 ] as const
-
-export function isDark() {
-  return /(?:^|;\s*)dark_mode=1(?:;|$)/.test(document.cookie)
-}
-export function darkMode(dark:boolean) {
-  if (dark) enable({brightness:100, contrast:90, sepia:10})
-  else disable()
-}
 
 export function UserLayout({path, children}: {path:string; children:ReactNode}) {
   const account = useAccount()
@@ -66,14 +58,15 @@ export function UserLayout({path, children}: {path:string; children:ReactNode}) 
   },[sidebar,expanded])
 
   function toggleTheme() {
-    darkMode(!dark)
-    document.cookie = 'dark_mode=' + Number(!dark) + '; Path=/; Max-Age=31536000; SameSite=Lax'
+    saveDarkMode(!dark)
     setDark(!dark)
   }
   return <div id="page-container" className={[locale, 'sidebar-o side-scroll page-header-fixed main-content-boxed side-trans-enabled',
     rtl && 'sidebar-r', settings.theme.sidebar === 'dark' && 'sidebar-dark', darkHeader && 'page-header-dark',
     sidebar && 'sidebar-o-xs'].filter(Boolean).join(' ')}>
-    {sidebar && <div className="v2board-nav-mask" onClick={() => setSidebar(false)} />}
+    <button className="skip-main" type="button" disabled={sidebar}
+      onClick={() => document.getElementById('main-container')?.focus()}>{t('跳到主要内容')}</button>
+    {sidebar && <div className="v2board-nav-mask" onClick={() => {setSidebar(false);requestAnimationFrame(() => opener.current?.focus())}} />}
     <nav id="sidebar" aria-label={t('menu')} inert={mobile && !sidebar}>
       <div className="smini-hidden bg-header-dark">
         <div className="content-header justify-content-lg-center bg-white-10">
@@ -101,13 +94,15 @@ export function UserLayout({path, children}: {path:string; children:ReactNode}) 
             aria-label={t('menu')} aria-expanded={sidebar} aria-controls="sidebar" onClick={() => setSidebar(!sidebar)}>
             <i className="fa fa-fw fa-bars" />
           </button>
-          <span className={'v2board-container-title '+ (darkHeader?'text-white':'text-black')}>{title && t(title)}</span>
+          <span role="heading" aria-level={1} className={'v2board-container-title '+ (darkHeader?'text-white':'text-black')}>{title && t(title)}</span>
         </div>
         <div className="user-tools">
           <button type="button" className={button+' mr-1'} aria-label={t('darkMode')} data-testid="user-dark"
             aria-pressed={dark} onClick={toggleTheme}><i className={dark ? 'fa fa-moon':'fa fa-sun'} /></button>
           <Language />
-          <div className="dropdown d-inline-block" ref={dropdown}>
+          <div className="dropdown d-inline-block" ref={dropdown} onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false)
+          }}>
             <button type="button" data-testid="user-account" className={button} aria-label={account.email}
               aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
               <i className="fa fa-user-circle" />
@@ -125,6 +120,6 @@ export function UserLayout({path, children}: {path:string; children:ReactNode}) 
         </div>
       </div>
     </header>
-    <main id="main-container" inert={mobile && sidebar}>{children}</main>
+    <main id="main-container" tabIndex={-1} inert={mobile && sidebar}>{children}</main>
   </div>
 }

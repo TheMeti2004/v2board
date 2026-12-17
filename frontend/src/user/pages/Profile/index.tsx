@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { showModal } from '../../../shared/dialog'
 import { get, post, postEnvelope } from '../../api'
 import { rtl, t } from '../../i18n'
+import { PasswordFields } from '../../layout/PasswordFields'
 import { signOut } from '../../session'
 import {
   actionError, checkDeposit, createDeposit, depositAmount, readAccount, readBinding, readConfig,
@@ -12,11 +14,6 @@ type Account = Awaited<ReturnType<typeof readAccount>>
 type Config = Awaited<ReturnType<typeof readConfig>>
 type Dialog = Mutation | 'bind'
 type Gift = { data: boolean, type: number, value: number }
-const passwordFields = [
-  ['old_password', 'old', '旧密码', '请输入旧密码'],
-  ['new_password', 'new', '新密码', '请输入新密码'],
-  ['re_password', 'repeat', '新密码', '请输入新密码'],
-] as const
 const reminders = ['remind_expire', 'remind_traffic'] as const
 const modalWidth = { confirm: 416, bind: 520 }
 
@@ -27,6 +24,7 @@ export function Profile() {
   const [reload, setReload] = useState(0)
   const [depositLocked, setDepositLocked] = useState(false)
   const [action, setAction] = useState<Dialog | null>(null)
+  const [mismatch, setMismatch] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ message: string, success?: boolean }>()
   const [dialogMessage, setDialogMessage] = useState('')
@@ -88,11 +86,10 @@ export function Profile() {
   }, [notice])
 
   useEffect(() => {
-    if (!action) {
-      dialog.current?.close()
-      return
-    }
-    dialog.current?.showModal()
+    if (action) return showModal(dialog.current)
+  }, [action])
+
+  useEffect(() => {
     if (action !== 'bind') return
     const request = new AbortController()
     readBinding(request.signal).then(result => {
@@ -133,7 +130,7 @@ export function Profile() {
       setNotice({ message: t('required') })
       empty.focus()
     } else if (password !== fields.get('re_password')) {
-      setNotice({ message: rtl ? t('passwordMismatch') : t('两次新密码输入不同') })
+      setMismatch(true)
       form.querySelector<HTMLInputElement>('[name="re_password"]')?.focus()
     } else if (Array.from(password).length < 8) {
       setNotice({ message: t('shortPassword') })
@@ -299,13 +296,7 @@ export function Profile() {
         <div className="block-content">
           <form method="post" className="row push" ref={passwordForm} noValidate onSubmit={reviewPassword} aria-label={t('修改密码')}>
             <div className="col-lg-8 col-xl-5">
-              {passwordFields.map(([name, id, key, placeholder]) => <div key={id} className="form-group">
-                <label htmlFor={'profile-' + id}>{t(key)}</label>
-                <input type="password" name={name} id={'profile-' + id} className="form-control"
-                  autoComplete={id === 'old' ? 'current-password' : 'new-password'} placeholder={t(placeholder)}
-                  aria-label={id === 'repeat' ? t('确认') + ' ' + t(key) : undefined}
-                  data-testid={'profile-' + id + '-password'} required readOnly={busy} />
-              </div>)}
+              <PasswordFields page="profile" busy={busy} mismatch={mismatch} clearMismatch={() => setMismatch(false)} />
               <button type="submit" className="ant-btn ant-btn-primary" disabled={disabled} data-testid="profile-save">
                 <span>{t('保存')}</span>
               </button>
@@ -361,6 +352,7 @@ export function Profile() {
     </div></div>
     <dialog ref={dialog} className="ant-modal-wrap ant-modal-mask w-100 mw-100 mh-100 border-0 p-0 m-0"
       aria-label={title} data-testid="profile-dialog" aria-busy={busy}
+      aria-describedby={action && action !== 'bind' && action !== 'deposit' ? 'profile-warning' : undefined}
       onCancel={event => { event.preventDefault(); cancel() }}>
       {action === 'bind' ? <div className="ant-modal" style={{ width: modalWidth.bind }}>
         <div className="ant-modal-content">
@@ -398,7 +390,7 @@ export function Profile() {
                 aria-label={label('amount') + ' ' + config.currency} onInput={() => setDialogMessage('')}
                 aria-invalid={!!dialogMessage} readOnly={busy} required /> : title}
             </span>
-            <div className="ant-modal-confirm-content">
+            <div className="ant-modal-confirm-content" id="profile-warning">
               {action === 'reset' ? t('如果你的订阅地址或信息泄露可以进行此操作。重置后你的UUID及订阅将会变更，需要重新进行订阅。')
                 : action === 'unbind' ? label('rebind') : action === 'password' ? label('signIn')
                 : action === 'gift' ? t('兑换') : action === 'deposit' ? null : label(account[action] ? 'off' : 'on')}

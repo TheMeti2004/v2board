@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { showModal } from '../../../shared/dialog'
 import { EmptyState } from '../../../shared/EmptyState'
 import { get, post } from '../../api'
 import { rtl, t } from '../../i18n'
@@ -87,9 +88,10 @@ export function Invite() {
     return () => clearTimeout(timeout)
   }, [notice])
   useEffect(() => {
-    if (!action) return dialog.current?.close()
-    dialog.current?.showModal()
+    if (!action) return
+    const cleanup = showModal(dialog.current)
     dialog.current?.querySelector<HTMLElement>('[required]')?.focus()
+    return cleanup
   }, [action])
 
   function open(next: Action) {

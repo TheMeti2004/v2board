@@ -2,6 +2,8 @@
 
 ## Installation and upgrades
 
+- Raised the minimum Guzzle version to 7.19.1 for [GHSA-jxpx-53gf-mvvw](https://github.com/guzzle/guzzle/security/advisories/GHSA-jxpx-53gf-mvvw). Reinstall dependencies from the updated root lock before restarting PHP workers. The archived P8 recovery files retain their original fingerprints.
+
 - The default backend now uses Laravel 13, PHP 8.5 and a single root Composer lock. Both clean install checks build the same Dockerfile. Local Compose starts Horizon and the scheduler after application health checks.
 - The [new local installation](../docker/README.fa.md#fresh) requires explicit initialization. Existing installations must [identify the P8 runtime](../docker/README.fa.md#transition) before switching. Both P8 layouts share a Git revision and have separate dependency and image records.
 - The fresh installer checks for an empty database and creates one administrator. The P8-to-P9 upgrade preserves the schema. Historical SQL replay is disabled.

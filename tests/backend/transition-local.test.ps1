@@ -144,6 +144,16 @@ try {
     $null = New-Item -ItemType HardLink -Path "$source/linked" -Target $override
     Assert-Rejected { Invoke-TransitionTest @begin } 'link or path'
     Remove-Item -LiteralPath "$source/linked"
+    # The archived P8 override and the P9 root use the same PHP version, but separate dependency graphs.
+    [IO.File]::Copy("$p8/docker/php85/composer.lock","$target/composer.lock",$true)
+    Assert-Rejected { Invoke-TransitionTest @begin } 'Unrecognized root Composer lock'
+    [IO.File]::Copy("$root/composer.lock","$target/composer.lock",$true)
+    [IO.File]::Copy("$p8/docker/php85/composer.json","$target/composer.json",$true)
+    Assert-Rejected { Invoke-TransitionTest @begin } 'Unrecognized P9 runtime'
+    [IO.File]::Copy("$root/composer.json","$target/composer.json",$true)
+    [IO.File]::Copy("$root/composer.lock","$source/docker/php85/composer.lock",$true)
+    Assert-Rejected { Invoke-TransitionTest @begin } 'P8 runtime mismatch: composer.lock'
+    [IO.File]::Copy("$p8/docker/php85/composer.lock","$source/docker/php85/composer.lock",$true)
     [IO.File]::Copy("$p8/docker/php85/Dockerfile","$target/docker/Dockerfile",$true)
     Assert-Rejected { Invoke-TransitionTest @begin } 'Unrecognized P9 runtime'
     [IO.File]::Copy("$root/docker/Dockerfile","$target/docker/Dockerfile",$true)

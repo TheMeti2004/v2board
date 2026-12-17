@@ -34,6 +34,12 @@ window.adminI18n = (function () {
     function change(event) {
         const next = event.target.value;
         if (next === locale || !has(names, next)) return;
+        // Ask the settings form before persisting a preference that triggers a reload.
+        if (/^#\/config\/system\/?(?:\?|$)/.test(window.location.hash) &&
+            !window.dispatchEvent(new Event('admin:leave-plans', { cancelable: true }))) {
+            event.target.value = locale;
+            return;
+        }
         try {
             window.localStorage.setItem(storageKey, next);
         } catch (error) {

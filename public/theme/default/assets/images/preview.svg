@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" preserveAspectRatio="xMidYMid slice">
+    <linearGradient id="blue" x2="0" y2="1">
+        <stop stop-color="#3484d9"/>
+        <stop offset="1" stop-color="#0755ac"/>
+    </linearGradient>
+    <rect width="1200" height="320" fill="url(#blue)"/>
+    <path d="M0 180Q200 95 600 200T1200 130V320H0Z" fill="#fff" opacity=".09"/>
+    <path d="M0 225Q350 320 670 205T1200 190V320H0Z" fill="#053672" opacity=".15"/>
+</svg>

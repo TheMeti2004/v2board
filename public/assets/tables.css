@@ -1,0 +1,156 @@
+/* Keep horizontal movement inside the table, including legacy group lists
+   without an Ant scroll wrapper. Leave room for keyboard focus at the edge. */
+#main-container .ant-table-content > .ant-table-body {
+    overflow-x: auto;
+}
+
+#main-container .ant-table-body:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
+/* Preserve the icon and switch sizes while extending their actual hit areas. */
+.admin-plans #main-container .ant-table-body :is(.anticon-menu, .plan-sort) {
+    display: inline-grid;
+    place-items: center;
+    min-width: 28px;
+    min-height: 28px;
+}
+
+.admin-plans #main-container .ant-table-body .ant-switch-small::before {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
+}
+
+#main-container :is(.v2-ticket-list, .v2-group-list, .v2-user-list) td:last-child :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 28px;
+}
+
+#main-container :is(.v2-ticket-list, .v2-group-list, .v2-user-list) td:last-child :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+@media (max-width: 767.98px) {
+    /* The invitation action can be wider than the space beside the title. */
+    #main-container .content-full .row .col-md-12 .block-header-default {
+        flex-wrap: wrap;
+        gap: .5rem;
+    }
+
+    #main-container .content-full .row .col-md-12 .block-header-default .block-options {
+        padding-inline: 0;
+        margin-inline-start: auto;
+    }
+
+    /* Use the actual last column on both sides. A cloned, independently
+       sized Ant column can cover the status or drift as row heights change. */
+    #main-container :is(.v2-user-list, .v2-ticket-list) .ant-table-fixed-right {
+        display: none;
+    }
+
+    #main-container :is(.v2-user-list, .v2-ticket-list) .ant-table-body {
+        container-type: inline-size;
+        scroll-padding-inline-end: calc(var(--actions) + 4px);
+    }
+
+    #main-container :is(.v2-user-list, .v2-ticket-list) .ant-table-body table {
+        table-layout: fixed;
+    }
+
+    #main-container :is(.v2-user-list, .v2-ticket-list, .v2-group-list) tr > :is(th, td) {
+        padding-inline: 5px;
+        overflow-wrap: anywhere;
+    }
+
+    #main-container .v2-group-list table {
+        white-space: normal !important;
+    }
+
+    #main-container .v2-group-list tr > :last-child {
+        width: 70px;
+        text-align: center !important;
+    }
+
+    #main-container :is(.v2-user-list, .v2-ticket-list) tr > :last-child:not([colspan]) {
+        position: sticky;
+        inset-inline-end: 0;
+        z-index: 1;
+        width: var(--actions);
+        color: inherit;
+        text-align: center !important;
+        background-color: #fff;
+        border-inline-start: 1px solid #e8e8e8;
+    }
+
+    #main-container :is(.v2-user-list, .v2-ticket-list) tr > th:last-child {
+        background-color: #fafafa;
+    }
+
+    #main-container :is(.v2-user-list, .v2-ticket-list) .ant-table-fixed-columns-in-body > * {
+        visibility: visible;
+    }
+
+    /* Keep ID, a wrapping email, the sortable status and actions in view. */
+    #main-container .v2-user-list {
+        --actions: 80px;
+    }
+
+    #main-container .v2-user-list th:first-child { width: 48px; }
+    #main-container .v2-user-list th:nth-child(2) { width: min(215px, 100cqi - 48px - 84px - var(--actions)); }
+    #main-container .v2-user-list th:nth-child(3) { width: 84px; }
+    #main-container .v2-user-list th:nth-child(5) { width: 140px; }
+    #main-container .v2-user-list th:nth-child(9) { width: 145px; }
+    #main-container .v2-user-list th:nth-child(12) { width: 145px; }
+    #main-container .v2-user-list th .fa { padding-inline: 4px !important; }
+    #main-container .v2-user-list th .plan-link { min-height: 28px; }
+    #main-container .v2-user-list th .plan-link::before { content: none; }
+    #main-container .v2-user-list td .ant-tag { margin-inline: 0; }
+    #main-container .v2-user-list td:nth-child(2) {
+        position: relative;
+        padding-inline-start: 18px;
+    }
+    #main-container .v2-user-list td:nth-child(2) .ant-badge,
+    #main-container .v2-user-list td:nth-child(2) > .ant-badge-status-dot {
+        position: absolute;
+        inset-inline-start: 5px;
+        top: 50%;
+        transform: translateY(-50%);
+    }
+
+    /* Allocate the remaining space to the subject. Dates stay scrollable. */
+    #main-container .v2-ticket-list {
+        --actions: clamp(68px, 20vw, 90px);
+        --priority: clamp(62px, 19vw, 100px);
+        --status: clamp(96px, 27vw, 150px);
+    }
+
+    /* Two date columns must each fit beside the pinned controls at scroll end. */
+    #main-container .v2-ticket-list .ant-table-body table {
+        width: min(900px, 100cqi + 360px) !important;
+    }
+
+    #main-container .v2-ticket-list th:first-child { width: 28px; }
+    #main-container .v2-ticket-list th:nth-child(2) {
+        width: min(190px, 100cqi - 28px - var(--priority) - var(--status) - var(--actions));
+    }
+    #main-container .v2-ticket-list th:nth-child(3) { width: var(--priority); }
+    #main-container .v2-ticket-list th:nth-child(4) { width: var(--status); }
+    #main-container .v2-ticket-list th:nth-child(4):has(:is(.ticket-filter, .ant-table-filter-icon)) {
+        padding-inline-end: 26px;
+    }
+    #main-container .v2-ticket-list tr > td { white-space: normal !important; }
+    #main-container :is(.v2-ticket-list, .v2-group-list) td:last-child { padding-block: 6px; }
+    #main-container :is(.v2-ticket-list, .v2-group-list) td:last-child .ant-divider { display: none; }
+    #main-container :is(.v2-ticket-list, .v2-group-list) td:last-child :is(a, button) {
+        display: flex;
+        width: 100%;
+        margin-block: 3px;
+    }
+    #main-container .v2-group-list .plan-link::before { content: none; }
+}

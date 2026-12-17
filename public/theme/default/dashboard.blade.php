@@ -4,11 +4,14 @@
 <head>
     <link rel="stylesheet" href="/theme/{{$theme}}/assets/components.chunk.css?v={{$version}}">
     <link rel="stylesheet" href="/theme/{{$theme}}/assets/umi.css?v={{$version}}">
+    <link rel="stylesheet" href="/assets/tables.css?v={{filemtime(public_path('assets/tables.css'))}}">
+    <link rel="stylesheet" href="/theme/default/assets/customer.css?v={{filemtime(public_path('theme/default/assets/customer.css'))}}">
+    <link rel="stylesheet" href="/assets/accessibility.css?v={{filemtime(public_path('assets/accessibility.css'))}}">
     @if (file_exists(public_path("/theme/{$theme}/assets/custom.css")))
         <link rel="stylesheet" href="/theme/{{$theme}}/assets/custom.css?v={{$version}}">
     @endif
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
     @php ($colors = [
         'darkblue' => '#3b5998',
         'black' => '#343a40',
@@ -47,8 +50,9 @@
     @php ($preview = $theme === 'default' ? \App\Support\FrontendPreview::assets('user') : null)
     @if (!$preview)
         @foreach (['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'vi-VN', 'ko-KR', 'fa-IR'] as $language)
-            <script src="/theme/{{$theme}}/assets/i18n/{{$language}}.js?v={{$version}}"></script>
+            <script src="/theme/{{$theme}}/assets/i18n/{{$language}}.js?v={{filemtime(public_path("theme/{$theme}/assets/i18n/{$language}.js"))}}"></script>
         @endforeach
+        <script src="/theme/default/assets/legacy-customer.js?v={{filemtime(public_path('theme/default/assets/legacy-customer.js'))}}"></script>
     @endif
 </head>
 
@@ -58,9 +62,12 @@
 @if ($preview)
     @include('partials.user-preview')
 @else
+<script src="/assets/legacy-tables.js?v={{filemtime(public_path('assets/legacy-tables.js'))}}"></script>
+<script src="/assets/legacy-accessibility.js?v={{filemtime(public_path('assets/legacy-accessibility.js'))}}"></script>
 <script src="/theme/{{$theme}}/assets/vendors.async.js?v={{$version}}"></script>
 <script src="/theme/{{$theme}}/assets/components.async.js?v={{$version}}"></script>
 <script src="/theme/{{$theme}}/assets/umi.js?v={{$version}}"></script>
+<script src="/theme/default/assets/legacy-commerce.js?v={{filemtime(public_path('theme/default/assets/legacy-commerce.js'))}}"></script>
 @if (file_exists(public_path("/theme/{$theme}/assets/custom.js")))
     <script src="/theme/{{$theme}}/assets/custom.js?v={{$version}}"></script>
 @endif

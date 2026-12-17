@@ -147,7 +147,7 @@ export function Groups() {
             </div>
             {!dialog && feedback}
             {busy && !dialog && <div className="text-center p-4" role="status">{t('正在加载')}</div>}
-            {groups && <div className="ant-table ant-table-scroll">
+            {groups && <div className="ant-table ant-table-scroll v2-group-list">
                 <div className="ant-table-body overflow-auto" role="region" aria-labelledby="plan-title" tabIndex={0}>
                     <table className="text-nowrap" aria-labelledby="plan-title">
                         <thead className="ant-table-thead">

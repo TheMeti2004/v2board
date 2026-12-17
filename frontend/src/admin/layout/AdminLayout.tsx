@@ -1,4 +1,6 @@
 import { createElement, useEffect, useRef, useState, type ReactNode } from 'react'
+import { isDark, saveDarkMode } from '../../shared/darkMode'
+import { clearPendingActions } from '../../user/session'
 import { previewLabels } from '../locales/preview'
 
 const menu = [
@@ -25,8 +27,67 @@ const menu = [
     { label: '队列监控', href: '#/queue', icon: 'bar-chart' },
 ]
 
+function HeaderTools({ email, darkHeader }: { email: string, darkHeader: boolean }) {
+    const { t, picker } = window.adminI18n
+    const [dark, setDark] = useState(isDark)
+    const [expanded, setExpanded] = useState(false)
+    const trigger = useRef<HTMLButtonElement>(null)
+    const menu = useRef<HTMLDivElement>(null)
+    const button = darkHeader ? 'btn btn-primary' : 'btn'
+
+    useEffect(() => {
+        if (!expanded) return
+        function outside(event: PointerEvent) {
+            if (!menu.current?.contains(event.target as Node)) setExpanded(false)
+        }
+        document.addEventListener('pointerdown', outside)
+        return () => document.removeEventListener('pointerdown', outside)
+    }, [expanded])
+
+    function logout() {
+        if (!window.dispatchEvent(new Event('admin:leave-plans', { cancelable: true }))) return
+        localStorage.removeItem('authorization')
+        clearPendingActions()
+        window.dispatchEvent(new Event('admin:session-ended'))
+    }
+
+    return <div className="admin-tools">
+        {picker(createElement)}
+        <button type="button" className={button} aria-label={t('深色模式')} title={t('深色模式')}
+            data-testid="admin-dark" aria-pressed={dark} onClick={() => {
+                saveDarkMode(!dark)
+                setDark(!dark)
+            }}>
+            <i className={dark ? 'fa fa-moon' : 'fa fa-sun'} aria-hidden="true" />
+        </button>
+        <div className="dropdown" ref={menu} onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false)
+        }} onKeyDown={event => {
+            if (event.key === 'Escape' && expanded) {
+                event.stopPropagation()
+                setExpanded(false)
+                trigger.current?.focus()
+            }
+        }}>
+            <button type="button" ref={trigger} className={button} title={email || t('账户菜单')}
+                aria-label={email || t('账户菜单')} data-testid="admin-account"
+                aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                <i className="fa fa-user-circle" aria-hidden="true" />
+                <bdi dir="ltr" className="preview-user text-truncate d-none d-lg-inline-block">{email}</bdi>
+                <i className="fa fa-fw fa-angle-down" aria-hidden="true" />
+            </button>
+            {expanded && <div className="dropdown-menu dropdown-menu-right show p-2">
+                <button type="button" className="dropdown-item d-flex justify-content-between align-items-center"
+                    data-testid="admin-logout" onClick={logout}>
+                    {t('登出')} <i className="fa fa-sign-out-alt text-danger" aria-hidden="true" />
+                </button>
+            </div>}
+        </div>
+    </div>
+}
+
 export function AdminLayout({ email, children, path = '/plan' }: { email: string, children: ReactNode, path?: string }) {
-    const { t, rtl, picker } = window.adminI18n
+    const { t, rtl } = window.adminI18n
     const { title, version, theme } = window.settings
     const activeHref = '#' + (path.startsWith('/ticket/') ? '/ticket' : path)
     const activeLabel = menu.find(item => item.href === activeHref)?.label ?? '仪表盘'
@@ -59,6 +120,8 @@ export function AdminLayout({ email, children, path = '/plan' }: { email: string
     return (
         <div id="page-container" className={classes} data-testid="plan-preview"
             onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}>
+            <button className="skip-main" type="button" disabled={open}
+                onClick={() => document.getElementById('main-container')?.focus()}>{t('跳到主要内容')}</button>
             {open && <div className="v2board-nav-mask d-block" aria-hidden="true" onClick={() => setOpen(false)} />}
             <nav id="sidebar" aria-label={previewLabels().menu}>
                 <div className="smini-hidden bg-header-dark">
@@ -106,17 +169,10 @@ export function AdminLayout({ email, children, path = '/plan' }: { email: string
                     <div id="plan-title" role="heading" aria-level={1} className={`v2board-container-title ${darkHeader ? 'text-white' : 'text-black'}`}>
                         {t(activeLabel)}
                     </div>
-                    {picker(createElement)}
-                    {email && (
-                        <div className={`preview-user text-truncate ${darkHeader ? 'text-white' : 'text-black'}`} title={email}>
-                            <i className="fa fa-user-circle" aria-hidden="true" />
-                            <bdi dir="ltr" className="d-none d-sm-inline ml-1">{email}</bdi>
-                            <span className="sr-only d-sm-none">{email}</span>
-                        </div>
-                    )}
+                    <HeaderTools email={email} darkHeader={darkHeader} />
                 </div>
             </header>
-            <main id="main-container" inert={open}>
+            <main id="main-container" tabIndex={-1} inert={open}>
                 <div className="p-0 p-lg-4">{children}</div>
             </main>
         </div>

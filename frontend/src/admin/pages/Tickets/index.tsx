@@ -149,7 +149,7 @@ export function Tickets() {
             {failed ? <div role="alert" className="text-center p-4">
                 <p>{t('请求失败')}</p>
                 <button className="ant-btn" type="button" onClick={() => reload()}>{previewLabels().retry}</button>
-            </div> : <div className="ant-table">
+            </div> : <div className="ant-table v2-ticket-list">
                 <div className="ant-table-scroll">
                     <div className="ant-table-body overflow-auto" role="region" aria-label={t('工单管理')} tabIndex={0}>
                         <table aria-label={t('工单管理')}>
@@ -198,7 +198,7 @@ export function Tickets() {
                         onChange={current => reload({ current })} />}
             </div>}
         </div>
-        {target && <AdminModal kind="confirm" title={tr('Close this ticket?', 'این تیکت بسته شود؟', '关闭此工单？')}
+        {target && <AdminModal kind="confirm" title={t('确定关闭此工单吗？')}
             busy={busy} disabled={closeFailed} submit={t('关闭')} danger onSubmit={closeTicket}
             onClose={() => {
                 setTarget(undefined)

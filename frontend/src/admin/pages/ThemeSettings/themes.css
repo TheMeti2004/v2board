@@ -9,14 +9,3 @@
     overflow-wrap: anywhere;
     overscroll-behavior: contain;
 }
-
-/* Keep the thin outlined controls legible across the whole gradient. */
-.theme-settings .theme-actions .btn-outline-light {
-    color: #172f49;
-    border-color: currentColor;
-    background-color: rgba(255,255,255,.55);
-}
-.theme-settings .theme-actions .btn-outline-light:not(:disabled):hover,
-.theme-settings .theme-actions .btn-outline-light:focus-visible {
-    background-color: white;
-}

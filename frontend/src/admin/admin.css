@@ -3,9 +3,23 @@
 }
 
 .admin-preview #page-header .preview-user {
-    max-width: 35vw;
-    margin-inline-start: .625rem;
+    max-width: 22vw;
+    vertical-align: middle;
+    margin-inline: .35rem;
     font-weight: 600;
+}
+
+.admin-tools {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: .25rem;
+    margin-inline-start: auto;
+}
+.admin-tools .btn { white-space: nowrap; }
+.admin-tools .dropdown-menu { inset-inline: auto 0; }
+@media (max-width: 575px) {
+    .admin-tools .btn { padding-inline: .5rem; }
 }
 
 .admin-preview #sidebar {

@@ -7,7 +7,7 @@ import { candidate, profiles } from './targets.mjs'
 const old = profiles['p8-root']
 const override = profiles['p8-php85']
 const record = { revision:'a'.repeat(40), full:'b'.repeat(64), assets:'c'.repeat(64),
-  pin:'d'.repeat(64), lock:override.lock }
+  pin:'d'.repeat(64), lock:'1596083b0eb7d6b78d5f489d0f4e31eda10dd08266ea57ac756ffe745019477e' }
 
 test('a single P8 revision has two independent PHP images, locks and profiles', () => {
   assert.equal(old.revision,override.revision)
@@ -17,9 +17,9 @@ test('a single P8 revision has two independent PHP images, locks and profiles', 
   }
 })
 
-test('P9 can share the PHP 8.5 lock with the override while using the root path', () => {
+test('P9 uses the updated root lock independently of the archived P8 PHP 8.5 override', () => {
   const next = candidate(record)
-  assert.equal(next.lock,override.lock)
+  assert.notEqual(next.lock,override.lock)
   assert.equal(next.lockPath,'composer.lock')
   assert.equal(next.php,override.php)
   assert.notEqual(next.image,override.image)

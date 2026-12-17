@@ -21,7 +21,9 @@ $p8 = @{
     'composer.lock' = '9aa9d5abf8146adefcabc0b9e60d02bfebda155ee7bf8b598379340605cbd060'
     'docker/Dockerfile' = 'b367320bf07aa0a8533ea104c411714c08672e26a66b493153925a615bfddd6f'
 }
-# P9 pins the base images by digest. Keep the archived P8 Dockerfile identity separate.
+# P9 dependency updates must not change the archived P8 PHP 8.5 fingerprints.
+$p9Manifest = '4062bdaa76d0e863d3a884ae6a9e149bcb7019698745a7c876d5cf70eb100929'
+$p9Lock = '1596083b0eb7d6b78d5f489d0f4e31eda10dd08266ea57ac756ffe745019477e'
 $p9Dockerfile = '5340bfbe19d6cdf8e72b809d9100b207ebeffe3158b6d85cf2fc440fd13a8ca0'
 $php85 = @{
     'composer.json' = '8e8e1488fe48d778e9670f14a303b7302cc32196818df0be3dae0d2a0ec715bf'
@@ -164,8 +166,9 @@ function Get-LocalLayout([string] $Base, [switch] $Expect13) {
     $null = Test-LocalPath "$Base/docker" -Directory
     $saved = Get-OfficialOverride "$Base/$overrideName"
     $lockHash = Get-LocalFileHash "$Base/composer.lock"
-    $next = $lockHash -ceq $php85['composer.lock']
+    $next = $lockHash -ceq $p9Lock
     if (!$next) {
+        if ($lockHash -cne $p8['composer.lock']) { throw 'Unrecognized root Composer lock.' }
         foreach ($name in $p8.Keys) {
             if ((Get-LocalFileHash "$Base/$name") -cne $p8[$name]) { throw "Unrecognized P8 file: $name" }
         }
@@ -177,7 +180,7 @@ function Get-LocalLayout([string] $Base, [switch] $Expect13) {
         }
         $kind = if ($saved) { 'P8-Laravel13' } else { 'P8-Laravel8' }
     } else {
-        if ((Get-LocalFileHash "$Base/composer.json") -cne $php85['composer.json'] -or
+        if ((Get-LocalFileHash "$Base/composer.json") -cne $p9Manifest -or
             (Get-LocalFileHash "$Base/phpunit.xml") -cne $php85['phpunit.xml'] -or
             (Get-LocalFileHash "$Base/docker/Dockerfile") -cne $p9Dockerfile) {
             throw 'Unrecognized P9 runtime.'

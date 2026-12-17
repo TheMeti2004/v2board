@@ -2,20 +2,43 @@
 
 Start from `develop` at [TheMeti2004/v2board](https://github.com/TheMeti2004/v2board). Target a small pull request at `develop`. Keep `master` for reviewed releases. Include the routes, old and new screenshots using synthetic data, commands run, known differences and a rollback step. Keep real admin paths, tokens, network captures, account details and environment files private.
 
+## Checks before merging
+
+Check `backend`, `php85` and `build` for the PR revision and again after merging. Record skipped, cancelled or pending steps separately. Run `node scripts/test-php85.mjs development` and `node scripts/test-php85.mjs production` to reproduce each clean install and live Composer audit. The cache holds only package archives. A registry error requires a fresh run.
+
+Run `node --test tests/backend/audit.test.mjs tests/release/canary.test.mjs tests/release/targets.test.mjs tests/backend/layout.test.mjs` to check the dependency and rollout decisions. The frontend job runs the full browser suite and verifies both package formats. Only a manual dispatch with the repository variable `RETAIN_REVIEWED_PACKAGES` set to `true` retains those files for seven days.
+
 ## Build and test
 
-Use the exact Node version in [frontend/.nvmrc](frontend/.nvmrc), npm, Chrome and Docker Compose. The [local Docker guide in Persian](docker/README.fa.md) sets up PHP, MySQL and Redis. The browser suite uses the local image `v2board-local:dev` and reads the `v2board-local_vendor` volume. Use a separate test account for each role.
+Use the exact Node version in [frontend/.nvmrc](frontend/.nvmrc), npm, Chrome and Docker Compose. The [local Docker guide in Persian](docker/README.fa.md) sets up PHP, MySQL and Redis. Use a separate test account for each role.
+
+P9 uses the root Composer files and `v2board-p9:php85`. Run `node scripts/test-php85.mjs` to build the PHP image and check both clean installations, PHPUnit and the PHP-FPM health response. Both daily commands create a fresh project with its own packages, internal network, MySQL and Redis. They work before setting up a local panel. They need Docker and network access to download the locked archives. The browser run also needs free loopback ports 18080 through 18082.
 
 ```sh
 npm --prefix frontend ci
 npm --prefix frontend run build
 npm --prefix frontend test
 node --test tests/admin-i18n.test.js
-docker compose exec -T app vendor/bin/phpunit
+node frontend/tests/e2e/run.mjs --backend
 npm --prefix frontend run test:e2e
 ```
 
+On Windows with PowerShell 7.4+, run `node tests/backend/compose.mjs` from the checkout root to rehearse startup and shutdown. It uses a temporary checkout, a random loopback port and fresh data volumes. Run Docker suites one at a time when rebuilding the same image.
+
 The build checks TypeScript and creates two entry points, shared files and a manifest under `public/build/v2board`. Leave these generated files out of commits. The browser command builds again, starts isolated services on loopback port 18080, validates the environment before seeding, runs Playwright and removes the temporary project. Reserve that port for one test run at a time. The ordinary local app on port 8080 writes to its own development database. See the [frontend guide](frontend/README.fa.md) and [release rehearsal](docs/release.md).
+
+## Verify installation changes
+
+Run the following from the repository root in PowerShell 7.4+ with Docker Desktop, Node and local Git history including [the P8 merge](docs/p9-baseline.md). The installation test downloads production dependencies from the root lock and then exercises the installer offline. It needs no personal backup.
+
+```powershell
+docker compose --env-file .env.example -f compose.yaml build app
+node tests/backend/install.mjs
+node tests/backend/compose.mjs
+pwsh -NoProfile -File tests/backend/transition-local.test.ps1
+```
+
+Keep Composer and PHPUnit settings at the root and build from `docker/Dockerfile`. The [verification stack](tests/php85/compose.yaml) checks development and production installs. Preserve the Laravel 8 session and queue fixtures in [the backend tests](tests/backend) and exercise the [release matrix](docs/release.md) for deployment changes. Old image IDs, packages and locks belong to the pinned P8 recovery inputs. Run Docker suites sequentially.
 
 ## Change a screen
 

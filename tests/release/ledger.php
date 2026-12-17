@@ -33,6 +33,22 @@ try {
     ensureTrial(!$masters->all(), 'another Horizon master');
     $trade = 'trial-deposit-' . $number;
     $pending = 'trial-open';
+    if ($argv[1] === 'restored') {
+        ensureTrial(!$masters->all() && !DB::table('failed_jobs')->exists() && !Queue::size('order_handle')
+            && !Queue::size('send_email'), 'drained queues after stop');
+        ensureTrial((int) DB::table('v2_user')->sum('balance') === 500 * $number
+            && (int) DB::table('v2_user')->where('id', 8)->value('balance') === 500 * $number
+            && (int) Order::where('status', 3)->sum('total_amount') === 1000 + 500 * $number
+            && Order::where('status', 0)->sole()->trade_no === $pending
+            && Order::where('trade_no', $pending)->sole()->total_amount === 700
+            && DB::table('v2_mail_log')->count() === $number, 'preserved ledger after stop');
+        for ($i = 1; $i <= $number; $i++) {
+            ensureTrial(Order::where('trade_no', "trial-deposit-$i")->where('status', 3)->sole()->callback_no === "receipt-$i",
+                "preserved receipt $i");
+        }
+        echo 'restored';
+        exit(0);
+    }
     if ($argv[1] === 'enqueue') {
         ensureTrial(!Queue::size('order_handle'), 'empty order queue before payment');
         $deposit = ['plan_id' => 0, 'period' => 'deposit', 'user_id' => 8, 'type' => 9, 'status' => 0];

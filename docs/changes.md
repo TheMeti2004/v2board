@@ -1,9 +1,19 @@
-# Unreleased changes on develop
+# Unreleased changes
+
+## Installation and upgrades
+
+- The default backend now uses Laravel 13, PHP 8.5 and a single root Composer lock. Both clean install checks build the same Dockerfile. Local Compose starts Horizon and the scheduler after application health checks.
+- The [new local installation](../docker/README.fa.md#fresh) requires explicit initialization. Existing installations must [identify the P8 runtime](../docker/README.fa.md#transition) before switching. Both P8 layouts share a Git revision and have separate dependency and image records.
+- The fresh installer checks for an empty database and creates one administrator. The P8-to-P9 upgrade preserves the schema. Historical SQL replay is disabled.
+- The P8 runtime files live in the [pinned recovery version](p9-baseline.md). Session, Redis and queued job compatibility checks remain part of the backend suite.
+- Activation now checks worker access through parent directories and requires a separate compiled view directory for each release. The Linux rehearsal switches to a verified standby PHP-FPM master while old requests drain. The local preview guide builds configuration as the web worker.
+
+## Panels and release tooling
 
 - Introduced a source build for 19 admin routes and 16 default-theme user routes. The original UI remains the default. Each panel can be rolled back separately.
 - Kept the two language preferences independent. Rebuilt entries now include the editable translation dictionaries. The source UI still uses the inherited CSS and fonts.
 - Added browser coverage for roles, deep links, filters, customer orders, account balance, invitations and tickets. Payment providers are simulated. The production gateway callback, standalone PaytaroQR PHP page, live notifications and real mobile hardware need separate testing.
-- Added a pinned PHP dependency graph, Git-based packaging, per-file checks, two delivery formats and a Linux release switch. The switch leaves database rows and schema untouched. The supported upgrade rehearsal uses the preceding P6 schema.
+- Added a pinned PHP dependency graph, Git-based packaging, per-file checks, two delivery formats and a Linux release switch. The switch leaves database rows and schema untouched. The rehearsal checks both delivery formats for fresh installations and both P8 configurations.
 - The dashboard reads queue status from the same authorized panel endpoint as the queue screen. The default theme and a selected custom theme keep distinct view paths when the configuration is initialized.
 - An activated admin panel can preview and confirm filtered bulk operations. Local preview restrictions and single-use confirmations remain in place. The first settings save can create a missing configuration file.
 - Only a pending order can transition to processing. Verified receipts arriving after cancellation generate a warning for manual reconciliation. The original cancellation and wallet refund remain intact.

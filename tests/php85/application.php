@@ -11,7 +11,8 @@ try {
     $request = Request::create('https://panel.example.test/api/v1/health');
     $response = $kernel->handle($request);
     $data = json_decode($response->getContent(), true);
-    if ($response->getStatusCode() !== 200 || ($data['data']['checks'] ?? []) !== ['mysql' => true, 'redis' => true]) {
+    if ($response->getStatusCode() !== 200 || ($data['data']['status'] ?? null) !== 'ok'
+        || ($data['data']['checks'] ?? []) !== ['mysql' => true, 'redis' => true]) {
         throw new RuntimeException('Unexpected application health response: ' . $response->getStatusCode());
     }
     $kernel->terminate($request, $response);

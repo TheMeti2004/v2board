@@ -1,5 +1,5 @@
 <?php
-// Read-only checks for switch-local.ps1. Do not output keys, tokens or panel URLs.
+// Read-only checks for the local runtime and startup tests. Do not output keys, tokens or panel URLs.
 use App\Utils\CacheKey;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Cache;

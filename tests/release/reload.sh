@@ -1,8 +1,10 @@
 #!/bin/sh
 set -eu
 test "$APP_ENV" = testing
+test "$1" = offline
 test "$PWD" = /site
 test "$(cat /proc/1/comm)" = php-fpm
+# The caller has selected an offline master of this same PHP version.
 # Theme initialization writes these shared settings and rebuilds config.php.
 # The verifier and CLI run as root, FPM serves requests as www-data.
 test "$VIEW_COMPILED_PATH" = "$(readlink current)/bootstrap/cache/views"

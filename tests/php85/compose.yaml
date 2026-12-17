@@ -1,4 +1,4 @@
-# Disposable upgrade checks. No published ports, shared vendor or application .env.
+# Disposable checks of the root PHP runtime. No published ports, shared vendor or application .env.
 services:
   mysql85:
     image: mysql:8.4
@@ -9,7 +9,7 @@ services:
     environment:
       MYSQL_DATABASE: upgrade_test
       MYSQL_USER: upgrade_only
-      MYSQL_PASSWORD: ${UPGRADE_DB_PASSWORD:?Run node scripts/test-php85.mjs}
+      MYSQL_PASSWORD: ${VERIFY_DB_PASSWORD:?Run node scripts/test-php85.mjs}
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     healthcheck:
       test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -u"$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1 FROM v2_user LIMIT 1"']
@@ -27,8 +27,8 @@ services:
       retries: 15
 
   verify:
-    image: v2board-upgrade:php85
-    build: .
+    image: v2board-p9:php85
+    build: ../../docker
     networks: [private, downloads]
     depends_on:
       mysql85:
@@ -36,16 +36,15 @@ services:
       redis85:
         condition: service_healthy
     environment:
-      UPGRADE_DB_PASSWORD: ${UPGRADE_DB_PASSWORD:?Run node scripts/test-php85.mjs}
       APP_ENV: testing
       APP_DEBUG: "false"
-      APP_KEY: ${UPGRADE_APP_KEY:?Run node scripts/test-php85.mjs}
+      APP_KEY: ${VERIFY_APP_KEY:?Run node scripts/test-php85.mjs}
       APP_URL: https://panel.example.test
       DB_CONNECTION: mysql
       DB_HOST: mysql85
       DB_DATABASE: upgrade_test
       DB_USERNAME: upgrade_only
-      DB_PASSWORD: ${UPGRADE_DB_PASSWORD}
+      DB_PASSWORD: ${VERIFY_DB_PASSWORD}
       REDIS_HOST: redis85
       CACHE_DRIVER: array
       SESSION_DRIVER: array
@@ -53,9 +52,9 @@ services:
       MAIL_DRIVER: array
     entrypoint: ["sh", "tests/php85/install.sh"]
     volumes:
-      - ./composer.json:/var/www/html/composer.json:ro
-      - ./composer.lock:/var/www/html/composer.lock:ro
-      - ./phpunit.xml:/var/www/html/phpunit.xml:ro
+      - ../../composer.json:/var/www/html/composer.json:ro
+      - ../../composer.lock:/var/www/html/composer.lock:ro
+      - ../../phpunit.xml:/var/www/html/phpunit.xml:ro
       - ../../public/theme/default/config.json:/var/www/html/public/theme/default/config.json:ro
       - ../../public/theme/default/dashboard.blade.php:/var/www/html/public/theme/default/dashboard.blade.php:ro
       - ../../app:/var/www/html/app:ro

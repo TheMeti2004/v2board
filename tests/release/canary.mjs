@@ -32,9 +32,9 @@ export async function canaryTrial({upgrade,compose,env,origin,evidence,drill}) {
   const rows = []
   const sessions = new Map()
   const file = join(evidence,'canary.json')
-  let injected
+  let injected, restored
   const report = result => writeFileSync(file,JSON.stringify({
-    previous:env.PREVIOUS,candidate:env.CANDIDATE,result,rows,
+    previous:env.PREVIOUS,candidate:env.CANDIDATE,result,rows,restored,
   },null,2))
   const request = (cohort,path,opts={}) => fetch(origin+path,{
     ...opts,redirect:'error',signal:AbortSignal.timeout(10000),
@@ -92,7 +92,7 @@ export async function canaryTrial({upgrade,compose,env,origin,evidence,drill}) {
       assert(token)
       durations.push(Math.round(performance.now()-start))
       row.logins++
-      // Check the fresh login as well as a session created by P7.
+      // Check the fresh login as well as the initial P8 session.
       const current = await checked('/api/v1/user/checkLogin',{headers:{Authorization:token}})
       assert.equal((await current.json()).data.is_login,true)
       if (!sessions.has(c)) sessions.set(c,token)
@@ -118,6 +118,7 @@ export async function canaryTrial({upgrade,compose,env,origin,evidence,drill}) {
     for(const [index,percent] of stages.entries()) {
       if(percent===5) upgrade.step('activate',env.CANDIDATE)
       await route(percent)
+      upgrade.verify(await (await request(percent ? 1 : 21,'/__e2e')).json())
       const row = await measure(percent)
       assert.equal(upgrade.step('snapshot'),snapshot)
       rows.push(row)
@@ -150,6 +151,10 @@ export async function canaryTrial({upgrade,compose,env,origin,evidence,drill}) {
       }
     }
     if(injected && error===injected) {
+      assert.equal(sessions.size,20)
+      upgrade.verify(await (await request(1,'/__e2e')).json())
+      assert.equal(compose('exec','-T','test-web','php','/checks/ledger.php','restored',String(rows.length)).trim(),'restored')
+      restored = {sessions:sessions.size,ledger:true,revision:env.PREVIOUS}
       report('injected discrepancy stopped at 5%, rollback verified')
       console.log('Stopped and restored all 20 cohorts after simulated discrepancy')
       return

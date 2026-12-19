@@ -1,6 +1,7 @@
 <?php
 // This file is mounted only inside the private release rehearsal.
-if (getenv('APP_ENV') !== 'testing' || $_SERVER['HTTP_HOST'] !== '127.0.0.1:18080') {
+if (getenv('APP_ENV') !== 'testing' || !in_array(getenv('TRIAL_PORT'), ['18080','18081','18082'], true)
+    || $_SERVER['HTTP_HOST'] !== '127.0.0.1:' . getenv('TRIAL_PORT')) {
     http_response_code(403);
     exit;
 }
@@ -10,7 +11,7 @@ try {
     require 'vendor/autoload.php';
     $app = require 'bootstrap/app.php';
     $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-    require 'tests/e2e/guard.php';
+    require getenv('TRIAL_P11') === '1' ? '/tool/guard.php' : 'tests/e2e/guard.php';
     assertTestStack();
     header('Content-Type: application/json');
     echo json_encode([

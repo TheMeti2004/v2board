@@ -44,7 +44,9 @@ final class SettingsFile
 
     private static function locked(int $mode, Closure $action): array
     {
-        $directory = dirname(app()->getCachedConfigPath());
+        // Active and draining releases can share settings but have separate config caches.
+        $directory = is_link(config_path('v2board.php'))
+            ? storage_path('framework/cache') : dirname(app()->getCachedConfigPath());
         File::ensureDirectoryExists($directory);
         $lock = fopen($directory . '/.settings.lock', 'c');
         if (!$lock) throw new RuntimeException('Cannot open settings lock.');
@@ -67,6 +69,13 @@ final class SettingsFile
 
     private static function replace(string $path, string $contents): void
     {
+        // Rename beside the actual shared file. Renaming over a release's symlink
+        // would detach this release and leave the next one with stale settings.
+        $entry = $path;
+        if (is_link($entry)) {
+            $path = realpath($entry);
+            if ($path === false || !is_file($path)) throw new RuntimeException('Missing shared settings file.');
+        }
         // A non-PHP suffix keeps temporary files out of Laravel's config scan.
         $temp = $path . '.' . bin2hex(random_bytes(12)) . '.tmp';
         try {
@@ -74,6 +83,7 @@ final class SettingsFile
                 throw new RuntimeException('Could not publish settings.');
             }
             self::publish($temp, $path);
+            if ($entry !== $path) self::refresh($entry);
         } finally {
             if (is_file($temp)) unlink($temp);
         }

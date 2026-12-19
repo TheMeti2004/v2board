@@ -25,7 +25,9 @@ if (!output || (!p11 && !['all','fresh',...Object.keys(profiles)].includes(sourc
 }
 const cwd = fileURLToPath(new URL('../..',import.meta.url))
 const input = mkdtempSync(join(tmpdir(),'v2board-trial-'))
-const origin = 'http://127.0.0.1:18080'
+// Keep the two P11 rehearsals independent of each other and the browser suite.
+const port = source === 'p11-utc' ? '18081' : source === 'p11-upgrade' ? '18082' : '18080'
+const origin = 'http://127.0.0.1:' + port
 // The controller blocks on Compose while old Nginx workers drain. Never reuse
 // one of its idle sockets across generations. Browser traffic stays untouched.
 const request = (path,opts={}) => fetch(origin+path,{
@@ -55,7 +57,7 @@ async function trial(method, old, target, install) {
   const run = randomBytes(10).toString('hex')
   const env = {...process.env, BUNDLES: input, METHOD:method, PREVIOUS:previous, CANDIDATE:candidate,
     PHP_CACHE:resolve(old.profile === 'root' ? cache82 : cache85), NEXT_CACHE:resolve(cache85),
-    TRIAL_ZONE:install === 'p11-utc' ? 'UTC' : 'Asia/Shanghai', TRIAL_P11:p11 ? '1' : '0',
+    TRIAL_ZONE:install === 'p11-utc' ? 'UTC' : 'Asia/Shanghai', TRIAL_P11:p11 ? '1' : '0', TRIAL_PORT:port,
     PREVIOUS_IMAGE:old.image, CANDIDATE_IMAGE:target.image, TRIAL_FRESH:fresh ? '1' : '0',
     E2E_RUN:run, E2E_APP_KEY:'base64:'+randomBytes(32).toString('base64'),
     E2E_PASSWORD:randomBytes(24).toString('hex'), E2E_DB_PASSWORD:randomBytes(24).toString('hex')}
@@ -396,6 +398,12 @@ async function trial(method, old, target, install) {
     for (const line of log.split('\n')) {
       const failure = line.match(/\[(?:error|emerg)\] [^,]+/)
       if (failure) console.error(failure[0])
+    }
+    // Report exception location only. The raw log may include fixture credentials.
+    const appLog = compose('logs','--tail=100','test-next','test-next-spare','test-web','test-web-spare')
+    for (const line of appLog.split('\n')) {
+      const location = line.match(/\b[\w]+\.php:\d+\b/)
+      if (location && line.includes('.ERROR')) console.error('Application failure at',location[0])
     }
     throw error
   } finally {

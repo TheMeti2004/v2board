@@ -182,6 +182,8 @@ Check the health endpoint, the scheduler heartbeat, failed jobs, pending orders 
 
 ## P11 release rehearsal
 
+Reserve loopback ports 18081 for UTC and 18082 for upgrades. Finish browser tests that bind these ports for CORS before starting a rehearsal.
+
 Use the [calendar-only backport](p11-preferences.md#operational-calendar) on the last pre-P11 release for both trials. Build each revision in its own checkout with the trusted record option from step 1. Keep both commits available to Git and run the trial from the candidate checkout. Use separate new output paths. The old and new caches below are parent directories containing Composer's `files` subdirectory. Keep the 8.2 image available for the wrong-runtime refusal check.
 
 ```sh

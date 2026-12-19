@@ -52,7 +52,7 @@ export function upgradeTrial({compose, env, cwd, evidence, timing, fresh, target
     // actual web process, including its loaded config, before serving traffic.
     const probe = (script,uri) => {
       const response = run(next,'env','-i','REQUEST_METHOD=GET','SERVER_PROTOCOL=HTTP/1.1',
-        'HTTP_HOST=127.0.0.1:18080','RELEASE_ROOT=/site/releases/'+rev+'/public',
+        'HTTP_HOST=127.0.0.1:'+env.TRIAL_PORT,'RELEASE_ROOT=/site/releases/'+rev+'/public',
         'SCRIPT_FILENAME='+script,'SCRIPT_NAME=/index.php','REQUEST_URI='+uri,
         '/usr/bin/cgi-fcgi','-bind','-connect',offline+':9000')
       const [headers,body] = response.split(/\r?\n\r?\n/)

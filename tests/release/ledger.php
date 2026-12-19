@@ -21,7 +21,7 @@ try {
     require 'vendor/autoload.php';
     $app = require 'bootstrap/app.php';
     $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-    require 'tests/e2e/guard.php';
+    require getenv('TRIAL_P11') === '1' ? '/tool/guard.php' : 'tests/e2e/guard.php';
     assertTestStack();
     ensureTrial($app->configurationIsCached() && config('view.compiled') === getcwd() . '/bootstrap/cache/views',
         'release cache');

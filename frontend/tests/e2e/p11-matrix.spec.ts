@@ -63,7 +63,7 @@ if (process.env.P11_MATRIX === '1') {
         const checked = new Set<string>()
         const base = (panel === 'admin' ? '/test-admin' : '/') + '?ui=' + ui + '#/'
         let route = ''
-        page.on('pageerror', e => failures.push(route + ' ' + e.name))
+        page.on('pageerror', e => failures.push(route + ' ' + e.name + ' ' + e.message.slice(0, 100)))
         page.on('console', m => {
           if (['error', 'warning'].includes(m.type())) failures.push(route + ' ' + m.type() + ' ' + m.text().slice(0, 90))
         })
@@ -94,10 +94,22 @@ if (process.env.P11_MATRIX === '1') {
               await expect(ready).toBeVisible()
               await expect(page).toHaveTitle(/\S/)
               await expect(page).toHaveURL(target)
+              // The legacy dashboard mounts its containers before the charts have
+              // registered their resize listeners. Wait for the rendered page.
+              if (panel === 'admin' && (!path || path === 'dashboard')) {
+                if (ui === 'legacy') {
+                  await expect(page.locator('#orderChart svg')).toBeVisible()
+                  await expect(page.locator('[id$="RankChart"][_echarts_instance_]')).toHaveCount(4)
+                } else {
+                  await expect(page.locator('#orderChart [role="status"]')).toHaveCount(0)
+                }
+              }
               await page.evaluate(() => document.fonts.ready)
               for (const [width, height] of sizes) {
                 await page.setViewportSize({ width, height })
                 await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+                await page.evaluate(() => Promise.allSettled(document.getAnimations()
+                  .filter(animation => animation instanceof CSSTransition).map(animation => animation.finished)).then(() => undefined))
                 const id = route + ' ' + width
                 const metrics = await page.evaluate(() => ({
                   width: innerWidth, height: innerHeight, lang: document.documentElement.lang,

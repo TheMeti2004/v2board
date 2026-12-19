@@ -44,7 +44,11 @@ case "$1" in
         # A deployer can traverse these directories even when FPM cannot.
         refuse() {
             if deploy "$CANDIDATE" "$CANDIDATE" 2>/tmp/refusal; then exit 1; fi
-            grep -F "$1" /tmp/refusal
+            grep -F "$1" /tmp/refusal || {
+                echo "Missing expected refusal for ${path:-stage}: $1" >&2
+                grep -E '^(Missing |Expected |Cannot |Unsafe |Operational timezone|Release |Invalid |Unlisted |Failed artisan)' /tmp/refusal >&2 || true
+                exit 1
+            }
             test "$(readlink current)" = "/site/releases/$PREVIOUS"
         }
         for path in "$dir/public" "$dir/vendor" "$dir/config" shared/config; do

@@ -116,6 +116,7 @@ function checkReleaseAccess(string $dir, string $shared, array $config): void
         "$dir/config" => 5, "$dir/config/theme" => 5,
         "$dir/bootstrap/cache" => 7, "$dir/bootstrap/cache/config.php" => 4,
         "$shared/.env" => 4, "$shared/config/v2board.php" => 6,
+        "$shared/config" => 7, "$shared/config/theme" => 7,
         "$shared/storage/logs" => 7, "$shared/storage/framework/cache" => 7,
         "$shared/storage/framework/sessions" => 7, "$dir/public/theme/$theme/dashboard.blade.php" => 4,
     ];

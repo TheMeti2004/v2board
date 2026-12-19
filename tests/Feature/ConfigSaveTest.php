@@ -229,6 +229,34 @@ class ConfigSaveTest extends TestCase
         $this->assertFileDoesNotExist(app()->getCachedConfigPath());
     }
 
+    public function test_shared_settings_survive_publication_and_rollback_without_detaching_release_links(): void
+    {
+        mkdir($this->root . '/shared/config/theme', 0700, true);
+        mkdir(config_path('theme'));
+        $this->cacheBuilds(2);
+        foreach (['v2board.php', 'theme/sample.php'] as $name) {
+            $shared = $this->root . '/shared/config/' . $name;
+            file_put_contents($shared, '<?php return [];');
+            chmod($shared, 0640);
+            $link = config_path($name);
+            symlink($shared, $link);
+            SettingsFile::update($link, fn () => ['saved' => true]);
+            $this->assertSame($shared, readlink($link));
+            $this->assertSame(['saved' => true], require $shared);
+            $this->assertSame(0640, fileperms($shared) & 0777);
+        }
+        Artisan::shouldReceive('call')->once()->with('config:cache')->andReturn(1);
+        $before = file_get_contents($shared);
+        try {
+            SettingsFile::update($link, fn () => ['saved' => false]);
+            $this->fail('A failed cache build must reject the change.');
+        } catch (\RuntimeException $error) {
+            $this->assertSame('Configuration rebuild failed.', $error->getMessage());
+        }
+        $this->assertSame($shared, readlink($link));
+        $this->assertSame($before, file_get_contents($shared));
+    }
+
     public function test_both_writers_keep_the_same_lock_through_cache_publication_and_preserve_file_modes(): void
     {
         $site = config_path('v2board.php');

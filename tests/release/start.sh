@@ -27,7 +27,8 @@ if [ "$TRIAL_FRESH" = 1 ]; then
 else
     printf 'APP_NAME=Trial\nAPP_KEY=%s\n' "$TRIAL_KEY" > shared/.env
 fi
-printf '%s\n' "<?php return ['secure_path' => 'test-admin', 'app_url' => 'http://127.0.0.1:18080'];" > shared/config/v2board.php
+case "$TRIAL_PORT" in 18080|18081|18082) ;; *) exit 1 ;; esac
+printf '%s\n' "<?php return ['secure_path' => 'test-admin', 'app_url' => 'http://127.0.0.1:$TRIAL_PORT'];" > shared/config/v2board.php
 printf 'custom theme survived' > shared/public/theme/sample/dashboard.blade.php
 printf '{"name":"sample","configs":[{"field_name":"accent","field_type":"input","default_value":"blue"}]}' > shared/public/theme/sample/config.json
 printf '/* keep */' > shared/public/assets/admin/custom.css

@@ -72,8 +72,19 @@ case "$1" in
         for file in "$dir"/public/build/v2board/admin/*.js "$dir"/public/build/v2board/user/*.js \
                     "$dir"/public/build/v2board/manifest.json "$dir"/routes/web.php "$dir"/release.json; do
             mv "$file" "$file.original"
-            case "$file" in *.js) ;; *) echo '{}' > "$file" ;; esac
-            if deploy "$CANDIDATE" "$CANDIDATE"; then exit 1; fi
+            case "$file" in
+                *.js)
+                    # The activator recopies missing old files. Test a conflict
+                    # for retained files and a missing asset for new entries.
+                    if ! grep -Fq "\"${file#"$dir/"}\"" "$dir/release.json"; then
+                        echo 'conflicting retained script' > "$file"
+                    fi ;;
+                *) echo '{}' > "$file" ;;
+            esac
+            if deploy "$CANDIDATE" "$CANDIDATE"; then
+                echo "Accepted a damaged file: $(basename "$file")" >&2
+                exit 1
+            fi
             test "$(readlink current)" = "/site/releases/$PREVIOUS"
             mv "$file.original" "$file"
         done

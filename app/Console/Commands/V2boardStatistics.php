@@ -117,8 +117,9 @@ class V2boardStatistics extends Command
     private function stat()
     {
         try {
-            $endAt = strtotime(date('Y-m-d'));
-            $startAt = strtotime('-1 day', $endAt);
+            $today = now()->startOfDay();
+            $endAt = $today->getTimestamp();
+            $startAt = $today->copy()->subDay()->getTimestamp();
             $statisticalService = new StatisticalService();
             $statisticalService->setStartAt($startAt);
             $statisticalService->setEndAt($endAt);

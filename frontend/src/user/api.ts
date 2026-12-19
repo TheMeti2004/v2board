@@ -35,6 +35,9 @@ export function postEnvelope<T>(path: string, body: object, signal: AbortSignal)
 
 export function userError(error: unknown) {
   if (error instanceof HttpError) {
+    if (error.code === 'email_invalid') return t('emailError')
+    if (error.code === 'password_short') return t('shortPassword')
+    if (error.code === 'verification_invalid') return t('invalidCode')
     if (error.status === 429 || /has been sent|验证码已发送|قبلاً ارسال|ارسال شده/i.test(error.serverMessage)) return t('wait')
     if (/email format|email already exists|this email is registered/i.test(error.serverMessage)) return t('emailError')
     if (/password must be greater/i.test(error.serverMessage)) return t('shortPassword')

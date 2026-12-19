@@ -77,6 +77,7 @@ function HeaderTools({ email, darkHeader }: { email: string, darkHeader: boolean
                 <i className="fa fa-fw fa-angle-down" aria-hidden="true" />
             </button>
             {expanded && <div className="dropdown-menu dropdown-menu-right show p-2">
+                {window.panelAccount?.trigger(createElement)}
                 <button type="button" className="dropdown-item d-flex justify-content-between align-items-center"
                     data-testid="admin-logout" onClick={logout}>
                     {t('登出')} <i className="fa fa-sign-out-alt text-danger" aria-hidden="true" />

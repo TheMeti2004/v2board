@@ -22,6 +22,17 @@
 .v2board-auth-box .form-group { margin-bottom: 1rem; }
 .v2board-auth-box .form-row .btn { padding-inline: .25rem; white-space: normal; }
 
+/* Keep the Russian send action on one line, including on 320px screens. */
+html[lang="ru-RU"] .v2board-auth-box .form-row > .col-3 {
+    flex: 0 0 6.75rem;
+    max-width: none;
+}
+html[lang="ru-RU"] .v2board-auth-box .form-row > .col-9 {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+}
+
 .v2board-auth-box .text-muted,
 #main-container .v2board-shortcuts-item .description {
     color: #505d6b !important;

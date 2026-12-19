@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\V1\Admin;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConfigSave;
 use App\Jobs\SendEmailJob;
+use App\Services\MailService;
+use App\Support\NotificationContext;
 use App\Services\TelegramService;
 use App\Utils\Dict;
 use Illuminate\Http\Request;
 use App\Support\SettingsFile;
+use App\Support\PanelPreferences;
 use Illuminate\Support\Facades\Cache;
 
 class ConfigController extends Controller
@@ -37,23 +41,16 @@ class ConfigController extends Controller
 
     public function testSendMail(Request $request)
     {
-        $obj = new SendEmailJob([
-            'email' => $request->user['email'],
-            'subject' => 'This is v2board test email',
-            'template_name' => 'notify',
-            'template_value' => [
-                'name' => config('v2board.app_name', 'V2Board'),
-                'content' => 'This is v2board test email',
-                'url' => config('v2board.app_url')
-            ]
-        ]);
+        $obj = new SendEmailJob(MailService::message(
+            NotificationContext::recipient($request->user['id'], 'admin', app()->getLocale()), $request->user['email'], 'test'
+        ));
         $log = $obj->handle();
         // Keep the summary used by the legacy panel without returning mail credentials.
         return response([
             'data' => true,
             'log' => [
                 'email' => $log['email'],
-                'error' => empty($log['error']) ? null : 'Email delivery failed',
+                'error' => empty($log['error']) ? null : trans('notifications.deliveryFailed'),
                 'config' => array_intersect_key($log['config'], array_flip(['host', 'port', 'encryption', 'username']))
             ]
         ]);
@@ -73,6 +70,12 @@ class ConfigController extends Controller
     public function fetch(Request $request)
     {
         $key = $request->input('key');
+        if ($key === 'panel_preferences') {
+            if (config('frontend.preferences.language') !== true && config('frontend.preferences.display') !== true) abort(403, __('Invalid parameter'));
+            $config = SettingsFile::read(config_path('v2board.php'));
+            return response(['data' => ['panel_preferences' => PanelPreferences::editor($config)]])
+                ->header('Cache-Control', 'private, no-store');
+        }
         $data = [
             'ticket' => [
                 'ticket_status' => config('v2board.ticket_status', 0)
@@ -194,10 +197,18 @@ class ConfigController extends Controller
     public function save(ConfigSave $request)
     {
         $path = config_path('v2board.php');
-        $config = config('v2board');
-        if ($config === null && !is_file($path)) $config = [];
-        if (!is_array($config)) abort(500, 'Invalid V2Board configuration');
-        SettingsFile::save($path, array_replace($config, $request->validated()));
+        $patch = $request->validated();
+        if (!$patch) abort(422, __('Invalid parameter'));
+        SettingsFile::update($path, function (array $current) use ($patch) {
+            if (isset($patch['panel_preferences'])) {
+                return PanelPreferences::applyChanges($current, $patch['panel_preferences']);
+            }
+            $next = array_replace($current, $patch);
+            if ((int) ($next['show_subscribe_method'] ?? 0) === 2 && (int) ($next['show_subscribe_expire'] ?? 5) < 1) {
+                abort(422, __('Invalid parameter'));
+            }
+            return $next;
+        });
         if(Cache::has('WEBMANPID')) {
             $pid = Cache::get('WEBMANPID');
             Cache::forget('WEBMANPID');

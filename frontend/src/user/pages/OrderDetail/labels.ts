@@ -1,4 +1,4 @@
-import { languages, locale, t } from '../../i18n'
+import { locale, t } from '../../i18n'
 import { periodLabels, type BillingPeriod } from '../Plans/model'
 
 const statuses = ['待支付', '开通中', '已取消', '已完成', '已折抵']
@@ -22,20 +22,98 @@ export function cancelWarning() {
   return t('如果你已经付款，取消订单可能会导致支付失败，确定取消订单吗？')
 }
 
-// Extra checkout states absent from the theme, in the language selector's order.
+// Extra checkout states absent from the theme.
 const labels = {
-  closeQr: ['Close QR code', 'بستن کد QR', 'QRコードを閉じる', 'QR 코드 닫기', 'Đóng mã QR', '关闭二维码', '關閉二維碼'],
-  bonus: ['Top-up bonus', 'پاداش شارژ', 'チャージ特典', '충전 보너스', 'Thưởng nạp tiền', '充值奖励', '儲值獎勵'],
-  credit: ['Wallet credit', 'مبلغ واریزی به کیف پول', 'チャージ合計額', '지갑 적립액', 'Số tiền vào ví', '实际到账', '實際到帳'],
-  check: ['Check order status', 'بررسی وضعیت سفارش', '注文状況を確認', '주문 상태 확인', 'Kiểm tra đơn hàng', '查询订单状态', '查詢訂單狀態'],
-  unknown: ['Payment status unknown. Check the order before paying again.', 'نتیجهٔ پرداخت مشخص نیست. پیش از پرداخت مجدد وضعیت سفارش را بررسی کنید.', '決済状況は不明です。再度支払う前に注文をご確認ください。', '결제 결과를 알 수 없습니다. 다시 결제하기 전에 주문을 확인하세요.', 'Chưa rõ kết quả thanh toán. Hãy kiểm tra đơn hàng trước khi thanh toán lại.', '支付状态未知，请在再次付款前查询订单。', '付款狀態不明，再次付款前請先查詢訂單。'],
-  methods: ['No payment methods available', 'هیچ روش پرداختی در دسترس نیست.', '利用可能な支払い方法がありません', '사용 가능한 결제 수단이 없습니다', 'Không có phương thức thanh toán', '暂无可用支付方式', '暫無可用的付款方式'],
-  qr: ['Show QR code', 'نمایش کد QR', 'QRコードを表示', 'QR 코드 보기', 'Hiển thị mã QR', '显示二维码', '顯示 QR 碼'],
-  failed: ['Payment failed', 'پرداخت ناموفق بود.', '支払いに失敗しました', '결제 실패', 'Thanh toán thất bại', '支付失败', '付款失敗'],
-  privacy: ['Stripe processes your card details. We do not save them.', 'اطلاعات کارت را Stripe پردازش می‌کند. ما آن‌ها را ذخیره نمی‌کنیم.', 'カード情報は Stripe が処理し、当サイトでは保存しません。', '카드 정보는 Stripe에서 처리하며 당사는 저장하지 않습니다.', 'Stripe xử lý thông tin thẻ. Chúng tôi không lưu thông tin này.', '银行卡信息由 Stripe 处理，我们不会保存。', '信用卡資訊由 Stripe 處理，我們不會儲存。'],
-} as const
-const language = Object.keys(languages).indexOf(locale)
+  'en-US': {
+    closeQr: 'Close QR code',
+    bonus: 'Top-up bonus',
+    credit: 'Wallet credit',
+    check: 'Check order status',
+    unknown: 'Payment status unknown. Check the order before paying again.',
+    methods: 'No payment methods available',
+    qr: 'Show QR code',
+    failed: 'Payment failed',
+    privacy: 'Stripe processes your card details. We do not save them.',
+  },
+  'ru-RU': {
+    closeQr: 'Закрыть QR-код',
+    bonus: 'Бонус за пополнение',
+    credit: 'Зачисление в кошелёк',
+    check: 'Проверить статус заказа',
+    unknown: 'Статус платежа неизвестен. Перед повторной оплатой проверьте заказ.',
+    methods: 'Нет доступных способов оплаты',
+    qr: 'Показать QR-код',
+    failed: 'Ошибка оплаты',
+    privacy: 'Stripe обрабатывает данные карты. Мы их не сохраняем.',
+  },
+  'fa-IR': {
+    closeQr: 'بستن کد QR',
+    bonus: 'پاداش شارژ',
+    credit: 'مبلغ واریزی به کیف پول',
+    check: 'بررسی وضعیت سفارش',
+    unknown: 'نتیجهٔ پرداخت مشخص نیست. پیش از پرداخت مجدد وضعیت سفارش را بررسی کنید.',
+    methods: 'هیچ روش پرداختی در دسترس نیست.',
+    qr: 'نمایش کد QR',
+    failed: 'پرداخت ناموفق بود.',
+    privacy: 'اطلاعات کارت را Stripe پردازش می‌کند. ما آن‌ها را ذخیره نمی‌کنیم.',
+  },
+  'ja-JP': {
+    closeQr: 'QRコードを閉じる',
+    bonus: 'チャージ特典',
+    credit: 'チャージ合計額',
+    check: '注文状況を確認',
+    unknown: '決済状況は不明です。再度支払う前に注文をご確認ください。',
+    methods: '利用可能な支払い方法がありません',
+    qr: 'QRコードを表示',
+    failed: '支払いに失敗しました',
+    privacy: 'カード情報は Stripe が処理し、当サイトでは保存しません。',
+  },
+  'ko-KR': {
+    closeQr: 'QR 코드 닫기',
+    bonus: '충전 보너스',
+    credit: '지갑 적립액',
+    check: '주문 상태 확인',
+    unknown: '결제 결과를 알 수 없습니다. 다시 결제하기 전에 주문을 확인하세요.',
+    methods: '사용 가능한 결제 수단이 없습니다',
+    qr: 'QR 코드 보기',
+    failed: '결제 실패',
+    privacy: '카드 정보는 Stripe에서 처리하며 당사는 저장하지 않습니다.',
+  },
+  'vi-VN': {
+    closeQr: 'Đóng mã QR',
+    bonus: 'Thưởng nạp tiền',
+    credit: 'Số tiền vào ví',
+    check: 'Kiểm tra đơn hàng',
+    unknown: 'Chưa rõ kết quả thanh toán. Hãy kiểm tra đơn hàng trước khi thanh toán lại.',
+    methods: 'Không có phương thức thanh toán',
+    qr: 'Hiển thị mã QR',
+    failed: 'Thanh toán thất bại',
+    privacy: 'Stripe xử lý thông tin thẻ. Chúng tôi không lưu thông tin này.',
+  },
+  'zh-CN': {
+    closeQr: '关闭二维码',
+    bonus: '充值奖励',
+    credit: '实际到账',
+    check: '查询订单状态',
+    unknown: '支付状态未知，请在再次付款前查询订单。',
+    methods: '暂无可用支付方式',
+    qr: '显示二维码',
+    failed: '支付失败',
+    privacy: '银行卡信息由 Stripe 处理，我们不会保存。',
+  },
+  'zh-TW': {
+    closeQr: '關閉二維碼',
+    bonus: '儲值獎勵',
+    credit: '實際到帳',
+    check: '查詢訂單狀態',
+    unknown: '付款狀態不明，再次付款前請先查詢訂單。',
+    methods: '暫無可用的付款方式',
+    qr: '顯示 QR 碼',
+    failed: '付款失敗',
+    privacy: '信用卡資訊由 Stripe 處理，我們不會儲存。',
+  },
+}[locale]
 
 export function label(key: keyof typeof labels) {
-  return labels[key][language] ?? labels[key][0]
+  return labels[key]
 }

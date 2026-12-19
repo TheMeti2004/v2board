@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers\V1\Admin;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UserFetch;
 use App\Http\Requests\Admin\UserScope;
 use App\Http\Requests\Admin\UserGenerate;
 use App\Http\Requests\Admin\UserSendMail;
 use App\Http\Requests\Admin\UserUpdate;
-use App\Jobs\SendEmailJob;
+use App\Services\MailService;
 use App\Models\InviteCode;
 use App\Models\Ticket;
 use App\Models\Order;
@@ -26,7 +27,7 @@ class UserController extends Controller
     public function resetSecret(Request $request)
     {
         $user = User::find($request->input('id'));
-        if (!$user) abort(500, '用户不存在');
+        if (!$user) throw new PanelError('admin_user_missing');
         $user->token = Helper::guid();
         $user->uuid = Helper::guid(true);
         return response([
@@ -113,10 +114,10 @@ class UserController extends Controller
     public function getUserInfoById(Request $request)
     {
         if (empty($request->input('id'))) {
-            abort(500, '参数错误');
+            throw new PanelError('admin_invalid_parameters');
         }
         $user = User::find($request->input('id'));
-        if (!$user) abort(404, '用户不存在');
+        if (!$user) throw new PanelError('admin_user_missing', 404);
         $hidden = ['password', 'password_salt', 'password_algo'];
         $user->makeHidden($hidden);
         if ($user->invite_user_id) {
@@ -132,10 +133,10 @@ class UserController extends Controller
         $params = $request->validated();
         $user = User::find($request->input('id'));
         if (!$user) {
-            abort(500, '用户不存在');
+            throw new PanelError('admin_user_missing');
         }
         if (User::where('email', $params['email'])->first() && $user->email !== $params['email']) {
-            abort(500, '邮箱已被使用');
+            throw new PanelError('admin_email_taken');
         }
         if (isset($params['password'])) {
             $params['password'] = password_hash($params['password'], PASSWORD_DEFAULT);
@@ -146,7 +147,7 @@ class UserController extends Controller
         if (isset($params['plan_id'])) {
             $plan = Plan::find($params['plan_id']);
             if (!$plan) {
-                abort(500, '订阅计划不存在');
+                throw new PanelError('admin_plan_missing');
             }
             $params['group_id'] = $plan->group_id;
         } else {
@@ -169,7 +170,7 @@ class UserController extends Controller
         try {
             $user->update($params);
         } catch (\Exception $e) {
-            abort(500, '保存失败');
+            throw new PanelError('admin_save_failed');
         }
         return response([
             'data' => true
@@ -212,7 +213,7 @@ class UserController extends Controller
             if ($request->input('plan_id')) {
                 $plan = Plan::find($request->input('plan_id'));
                 if (!$plan) {
-                    abort(500, '订阅计划不存在');
+                    throw new PanelError('admin_plan_missing');
                 }
             }
             $user = [
@@ -226,11 +227,11 @@ class UserController extends Controller
                 'token' => Helper::guid()
             ];
             if (User::where('email', $user['email'])->first()) {
-                abort(500, '邮箱已存在于系统中');
+                throw new PanelError('admin_email_registered');
             }
             $user['password'] = password_hash($request->input('password') ?? $user['email'], PASSWORD_DEFAULT);
             if (!User::create($user)) {
-                abort(500, '生成失败');
+                throw new PanelError('admin_generation_failed');
             }
             return response([
                 'data' => true
@@ -246,7 +247,7 @@ class UserController extends Controller
         if ($request->input('plan_id')) {
             $plan = Plan::find($request->input('plan_id'));
             if (!$plan) {
-                abort(500, '订阅计划不存在');
+                throw new PanelError('admin_plan_missing');
             }
         }
         $users = [];
@@ -269,7 +270,7 @@ class UserController extends Controller
         DB::beginTransaction();
         if (!User::insert($users)) {
             DB::rollBack();
-            abort(500, '生成失败');
+            throw new PanelError('admin_generation_failed');
         }
         DB::commit();
         $data = "账号,密码,过期时间,UUID,创建时间,订阅地址\r\n";
@@ -300,7 +301,7 @@ class UserController extends Controller
         return DB::transaction(function () use ($request, $operation) {
             $key = 'admin-scope:' . $request->input('scope');
             $expected = Cache::get($key);
-            if (!$expected) abort(409, 'Refresh the user selection');
+            if (!$expected) throw new PanelError('admin_refresh_selection', 409);
 
             $targets = User::orderBy('id');
             $this->filter($request, $targets);
@@ -308,7 +309,7 @@ class UserController extends Controller
             if (!$ids || count($ids) !== (int)$request->input('total') ||
                 !hash_equals($expected, $request->digest($ids)) ||
                 !Cache::add($key . ':used', true, 120)) {
-                abort(409, 'Refresh the user selection');
+                throw new PanelError('admin_refresh_selection', 409);
             }
             Cache::forget($key);
             // Related records can change during deletion. Pin the verified IDs first.
@@ -330,18 +331,7 @@ class UserController extends Controller
 
     private function queueMail($builder, $request)
     {
-        foreach ($builder->cursor() as $user) {
-            SendEmailJob::dispatch([
-                'email' => $user->email,
-                'subject' => $request->input('subject'),
-                'template_name' => 'notify',
-                'template_value' => [
-                    'name' => config('v2board.app_name', 'V2Board'),
-                    'url' => config('v2board.app_url'),
-                    'content' => $request->input('content')
-                ]
-            ], 'send_email_mass');
-        }
+        MailService::broadcast($builder, $request->input('subject'), $request->input('content'), 'send_email_mass');
 
         return response([
             'data' => true
@@ -368,7 +358,7 @@ class UserController extends Controller
                 'banned' => 1
             ]);
         } catch (\Exception $e) {
-            abort(500, '处理失败');
+            throw new PanelError('admin_processing_failed');
         }
 
         return response([
@@ -406,7 +396,7 @@ class UserController extends Controller
             DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
-            abort(500, '批量删除用户信息失败');
+            throw new PanelError('admin_bulk_delete_failed');
         }  
 
         return response([
@@ -418,7 +408,7 @@ class UserController extends Controller
     {
         $user = User::find($request->input('id'));
         if (!$user) {
-            abort(500, '用户不存在');
+            throw new PanelError('admin_user_missing');
         }
         DB::beginTransaction();
         try {
@@ -438,7 +428,7 @@ class UserController extends Controller
             DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
-            abort(500, '删除用户失败');
+            throw new PanelError('admin_delete_user_failed');
         }
 
         return response([

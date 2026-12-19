@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\User;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\UserChangePassword;
 use App\Http\Requests\User\UserRedeemGiftCard;
@@ -20,6 +21,7 @@ use App\Utils\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class UserController extends Controller
 {
@@ -72,7 +74,7 @@ class UserController extends Controller
             $request->input('old_password'),
             $user->password
         )) {
-            abort(500, __('The old password is wrong'));
+            throw new PanelError('old_password');
         }
         $user->password = password_hash($request->input('new_password'), PASSWORD_DEFAULT);
         $user->password_algo = NULL;
@@ -150,7 +152,8 @@ class UserController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            abort(500, $e->getMessage());
+            if ($e instanceof HttpExceptionInterface) throw $e;
+            abort(500, __('Save failed'));
         }
     }
 
@@ -167,21 +170,21 @@ class UserController extends Controller
             $giftcard = Giftcard::where('code', $giftcard_input)->first();
 
             if (!$giftcard) {
-                abort(500, __('The gift card does not exist'));
+                throw new PanelError('gift_missing');
             }
 
             $currentTime = time();
             if ($giftcard->started_at && $currentTime < $giftcard->started_at) {
-                abort(500, __('The gift card is not yet valid'));
+                throw new PanelError('gift_future');
             }
 
             if ($giftcard->ended_at && $currentTime > $giftcard->ended_at) {
-                abort(500, __('The gift card has expired'));
+                throw new PanelError('gift_expired');
             }
 
             if ($giftcard->limit_use !== null) {
                 if (!is_numeric($giftcard->limit_use) || $giftcard->limit_use <= 0) {
-                    abort(500, __('The gift card usage limit has been reached'));
+                    throw new PanelError('gift_limit');
                 }
             }
 
@@ -191,7 +194,7 @@ class UserController extends Controller
             }
 
             if (in_array($user->id, $usedUserIds)) {
-                abort(500, __('The gift card has already been used by this user'));
+                throw new PanelError('gift_used');
             }
 
             $usedUserIds[] = $user->id;
@@ -209,7 +212,7 @@ class UserController extends Controller
                             $user->expired_at += $giftcard->value * 86400;
                         }
                     } else {
-                        abort(500, __('Not suitable gift card type'));
+                        throw new PanelError('gift_incompatible');
                     }
                     break;
                 case 3:
@@ -234,11 +237,11 @@ class UserController extends Controller
                             $user->expired_at = $currentTime + $giftcard->value * 86400;
                         }
                     } else {
-                        abort(500, __('Not suitable gift card type'));
+                        throw new PanelError('gift_incompatible');
                     }
                     break;
                 default:
-                    abort(500, __('Unknown gift card type'));
+                    throw new PanelError('gift_unknown');
             }
 
             if ($giftcard->limit_use !== null) {
@@ -258,7 +261,8 @@ class UserController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            abort(500, $e->getMessage());
+            if ($e instanceof HttpExceptionInterface) throw $e;
+            abort(500, __('Save failed'));
         }
     }
 
@@ -332,7 +336,7 @@ class UserController extends Controller
         if ($user->plan_id) {
             $user['plan'] = Plan::find($user->plan_id);
             if (!$user['plan']) {
-                abort(500, __('Subscription plan does not exist'));
+                throw new PanelError('plan_missing');
             }
         }
 
@@ -434,7 +438,7 @@ class UserController extends Controller
             ]);
         if ($affected !== 1) {
             DB::rollBack();
-            abort(500, __('Insufficient commission balance'));
+            throw new PanelError('commission_low');
         }
 
         $order->status = 3;
@@ -443,7 +447,7 @@ class UserController extends Controller
         $order->callback_no = '佣金划转 Commission transfer';
         if (!$order->save()) {
             DB::rollback();
-            abort(500, __('Transfer failed'));
+            throw new PanelError('transfer_failed');
         }
 
         DB::commit();

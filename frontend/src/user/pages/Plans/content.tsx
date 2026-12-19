@@ -5,6 +5,7 @@ import './plans.css'
 // The original dictionaries lack the availability and feature states.
 export const labels = {
   'en-US': { unavailable: 'Unavailable', yes: 'Included', no: 'Not included' },
+  'ru-RU': { unavailable: 'Недоступно', yes: 'Включено', no: 'Не включено' },
   'fa-IR': { unavailable: 'ناموجود', yes: 'دارد', no: 'ندارد' },
   'ja-JP': { unavailable: '購入不可', yes: 'あり', no: 'なし' },
   'ko-KR': { unavailable: '구매 불가', yes: '포함', no: '미포함' },

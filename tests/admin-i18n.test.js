@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const asset = name => fs.readFileSync(path.join(__dirname, '../public/assets/admin', name), 'utf8');
 const bundle = asset('umi.js');
 const dictionaries = {};
-for (const language of ['en-US', 'fa-IR']) {
+for (const language of ['en-US', 'fa-IR', 'ru-RU']) {
     const register = (code, entries) => {
         assert.equal(code, language);
         dictionaries[code] = entries;
@@ -29,10 +29,11 @@ function start(storage = new Map(), reload = () => {}) {
     return { ui: window.adminI18n, html: document.documentElement };
 }
 
-test('the bundled admin UI parses and all static translation calls have both translations', () => {
+test('the bundled admin UI parses and all static translation calls have all translations', () => {
     new vm.Script(bundle);
     const english = dictionaries['en-US'];
     assert.deepEqual(Object.keys(english).sort(), Object.keys(dictionaries['fa-IR']).sort());
+    assert.deepEqual(Object.keys(english).sort(), Object.keys(dictionaries['ru-RU']).sort());
     const matches = [...bundle.matchAll(/window\.adminI18n\.t\(("(?:\\.|[^"\\])*")\)/g)];
     assert.ok(matches.length > 0, 'Admin translation bindings are missing');
     for (const match of matches) {

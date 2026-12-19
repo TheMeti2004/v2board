@@ -1,5 +1,14 @@
 # Unreleased changes
 
+## P11 language and time
+
+- Both panels support English, Persian, Simplified Chinese and Russian in the original and rebuilt interfaces. English is the default. The admin can restrict the languages and choose a different default for each panel. Existing custom themes retain their own assets.
+- Language, display time and account sync have independent rollout switches. Site defaults and personal choices affect rendering, API messages and recipient-specific notifications. Existing UTC timestamps, balances and billing dates retain their meaning.
+- New installations default to UTC. Existing installations retain the original calendar, including version 1 environments without an explicit calendar. Prepare a calendar-compatible rollback before enabling a fresh UTC installation.
+- New sites include the account preferences table. For existing sites, restore a backup separately and rehearse [schema 001](p11-preferences.md#schema-001-and-rollback) before enabling sync. Rolling back leaves the table intact.
+
+See the [English guide](p11-preferences.md) and [Persian guide](p11-preferences.fa.md) for the controls, API and rollback checks.
+
 ## Installation and upgrades
 
 - Raised the minimum Guzzle version to 7.19.1 for [GHSA-jxpx-53gf-mvvw](https://github.com/guzzle/guzzle/security/advisories/GHSA-jxpx-53gf-mvvw). Reinstall dependencies from the updated root lock before restarting PHP workers. The archived P8 recovery files retain their original fingerprints.

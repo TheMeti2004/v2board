@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Admin;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Support\SettingsFile;
@@ -64,22 +65,16 @@ class ThemeController extends Controller
             'config' => 'required|string'
         ]);
         $payload['config'] = json_decode(base64_decode($payload['config']), true);
-        if (!$payload['config'] || !is_array($payload['config'])) abort(500, '参数有误');
+        if (!$payload['config'] || !is_array($payload['config'])) throw new PanelError('admin_bad_parameters');
         $themeConfigFile = public_path("theme/{$payload['name']}/config.json");
-        if (!File::exists($themeConfigFile)) abort(500, '主题不存在');
+        if (!File::exists($themeConfigFile)) throw new PanelError('admin_theme_missing');
         $themeConfig = json_decode(File::get($themeConfigFile), true);
-        if (!isset($themeConfig['configs']) || !is_array($themeConfig)) abort(500, '主题配置文件有误');
+        if (!isset($themeConfig['configs']) || !is_array($themeConfig)) throw new PanelError('admin_theme_config');
         $validateFields = array_column($themeConfig['configs'], 'field_name');
-        $config = (array) config("theme.{$payload['name']}", []);
-        foreach ($validateFields as $validateField) {
-            if (array_key_exists($validateField, $payload['config'])) {
-                $config[$validateField] = $payload['config'][$validateField];
-            }
-        }
-
+        $patch = array_intersect_key($payload['config'], array_flip($validateFields));
         File::ensureDirectoryExists(base_path() . '/config/theme/');
-
-        SettingsFile::save(config_path("theme/{$payload['name']}.php"), $config);
+        $config = SettingsFile::update(config_path("theme/{$payload['name']}.php"),
+            fn (array $current) => array_replace($current, $patch));
 
         return response([
             'data' => $config

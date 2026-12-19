@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Admin\Server;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ServerTrojanSave;
 use App\Http\Requests\Admin\ServerTrojanUpdate;
@@ -17,12 +18,12 @@ class TrojanController extends Controller
         if ($request->input('id')) {
             $server = ServerTrojan::find($request->input('id'));
             if (!$server) {
-                abort(500, '服务器不存在');
+                throw new PanelError('admin_server_missing');
             }
             try {
                 $server->update($params);
             } catch (\Exception $e) {
-                abort(500, '保存失败');
+                throw new PanelError('admin_save_failed');
             }
             return response([
                 'data' => true
@@ -30,7 +31,7 @@ class TrojanController extends Controller
         }
 
         if (!ServerTrojan::create($params)) {
-            abort(500, '创建失败');
+            throw new PanelError('admin_create_failed');
         }
 
         return response([
@@ -43,7 +44,7 @@ class TrojanController extends Controller
         if ($request->input('id')) {
             $server = ServerTrojan::find($request->input('id'));
             if (!$server) {
-                abort(500, '节点ID不存在');
+                throw new PanelError('admin_node_id_missing');
             }
         }
         return response([
@@ -60,12 +61,12 @@ class TrojanController extends Controller
         $server = ServerTrojan::find($request->input('id'));
 
         if (!$server) {
-            abort(500, '该服务器不存在');
+            throw new PanelError('admin_server_not_found');
         }
         try {
             $server->update($params);
         } catch (\Exception $e) {
-            abort(500, '保存失败');
+            throw new PanelError('admin_save_failed');
         }
 
         return response([
@@ -78,10 +79,10 @@ class TrojanController extends Controller
         $server = ServerTrojan::find($request->input('id'));
         $server->show = 0;
         if (!$server) {
-            abort(500, '服务器不存在');
+            throw new PanelError('admin_server_missing');
         }
         if (!ServerTrojan::create($server->toArray())) {
-            abort(500, '复制失败');
+            throw new PanelError('admin_copy_failed');
         }
 
         return response([

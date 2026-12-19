@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Admin;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\GiftcardGenerate;
 use App\Models\Giftcard;
@@ -43,17 +44,17 @@ class GiftcardController extends Controller
                 $params['code'] = Helper::randomChar(16);
             }
             if (!Giftcard::create($params)) {
-                abort(500, '礼品卡创建失败');
+                throw new PanelError('admin_gift_create_failed');
             }
         } else {
             $giftcard = Giftcard::find($request->input('id'));
             if (!$giftcard) {
-                abort(404, '礼品卡不存在');
+                throw new PanelError('admin_gift_missing', 404);
             }
             try {
                 $giftcard->update($params);
             } catch (\Exception $e) {
-                abort(500, '礼品卡保存失败');
+                throw new PanelError('admin_gift_save_failed');
             }
         }
 
@@ -78,12 +79,13 @@ class GiftcardController extends Controller
         DB::beginTransaction();
         try {
             if (!Giftcard::insert($giftcards)) {
-                throw new \Exception('礼品卡批量生成失败');
+                throw new PanelError('admin_bulk_gift_failed');
             }
             DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
-            abort(500, $e->getMessage());
+            if ($e instanceof PanelError) throw $e;
+            throw new PanelError('admin_gift_create_failed');
         }
         $giftcardvalue = $giftcard['value'] ?? 0;
         $data = "名称,类型,数值,开始时间,结束时间,可用次数,礼品卡卡密,生成时间\r\n";
@@ -107,16 +109,16 @@ class GiftcardController extends Controller
     {
         $giftcardId = $request->input('id');
         if (empty($giftcardId)) {
-            abort(400, '未找到礼品卡');
+            throw new PanelError('admin_gift_not_found', 400);
         }
 
         $giftcard = Giftcard::find($giftcardId);
         if (!$giftcard) {
-            abort(404, '礼品卡不存在');
+            throw new PanelError('admin_gift_missing', 404);
         }
 
         if (!$giftcard->delete()) {
-            abort(500, '删除失败');
+            throw new PanelError('admin_delete_failed');
         }
 
         return response([

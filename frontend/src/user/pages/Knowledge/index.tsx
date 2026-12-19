@@ -47,6 +47,7 @@ export function Knowledge() {
   const [keyword, setKeyword] = useState('')
   const path = endpoint + (keyword ? '&' + new URLSearchParams({ keyword }) : '')
   const { data, failed, reload } = useSection(path, readCategories)
+  const emptyLabel = window.panelPreferences?.language() ? (keyword ? '未找到匹配文章' : '当前语言暂无文章') : 'empty'
   const [id, setId] = useState(() => new URLSearchParams(location.hash.split('?')[1]).get('id'))
   // The detail endpoint looks up IDs across languages. Only open a row in this locale's list.
   const selected = id && data?.flatMap(group => group.articles).find(row => row.id === id)
@@ -112,7 +113,7 @@ export function Knowledge() {
     </form>
     {failed ? readError(reload) : !data ? <div className="spinner-grow text-primary" role="status">
       <span className="sr-only">{t('loading')}</span>
-    </div> : !data.length ? <EmptyState label={t('empty')} /> : data.map(({ category, articles }) =>
+    </div> : !data.length ? <EmptyState label={t(emptyLabel)} /> : data.map(({ category, articles }) =>
       <div key={category} className="row mb-3 mb-md-0"><div className="col-md-12">
         <div className="block block-rounded">
           <div className="block-header block-header-default"><h3 className="block-title"><bdi>{category}</bdi></h3></div>

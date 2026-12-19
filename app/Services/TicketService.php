@@ -1,8 +1,9 @@
 <?php
 namespace App\Services;
 
-
+use App\Exceptions\PanelError;
 use App\Jobs\SendEmailJob;
+use App\Support\NotificationContext;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
 use App\Models\User;
@@ -36,7 +37,7 @@ class TicketService {
         $ticket = Ticket::where('id', $ticketId)
             ->first();
         if (!$ticket) {
-            abort(500, '工单不存在');
+            throw new PanelError('admin_ticket_missing');
         }
         
         DB::beginTransaction();
@@ -54,7 +55,7 @@ class TicketService {
         $ticket->touch();
         if (!$ticketMessage || !$ticket->save()) {
             DB::rollback();
-            abort(500, '工单回复失败');
+            abort(500, __('Ticket reply failed'));
         }
         DB::commit();
         $this->sendEmailNotify($ticket, $ticketMessage);
@@ -67,16 +68,10 @@ class TicketService {
         $cacheKey = 'ticket_sendEmailNotify_' . $ticket->user_id;
         if (!Cache::get($cacheKey)) {
             Cache::put($cacheKey, 1, 1800);
-            SendEmailJob::dispatch([
-                'email' => $user->email,
-                'subject' => '您在' . config('v2board.app_name', 'V2Board') . '的工单得到了回复',
-                'template_name' => 'notify',
-                'template_value' => [
-                    'name' => config('v2board.app_name', 'V2Board'),
-                    'url' => config('v2board.app_url'),
-                    'content' => "主题：{$ticket->subject}\r\n回复内容：{$ticketMessage->message}"
-                ]
-            ]);
+            SendEmailJob::dispatch(MailService::message(
+                NotificationContext::recipient($user->id), $user->email, 'ticket',
+                ['topic' => $ticket->subject, 'reply' => $ticketMessage->message]
+            ));
         }
     }
 }

@@ -11,6 +11,9 @@ class UserRoute
             'prefix' => 'user',
             'middleware' => 'user'
         ], function ($router) {
+            $router->get('/preferences', 'V1\\PreferenceController@user');
+            $router->post('/preferences', 'V1\\PreferenceController@user');
+
             // User
             $router->get ('/unbindTelegram', 'V1\\User\\UserController@unbindTelegram');
             $router->get ('/resetSecurity', 'V1\\User\\UserController@resetSecurity');

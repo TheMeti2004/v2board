@@ -17,6 +17,7 @@ GET|HEAD api/v1/test-admin/order/fetch api,admin,log V1\Admin\OrderController@fe
 GET|HEAD api/v1/test-admin/payment/fetch api,admin,log V1\Admin\PaymentController@fetch
 GET|HEAD api/v1/test-admin/payment/getPaymentMethods api,admin,log V1\Admin\PaymentController@getPaymentMethods
 GET|HEAD api/v1/test-admin/plan/fetch api,admin,log V1\Admin\PlanController@fetch
+GET|HEAD api/v1/test-admin/preferences api,admin,log V1\PreferenceController@admin
 GET|HEAD api/v1/test-admin/server/group/fetch api,admin,log V1\Admin\Server\GroupController@fetch
 GET|HEAD api/v1/test-admin/server/manage/getNodes api,admin,log V1\Admin\Server\ManageController@getNodes
 GET|HEAD api/v1/test-admin/server/route/fetch api,admin,log V1\Admin\Server\RouteController@fetch
@@ -56,6 +57,7 @@ GET|HEAD api/v1/user/order/detail api,user V1\User\OrderController@detail
 GET|HEAD api/v1/user/order/fetch api,user V1\User\OrderController@fetch
 GET|HEAD api/v1/user/order/getPaymentMethod api,user V1\User\OrderController@getPaymentMethod
 GET|HEAD api/v1/user/plan/fetch api,user V1\User\PlanController@fetch
+GET|HEAD api/v1/user/preferences api,user V1\PreferenceController@user
 GET|HEAD api/v1/user/resetSecurity api,user V1\User\UserController@resetSecurity
 GET|HEAD api/v1/user/server/fetch api,user V1\User\ServerController@fetch
 GET|HEAD api/v1/user/stat/getTrafficLog api,user V1\User\StatController@getTrafficLog
@@ -103,6 +105,7 @@ POST api/v1/test-admin/plan/drop api,admin,log V1\Admin\PlanController@drop
 POST api/v1/test-admin/plan/save api,admin,log V1\Admin\PlanController@save
 POST api/v1/test-admin/plan/sort api,admin,log V1\Admin\PlanController@sort
 POST api/v1/test-admin/plan/update api,admin,log V1\Admin\PlanController@update
+POST api/v1/test-admin/preferences api,admin,log V1\PreferenceController@admin
 POST api/v1/test-admin/server/anytls/copy api,admin,log V1\Admin\Server\AnyTLSController@copy
 POST api/v1/test-admin/server/anytls/drop api,admin,log V1\Admin\Server\AnyTLSController@drop
 POST api/v1/test-admin/server/anytls/save api,admin,log V1\Admin\Server\AnyTLSController@save
@@ -163,6 +166,7 @@ POST api/v1/user/newPeriod api,user V1\User\UserController@newPeriod
 POST api/v1/user/order/cancel api,user V1\User\OrderController@cancel
 POST api/v1/user/order/checkout api,user V1\User\OrderController@checkout
 POST api/v1/user/order/save api,user V1\User\OrderController@save
+POST api/v1/user/preferences api,user V1\PreferenceController@user
 POST api/v1/user/redeemgiftcard api,user V1\User\UserController@redeemgiftcard
 POST api/v1/user/removeActiveSession api,user V1\User\UserController@removeActiveSession
 POST api/v1/user/ticket/close api,user V1\User\TicketController@close

@@ -1,4 +1,8 @@
-export function dateText(seconds: number, separator: string) {
+import { clock } from '../shared/time'
+
+export function dateText(seconds: number, separator: string, kind: 'date' | 'report' | 'full' = 'date') {
+  const formatted = clock.format(seconds, kind)
+  if (formatted) return formatted
   const date = new Date(seconds * 1000)
   if (!Number.isFinite(date.getTime())) throw Error('Invalid date')
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()]

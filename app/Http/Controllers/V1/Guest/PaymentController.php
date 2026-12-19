@@ -46,12 +46,10 @@ class PaymentController extends Controller
             return in_array($order->status, [1, 2, 3, 4], true);
         }
         $telegramService = new TelegramService();
-        $message = sprintf(
-            "💰成功收款%s元\n———————————————\n订单号：%s",
-            $order->total_amount / 100,
-            $order->trade_no
+        $telegramService->sendMessageWithAdmin(fn ($recipient) =>
+            '💰 ' . $recipient->text('bot.paid') . ' ' . ($order->total_amount / 100) . ' ' . config('v2board.currency', 'CNY')
+            . "\n" . $recipient->text('bot.order') . ' ' . $order->trade_no
         );
-        $telegramService->sendMessageWithAdmin($message);
         return true;
     }
 }

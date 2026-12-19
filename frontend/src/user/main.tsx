@@ -5,11 +5,12 @@ import '../../../public/theme/default/assets/i18n/ja-JP.js'
 import '../../../public/theme/default/assets/i18n/vi-VN.js'
 import '../../../public/theme/default/assets/i18n/ko-KR.js'
 import '../../../public/theme/default/assets/i18n/fa-IR.js'
+import '../../../public/theme/default/assets/i18n/ru-RU.js'
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { get, userError } from './api'
-import { locale, rtl, t } from './i18n'
+import { cacheLegacyLocale, locale, rtl, t } from './i18n'
 import { AccountContext, type Account } from './layout/Account'
 import { darkMode, isDark } from '../shared/darkMode'
 import { UserLayout } from './layout/UserLayout'
@@ -65,7 +66,7 @@ export function mount() {
   const root = createRoot(document.getElementById('root')!)
   document.documentElement.lang = locale
   document.documentElement.dir = rtl ? 'rtl' : 'ltr'
-  localStorage.setItem('umi_locale',locale)
+  cacheLegacyLocale()
   if (isDark()) darkMode(true)
   function clear() { flushSync(() => root.render(null)) }
   function navigate() {

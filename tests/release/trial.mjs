@@ -15,15 +15,19 @@ import { canaryTrial } from './canary.mjs'
 import { profiles, candidate as release, stageInput } from './targets.mjs'
 
 const { chromium, expect } = createRequire(new URL('../../frontend/package.json',import.meta.url))('@playwright/test')
-const [before, after, cache82, cache85, record, output, source = 'all', rollout = 'matrix', format = 'both'] = process.argv.slice(2)
-if (!output || !['all','fresh',...Object.keys(profiles)].includes(source) ||
+const [before, after, cache82, cache85, record, output, source = 'all', rollout = 'matrix', format = 'both', fallbackRecord] = process.argv.slice(2)
+const p11 = ['p11-utc', 'p11-upgrade'].includes(source)
+if (!output || (!p11 && !['all','fresh',...Object.keys(profiles)].includes(source)) ||
+    p11 !== !!fallbackRecord || (source === 'p11-utc' && rollout !== 'matrix') ||
     !['matrix','--canary','--rehearse-stop'].includes(rollout) || !['both','package','git'].includes(format) ||
     (rollout !== 'matrix' && (source === 'fresh' || format === 'git'))) {
-  throw Error('Usage: node tests/release/trial.mjs P8_DIR NEW_DIR CACHE82 CACHE85 TRUSTED_RECORD OUTPUT [all|fresh|p8-root|p8-php85] [matrix|--canary|--rehearse-stop] [both|package|git]')
+  throw Error('Usage: node tests/release/trial.mjs PREVIOUS_DIR NEW_DIR OLD_CACHE NEW_CACHE TRUSTED_RECORD OUTPUT [all|fresh|p8-root|p8-php85|p11-utc|p11-upgrade] [matrix|--canary|--rehearse-stop] [both|package|git] [P11_FALLBACK_RECORD]')
 }
 const cwd = fileURLToPath(new URL('../..',import.meta.url))
 const input = mkdtempSync(join(tmpdir(),'v2board-trial-'))
-const origin = 'http://127.0.0.1:18080'
+// Keep the two P11 rehearsals independent of each other and the browser suite.
+const port = source === 'p11-utc' ? '18081' : source === 'p11-upgrade' ? '18082' : '18080'
+const origin = 'http://127.0.0.1:' + port
 // The controller blocks on Compose while old Nginx workers drain. Never reuse
 // one of its idle sockets across generations. Browser traffic stays untouched.
 const request = (path,opts={}) => fetch(origin+path,{
@@ -46,20 +50,21 @@ const userPages = [
   ['knowledge','user-knowledge'],['ticket','user-tickets'],['ticket/1','user-ticket-thread'],
 ]
 async function trial(method, old, target, install) {
-  const fresh = install === 'fresh'
+  const fresh = install === 'fresh' || install === 'p11-utc'
   const previous = old.revision, candidate = target.revision
   const evidence = join(output, method+'-'+install)
   mkdirSync(evidence)
   const run = randomBytes(10).toString('hex')
   const env = {...process.env, BUNDLES: input, METHOD:method, PREVIOUS:previous, CANDIDATE:candidate,
     PHP_CACHE:resolve(old.profile === 'root' ? cache82 : cache85), NEXT_CACHE:resolve(cache85),
+    TRIAL_ZONE:install === 'p11-utc' ? 'UTC' : 'Asia/Shanghai', TRIAL_P11:p11 ? '1' : '0', TRIAL_PORT:port,
     PREVIOUS_IMAGE:old.image, CANDIDATE_IMAGE:target.image, TRIAL_FRESH:fresh ? '1' : '0',
     E2E_RUN:run, E2E_APP_KEY:'base64:'+randomBytes(32).toString('base64'),
     E2E_PASSWORD:randomBytes(24).toString('hex'), E2E_DB_PASSWORD:randomBytes(24).toString('hex')}
   for (const key of Object.keys(env)) if (/^(COMPOSE_|APP_|DB_|MYSQL_|REDIS_)/i.test(key)) delete env[key]
   const compose = (...args) => execFileSync('docker',['compose','-p','v2board-trial-'+run,
     '--env-file','.env.example','-f','tests/release/upgrade.yaml',...args],{cwd,env,encoding:'utf8',stdio:['ignore','pipe','pipe']})
-  const timing = {method,install}
+  const timing = {method,install,calendar:env.TRIAL_ZONE}
   const targets = {[previous]:old,[candidate]:target}
   const upgrade = upgradeTrial({compose,env,cwd,evidence,timing,fresh,targets})
   const step = upgrade.step
@@ -159,8 +164,26 @@ async function trial(method, old, target, install) {
       await activate(candidate,'upgradeMs')
       assert.equal(await (await request(oldJs)).text(),oldBytes)
     }
+    if (p11) step('preferences')
     await mode('new','legacy')
     await mode('new','new')
+    const preference = async body => {
+      const result = await request('/api/v1/user/preferences', {
+        method:body ? 'POST' : 'GET', redirect:'error',
+        headers:{Authorization:session, Accept:'application/json','Content-Type':'application/json'},
+        body:body ? JSON.stringify(body) : undefined,
+      })
+      assert.equal(result.status,200)
+      return (await result.json()).data
+    }
+    let saved
+    if (p11) {
+      const {version} = await preference()
+      saved = await preference({version, language:'fa-IR',display:{timeZone:'Asia/Tehran'}})
+      assert.equal(saved.language,'fa-IR')
+      assert.equal(saved.display.timeZone,'Asia/Tehran')
+      assert.deepEqual(await preference(), saved)
+    }
     await entry(admin+'?ui=legacy',false)
     await entry('/?ui=legacy',false)
     await mode('legacy','new')
@@ -358,6 +381,10 @@ async function trial(method, old, target, install) {
     await expect(returning.getByTestId('order-status')).toHaveAttribute('data-status','2')
     await activate(candidate,'restoreMs')
     await mode('new','new')
+    if (p11) {
+      assert.deepEqual(await preference(), saved)
+      timing.preferenceRestored = true
+    }
     await screen(user,order,'order-status')
     await expect(user.getByTestId('order-status')).toHaveAttribute('data-status','2')
     await screen(staff,admin+'#/plan','plan-add')
@@ -372,6 +399,12 @@ async function trial(method, old, target, install) {
       const failure = line.match(/\[(?:error|emerg)\] [^,]+/)
       if (failure) console.error(failure[0])
     }
+    // Report exception location only. The raw log may include fixture credentials.
+    const appLog = compose('logs','--tail=100','test-next','test-next-spare','test-web','test-web-spare')
+    for (const line of appLog.split('\n')) {
+      const location = line.match(/\b[\w]+\.php:\d+\b/)
+      if (location && line.includes('.ERROR')) console.error('Application failure at',location[0])
+    }
     throw error
   } finally {
     await browser?.close()
@@ -384,7 +417,15 @@ try {
   assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd,encoding:'utf8'}).trim(),target.revision)
   const cases = source !== 'all' ? [source] : [...(rollout === 'matrix' ? ['fresh'] : []),...Object.keys(profiles)]
   for (const install of cases) {
-    const old = stageInput(profiles[install === 'fresh' ? 'p8-root' : install],before,input,cwd)
+    let fallback = profiles[install === 'fresh' ? 'p8-root' : install]
+    if (p11) {
+      fallback = release(JSON.parse(readFileSync(fallbackRecord,'utf8')))
+      assert.notEqual(fallback.revision, target.revision)
+      const base = 'f41ff8d809dc0c8d1a6ca26fedd443f62d22eccc'
+      const diff = execFileSync('git',['diff','--name-only',base,fallback.revision],{cwd,encoding:'utf8'})
+      assert.equal(diff.trim(), 'config/app.php', 'Expected the isolated P10 calendar backport')
+    }
+    const old = stageInput(fallback,before,input,cwd)
     const methods = rollout !== 'matrix' ? ['package'] : format === 'both' ? ['package','git'] : [format]
     for (const method of methods) await trial(method,old,target,install)
   }

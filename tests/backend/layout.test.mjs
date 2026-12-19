@@ -26,6 +26,18 @@ test('daily and clean installs share the root runtime files', () => {
   }
 })
 
+test('isolated PHP-FPM mounts the static files required by both Blade entries', () => {
+  const clean = read('tests/php85/compose.yaml')
+  const mounts = [...clean.matchAll(/\.\.\/\.\.\/public\/(\S+?):\/var\/www\/html\/public\/\1:ro/g)].map(m => m[1])
+  for (const file of ['resources/views/admin.blade.php', 'public/theme/default/dashboard.blade.php',
+    'resources/views/partials/panel-preferences.blade.php', 'resources/views/partials/user-preview.blade.php']) {
+    for (const [,asset] of read(file).matchAll(/(?<!@)filemtime\(public_path\(['"]([\w./-]+)['"]\)/g)) {
+      assert.ok(mounts.some(path => path === asset || asset.startsWith(path + '/')), file + ' needs ' + asset)
+      assert.ok(existsSync(new URL('public/' + asset, root)), asset)
+    }
+  }
+})
+
 test('setup and release guides link to files in the checkout', () => {
   for (const file of ['readme.md','CONTRIBUTING.md','docker/README.fa.md','frontend/README.fa.md',
     'docs/assets.md','docs/changes.md','docs/release.md','docs/p9-baseline.md']) {

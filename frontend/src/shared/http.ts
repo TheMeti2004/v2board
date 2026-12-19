@@ -1,6 +1,11 @@
+import errorKeys from '../../../resources/panel-errors.json'
+
 export class HttpError extends Error {
-  constructor(readonly status: number, readonly serverMessage = '') {
+  readonly serverMessage: string
+  constructor(readonly status: number, readonly detail = '', readonly code = '', readonly limit = '') {
     super('API request failed (' + status + ')')
+    // Older callers compare the original translation key. Keep the localized detail separate.
+    this.serverMessage = Object.hasOwn(errorKeys, code) ? errorKeys[code as keyof typeof errorKeys] : detail
   }
 }
 
@@ -26,14 +31,16 @@ export async function send(path: string, signal?: AbortSignal, body?: object,
       ...(body && { 'Content-Type': 'application/json' }),
       Accept: 'application/json',
       ...(authorization && { Authorization: authorization }),
-      'Content-Language': userLocale ?? (window.adminI18n.locale === 'zh-CN' ? 'zh-CN' : 'en-US'),
+      'Content-Language': userLocale ?? window.adminI18n.locale,
+      'X-V2Board-Panel': userLocale ? 'user' : 'admin',
     },
   })
   if (!response.ok) {
     const error: unknown = await response.json().catch(() => null)
     const message = error && typeof error === 'object' && 'message' in error &&
       typeof error.message === 'string' ? error.message : ''
-    throw new HttpError(response.status, message)
+    throw new HttpError(response.status, message, response.headers.get('X-V2Board-Error') ?? '',
+      response.headers.get('X-V2Board-Limit') ?? '')
   }
   return response
 }

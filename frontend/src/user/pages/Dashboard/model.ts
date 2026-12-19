@@ -64,7 +64,7 @@ export function readSubscription(value: unknown) {
   return {
     url, plan: {
       id, name: plan.name, used, total, percentage, rate: Math.round(percentage * 100) / 100, expires,
-      date: expires == null ? '' : dateText(expires, '/'),
+      date: expires == null ? '' : dateText(expires, '/', 'full'),
       renew: enabled(plan.renew), listed: enabled(plan.show),
       resetDay: user.reset_day == null ? null : count(user.reset_day),
       resetPrice: plan.reset_price == null ? 0 : count(plan.reset_price),

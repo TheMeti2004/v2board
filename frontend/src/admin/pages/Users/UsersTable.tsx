@@ -1,3 +1,4 @@
+import { clock } from '../../../shared/time'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { adminList, tr } from '../../api'
 import { Drawer, Pager } from '../../components/Records'
@@ -22,7 +23,7 @@ interface Props {
 }
 
 function date(seconds: number) {
-    return localDate(seconds).slice(0, 16).replaceAll('-', '/').replace('T', ' ')
+    return clock.format(seconds, 'minute') || localDate(seconds).slice(0, 16).replaceAll('-', '/').replace('T', ' ')
 }
 
 export function UsersTable({ rows, groups, sort, sortType, changeSort, target, open }: Props) {
@@ -69,7 +70,7 @@ export function UsersTable({ rows, groups, sort, sortType, changeSort, target, o
                                 <td>{(user.transfer_enable / gigabyte).toFixed(2)}</td>
                                 <td title={user.ips}><bdi dir="ltr">{user.alive_ip ?? 0} / {user.device_limit ?? '∞'}</bdi></td>
                                 <td><bdi className={'ant-tag ant-tag-' + (expiry !== null && expiry < now ? 'red' : 'green')}>
-                                    {expiry ? date(expiry) : expiry === null ? t('长期有效') : '-'}
+                                    {expiry ? clock.format(expiry) || date(expiry) : expiry === null ? t('长期有效') : '-'}
                                 </bdi></td>
                                 <td>{(user.balance / 100).toFixed(2)}</td>
                                 <td>{(user.commission_balance / 100).toFixed(2)}</td>
@@ -167,7 +168,7 @@ export function Traffic({ id, close }: { id: number, close: () => void }) {
                 </tr></thead>
                 <tbody className="ant-table-tbody">
                     {records.data.map((row, i) => <tr key={i}>
-                        <td>{localDate(row.record_at).slice(0, 10)}</td><td>{bytes(row.u)}</td>
+                        <td><bdi dir="ltr">{clock.format(row.record_at, 'report') || localDate(row.record_at).slice(0, 10)}</bdi></td><td>{bytes(row.u)}</td>
                         <td>{bytes(row.d)}</td><td>{row.server_rate}</td>
                     </tr>)}
                 </tbody></table>

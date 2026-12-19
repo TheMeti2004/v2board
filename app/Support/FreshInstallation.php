@@ -81,7 +81,7 @@ final class FreshInstallation
     private static function checkPrivileges(PDO $pdo, string $database): void
     {
         // Require schema-wide visibility. A table-level grant could hide existing objects.
-        $required = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE'];
+        $required = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'REFERENCES'];
         foreach ($pdo->query('SHOW GRANTS FOR CURRENT_USER') as $row) {
             if (!preg_match('/^GRANT (.+?) ON (.+?)\.\* TO /i', $row[0], $parts)) {
                 continue;
@@ -96,7 +96,7 @@ final class FreshInstallation
             $required = array_diff($required, explode(', ', $parts[1]));
         }
         if ($required) {
-            throw new DomainException('Missing database-wide SELECT, INSERT, UPDATE, DELETE or CREATE grants.');
+            throw new DomainException('Missing database-wide SELECT, INSERT, UPDATE, DELETE, CREATE or REFERENCES grants.');
         }
     }
 
@@ -117,7 +117,8 @@ final class FreshInstallation
                 throw new DomainException('Unexpected statement in database/install.sql.');
             }
         }
-        if (count(array_unique($tables)) !== 28 || count($tables) !== 28 || !in_array('v2_user', $tables, true)) {
+        if (count(array_unique($tables)) !== 29 || count($tables) !== 29 ||
+            array_diff(['v2_user', 'v2_user_preference'], $tables)) {
             throw new DomainException('Incomplete installation schema.');
         }
         return [$statements, $tables];

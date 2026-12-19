@@ -28,7 +28,7 @@ export function assess(row, baseline, index) {
 }
 
 export async function canaryTrial({upgrade,compose,env,origin,evidence,drill}) {
-  assert.equal(origin,'http://127.0.0.1:18080')
+  assert.equal(origin,env.TRIAL_P11 === '1' ? 'http://127.0.0.1:18082' : 'http://127.0.0.1:18080')
   const rows = []
   const sessions = new Map()
   const file = join(evidence,'canary.json')

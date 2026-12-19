@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Admin\Server;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
 use App\Models\ServerGroup;
@@ -38,13 +39,13 @@ class GroupController extends Controller
     public function save(Request $request)
     {
         if (empty($request->input('name'))) {
-            abort(500, '组名不能为空');
+            throw new PanelError('admin_group_name');
         }
 
         if ($request->has('id')) {
             $request->validate(['id' => 'required|integer|min:1']);
             $serverGroup = ServerGroup::find($request->input('id'));
-            if (!$serverGroup) abort(404, '组不存在');
+            if (!$serverGroup) throw new PanelError('admin_group_missing', 404);
         } else {
             $serverGroup = new ServerGroup();
         }
@@ -59,20 +60,20 @@ class GroupController extends Controller
     {
         $request->validate(['id' => 'required|integer|min:1']);
         $serverGroup = ServerGroup::find($request->input('id'));
-        if (!$serverGroup) abort(404, '组不存在');
+        if (!$serverGroup) throw new PanelError('admin_group_missing', 404);
 
         // Match every server type counted by fetch().
         foreach ((new ServerService())->getAllServers() as $server) {
             if (in_array($serverGroup->id, $server['group_id'])) {
-                abort(500, '该组已被节点所使用，无法删除');
+                throw new PanelError('admin_group_nodes');
             }
         }
 
         if (Plan::where('group_id', $request->input('id'))->first()) {
-            abort(500, '该组已被订阅所使用，无法删除');
+            throw new PanelError('admin_group_plans');
         }
         if (User::where('group_id', $request->input('id'))->first()) {
-            abort(500, '该组已被用户所使用，无法删除');
+            throw new PanelError('admin_group_users');
         }
         return response([
             'data' => $serverGroup->delete()

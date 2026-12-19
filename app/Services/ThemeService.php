@@ -28,7 +28,9 @@ class ThemeService
             $data[$config['field_name']] = isset($config['default_value']) ? $config['default_value'] : '';
         }
 
-        SettingsFile::save(config_path("theme/{$this->theme}.php"), $data);
+        File::ensureDirectoryExists(config_path('theme'));
+        $data = SettingsFile::update(config_path("theme/{$this->theme}.php"),
+            fn (array $current) => $current + $data);
         config(["theme.{$this->theme}" => $data]);
     }
 }

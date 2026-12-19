@@ -77,6 +77,10 @@ export function transferAmount(input: string) {
 export function refusal(error: unknown, currency: string) {
   if (!(error instanceof HttpError)) return
   const message = error.serverMessage
+  if (error.code === 'withdraw_disabled') return label('method')
+  if (error.code === 'withdraw_minimum' && /^\d+(?:\.\d+)?$/.test(error.limit)) {
+    return label('minimum') + ' ' + error.limit + ' ' + currency
+  }
   if (/maximum number of creations|已达到创建数量上限/i.test(message)) return label('quota')
   if (/insufficient commission balance|推广佣金余额不足/i.test(message)) return label('insufficient')
   if (/unsupported withdrawal method|not_support_withdraw|不支持的提现方式/i.test(message)) return label('method')

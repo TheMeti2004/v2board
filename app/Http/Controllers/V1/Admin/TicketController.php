@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Admin;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
@@ -19,7 +20,7 @@ class TicketController extends Controller
             $ticket = Ticket::where('id', $request->input('id'))
                 ->first();
             if (!$ticket) {
-                abort(500, '工单不存在');
+                throw new PanelError('admin_ticket_missing');
             }
             $ticket['message'] = TicketMessage::where('ticket_id', $ticket->id)->orderBy('id')->get();
             for ($i = 0; $i < count($ticket['message']); $i++) {
@@ -58,10 +59,10 @@ class TicketController extends Controller
     public function reply(Request $request)
     {
         if (empty($request->input('id'))) {
-            abort(500, '参数错误');
+            throw new PanelError('admin_invalid_parameters');
         }
         if (empty($request->input('message'))) {
-            abort(500, '消息不能为空');
+            throw new PanelError('admin_message_required');
         }
         $ticketService = new TicketService();
         $ticketService->replyByAdmin(
@@ -77,16 +78,16 @@ class TicketController extends Controller
     public function close(Request $request)
     {
         if (empty($request->input('id'))) {
-            abort(500, '参数错误');
+            throw new PanelError('admin_invalid_parameters');
         }
         $ticket = Ticket::where('id', $request->input('id'))
             ->first();
         if (!$ticket) {
-            abort(500, '工单不存在');
+            throw new PanelError('admin_ticket_missing');
         }
         $ticket->status = 1;
         if (!$ticket->save()) {
-            abort(500, '关闭失败');
+            throw new PanelError('admin_close_ticket_failed');
         }
         return response([
             'data' => true

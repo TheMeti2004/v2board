@@ -3,3 +3,4 @@
 *.scss linguist-vendored
 *.js linguist-vendored
 *.sh text eol=lf
+*.patch text eol=lf

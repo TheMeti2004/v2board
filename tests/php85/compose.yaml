@@ -58,6 +58,16 @@ services:
       - ../../public/theme/default/config.json:/var/www/html/public/theme/default/config.json:ro
       - ../../public/theme/default/dashboard.blade.php:/var/www/html/public/theme/default/dashboard.blade.php:ro
       # Blade reads asset modification times. Keep local overrides and uploads outside the fixture.
+      - ../../public/assets/panel-preferences.js:/var/www/html/public/assets/panel-preferences.js:ro
+      - ../../public/assets/panel-time.js:/var/www/html/public/assets/panel-time.js:ro
+      - ../../public/assets/account-preferences.css:/var/www/html/public/assets/account-preferences.css:ro
+      - ../../public/assets/account-preferences.js:/var/www/html/public/assets/account-preferences.js:ro
+      - ../../public/assets/legacy-time.js:/var/www/html/public/assets/legacy-time.js:ro
+      - ../../public/assets/legacy-language.js:/var/www/html/public/assets/legacy-language.js:ro
+      - ../../public/assets/admin/i18n:/var/www/html/public/assets/admin/i18n:ro
+      - ../../public/assets/admin/i18n.js:/var/www/html/public/assets/admin/i18n.js:ro
+      - ../../public/assets/admin/time-field.js:/var/www/html/public/assets/admin/time-field.js:ro
+      - ../../public/assets/admin/language-settings.js:/var/www/html/public/assets/admin/language-settings.js:ro
       - ../../public/assets/tables.css:/var/www/html/public/assets/tables.css:ro
       - ../../public/assets/accessibility.css:/var/www/html/public/assets/accessibility.css:ro
       - ../../public/assets/legacy-tables.js:/var/www/html/public/assets/legacy-tables.js:ro

@@ -3,14 +3,18 @@
     'use strict';
     const root = document.documentElement;
     const languages = window.settings.i18n;
-    const cookie = /(?:^|;\s*)i18n=([^;]+)/.exec(document.cookie)?.[1];
-    const saved = localStorage.getItem('umi_locale');
-    const browser = navigator.language;
-    // Keep the same bootstrap order as initialLocale in the customer preview.
-    const detected = { en: 'en-US', zh: 'zh-CN', ja: 'ja-JP', vi: 'vi-VN', ko: 'ko-KR' };
-    const locale = [cookie, detected[browser.split('-')[0]], saved, browser].find(code => languages.includes(code)) || 'zh-CN';
-    if (cookie && !languages.includes(cookie)) document.cookie = 'i18n=; Max-Age=0; Path=/; SameSite=Lax';
-    localStorage.setItem('umi_locale', locale);
+    function legacyLocale() {
+        const cookie = /(?:^|;\s*)i18n=([^;]+)/.exec(document.cookie)?.[1];
+        const saved = localStorage.getItem('umi_locale');
+        const browser = navigator.language;
+        const detected = { en: 'en-US', zh: 'zh-CN', ja: 'ja-JP', vi: 'vi-VN', ko: 'ko-KR' };
+        const code = [cookie, detected[browser.split('-')[0]], saved, browser].find(code => languages.includes(code)) || 'zh-CN';
+        if (cookie && !languages.includes(cookie)) document.cookie = 'i18n=; Max-Age=0; Path=/; SameSite=Lax';
+        localStorage.setItem('umi_locale', code);
+        return code;
+    }
+    const selection = window.panelPreferences?.language();
+    const locale = selection?.locale ?? legacyLocale();
     root.lang = locale;
     root.dir = locale === 'fa-IR' ? 'rtl' : 'ltr';
     root.classList.add('user-legacy');
@@ -88,6 +92,22 @@
                 if (row.firstElementChild?.textContent === text['已注册用户数'] && suffix?.nodeValue === '人') {
                     suffix.nodeValue = '';
                 }
+            }
+        }
+        // The original article list renders no element after an empty response.
+        const search = selection && document.querySelector('.v2board-knowledge-search-bar');
+        if (search) {
+            const results = search.parentElement;
+            const previous = results.querySelector('[data-empty-articles]');
+            if (results.querySelector('.spinner-grow, .list-group')) {
+                previous?.remove();
+            } else if (!previous) {
+                const message = document.createElement('p');
+                message.dataset.emptyArticles = '';
+                message.className = 'text-center py-4';
+                message.setAttribute('role', 'status');
+                message.textContent = text[search.querySelector('input')?.value ? '未找到匹配文章' : '当前语言暂无文章'];
+                results.append(message);
             }
         }
         const auth = document.querySelector('.v2board-auth-box');

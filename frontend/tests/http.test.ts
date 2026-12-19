@@ -16,14 +16,14 @@ afterEach(() => {
 })
 
 describe('admin API', () => {
-  it.each([['en-US','en-US'], ['fa-IR','en-US'], ['zh-CN','zh-CN']] as const)(
-    'matches legacy language for %s', async (locale, header) => {
+  it.each(['en-US', 'fa-IR', 'zh-CN'] as const)(
+    'sends the exact admin language for %s', async locale => {
       window.adminI18n.locale = locale
       send.mockResolvedValue(Response.json({ data: false }))
       await expect(get('user/info', signal)).resolves.toBe(false)
       expect(send).toHaveBeenCalledWith(new URL('/api/v1/user/info', location.origin), expect.objectContaining({
         credentials: 'same-origin', signal: expect.anything(), redirect: 'error',
-        headers: expect.objectContaining({ Authorization: 'test-session', 'Content-Language': header }),
+        headers: expect.objectContaining({ Authorization: 'test-session', 'Content-Language': locale, 'X-V2Board-Panel': 'admin' }),
       }))
     })
 

@@ -8,8 +8,10 @@ function isVerificationStack(): bool
 
 function isReleaseFixture(): bool
 {
-    $revision = getenv('CANDIDATE');
-    return preg_match('/^[a-f0-9]{40}$/D', (string) $revision)
+    $revision = basename(getcwd());
+    $allowed = [getenv('CANDIDATE')];
+    if (getenv('TRIAL_P11') === '1') $allowed[] = getenv('PREVIOUS');
+    return preg_match('/^[a-f0-9]{40}$/D', $revision) && in_array($revision, $allowed, true)
         && getcwd() === "/site/releases/$revision" && realpath('.env') === '/site/shared/.env'
         && getenv('COMPOSER_DISABLE_NETWORK') === '1' && getenv('DB_HOST') === 'test-mysql'
         && getenv('REDIS_HOST') === 'test-redis' && getenv('APP_ENV') === 'testing';
@@ -21,9 +23,13 @@ function assertTestStack(): void
         throw new RuntimeException('Expected PHP 8.5 and Laravel 13 in the test stack');
     }
     $verification = isVerificationStack();
+    $port = '18080';
+    if (getenv('TRIAL_P11') === '1' && isReleaseFixture()) {
+        $port = getenv('TRIAL_FRESH') === '1' ? '18081' : '18082';
+    }
     $expected = [
         'app.env' => 'testing',
-        'app.url' => 'http://127.0.0.1:18080',
+        'app.url' => 'http://127.0.0.1:' . $port,
         'database.default' => 'mysql',
         'database.connections.mysql.host' => $verification ? 'mysql85' : 'test-mysql',
         'database.connections.mysql.database' => $verification ? 'upgrade_test' : 'v2board_e2e',

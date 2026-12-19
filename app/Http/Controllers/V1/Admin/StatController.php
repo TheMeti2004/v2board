@@ -25,19 +25,25 @@ class StatController extends Controller
 {
     public function getOverride(Request $request)
     {
+        // Keep every total on the same side of midnight, including month boundaries.
+        $now = now()->toImmutable();
+        $cutoff = $now->getTimestamp();
+        $day = $now->startOfDay()->getTimestamp();
+        $month = $now->startOfMonth()->getTimestamp();
+        $lastMonth = $now->startOfMonth()->subMonth()->getTimestamp();
         return [
             'data' => [
-                'online_user' => User::where('t','>=', time() - 600)
+                'online_user' => User::where('t','>=', $cutoff - 600)
                     ->count(),
-                'month_income' => Order::where('created_at', '>=', strtotime(date('Y-m-1')))
-                    ->where('created_at', '<', time())
+                'month_income' => Order::where('created_at', '>=', $month)
+                    ->where('created_at', '<', $cutoff)
                     ->whereNotIn('status', [0, 2])
                     ->sum('total_amount'),
-                'month_register_total' => User::where('created_at', '>=', strtotime(date('Y-m-1')))
-                    ->where('created_at', '<', time())
+                'month_register_total' => User::where('created_at', '>=', $month)
+                    ->where('created_at', '<', $cutoff)
                     ->count(),
-                'day_register_total' => User::where('created_at', '>=', strtotime(date('Y-m-d')))
-                    ->where('created_at', '<', time())
+                'day_register_total' => User::where('created_at', '>=', $day)
+                    ->where('created_at', '<', $cutoff)
                     ->count(),
                 'ticket_pending_total' => Ticket::where('status', 0)
                     ->where('reply_status', 0)
@@ -47,19 +53,19 @@ class StatController extends Controller
                     ->whereNotIn('status', [0, 2])
                     ->where('commission_balance', '>', 0)
                     ->count(),
-                'day_income' => Order::where('created_at', '>=', strtotime(date('Y-m-d')))
-                    ->where('created_at', '<', time())
+                'day_income' => Order::where('created_at', '>=', $day)
+                    ->where('created_at', '<', $cutoff)
                     ->whereNotIn('status', [0, 2])
                     ->sum('total_amount'),
-                'last_month_income' => Order::where('created_at', '>=', strtotime('-1 month', strtotime(date('Y-m-1'))))
-                    ->where('created_at', '<', strtotime(date('Y-m-1')))
+                'last_month_income' => Order::where('created_at', '>=', $lastMonth)
+                    ->where('created_at', '<', $month)
                     ->whereNotIn('status', [0, 2])
                     ->sum('total_amount'),
-                'commission_month_payout' => CommissionLog::where('created_at', '>=', strtotime(date('Y-m-1')))
-                    ->where('created_at', '<', time())
+                'commission_month_payout' => CommissionLog::where('created_at', '>=', $month)
+                    ->where('created_at', '<', $cutoff)
                     ->sum('get_amount'),
-                'commission_last_month_payout' => CommissionLog::where('created_at', '>=', strtotime('-1 month', strtotime(date('Y-m-1'))))
-                    ->where('created_at', '<', strtotime(date('Y-m-1')))
+                'commission_last_month_payout' => CommissionLog::where('created_at', '>=', $lastMonth)
+                    ->where('created_at', '<', $month)
                     ->sum('get_amount'),
             ]
         ];
@@ -120,8 +126,9 @@ class StatController extends Controller
             'anytls' => ServerAnytls::where('parent_id', null)->get()->toArray(),
             'v2node' => ServerV2node::where('parent_id', null)->get()->toArray()
         ];
-        $startAt = strtotime('-1 day', strtotime(date('Y-m-d')));
-        $endAt = strtotime(date('Y-m-d'));
+        $today = now()->startOfDay();
+        $startAt = $today->copy()->subDay()->getTimestamp();
+        $endAt = $today->getTimestamp();
         $statistics = StatServer::select([
             'server_id',
             'server_type',
@@ -163,8 +170,9 @@ class StatController extends Controller
             'anytls' => ServerAnytls::where('parent_id', null)->get()->toArray(),
             'v2node' => ServerV2node::where('parent_id', null)->get()->toArray()
         ];
-        $startAt = strtotime(date('Y-m-d'));
-        $endAt = time();
+        $now = now();
+        $startAt = $now->copy()->startOfDay()->getTimestamp();
+        $endAt = $now->getTimestamp();
         $statistics = StatServer::select([
             'server_id',
             'server_type',
@@ -195,8 +203,9 @@ class StatController extends Controller
 
     public function getUserTodayRank()
     {
-        $startAt = strtotime(date('Y-m-d'));
-        $endAt = time();
+        $now = now();
+        $startAt = $now->copy()->startOfDay()->getTimestamp();
+        $endAt = $now->getTimestamp();
         $statistics = StatUser::select([
             'user_id',
             'server_rate',
@@ -235,8 +244,9 @@ class StatController extends Controller
 
     public function getUserLastRank()
     {
-        $startAt = strtotime('-1 day', strtotime(date('Y-m-d')));
-        $endAt = strtotime(date('Y-m-d'));
+        $today = now()->startOfDay();
+        $startAt = $today->copy()->subDay()->getTimestamp();
+        $endAt = $today->getTimestamp();
         $statistics = StatUser::select([
             'user_id',
             'server_rate',

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { clock } from '../../../shared/time'
+import { TimeField } from '../../components/TimeField'
 import { Drawer, type Filter } from '../../components/Records'
 
 export interface Field {
@@ -10,9 +12,7 @@ export interface Field {
 }
 
 export function localDate(seconds: number) {
-    const date = new Date(seconds * 1000)
-    if (!Number.isFinite(date.getTime())) return ''
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19)
+    return clock.wall(seconds)
 }
 
 export function validFilter(item: Filter, fields: Field[]) {
@@ -30,7 +30,7 @@ export function FilterText({ fields, filters }: { fields: Field[], filters: Filt
         {filters.map(({ key, condition, value }, i) => {
             const field = fields.find(entry => entry.key === key)
             const label = field?.options?.find(option => option.value === value)?.label
-            const display = field?.type === 'date' ? localDate(Number(value)).replace('T', ' ') : value
+            const display = field?.type === 'date' ? clock.format(Number(value)) || localDate(Number(value)).replace('T', ' ') : value
             return <li key={i}>{field?.title ?? key} <bdi>{t(condition)}</bdi> <bdi>{label ?? display}</bdi></li>
         })}
     </ul>
@@ -77,6 +77,13 @@ export function FilterDrawer({ fields, applied, onClose, onApply, onDirty }: Pro
                 const invalid = validate && !validFilter(item, fields)
                 const update = (patch: Partial<Filter>) => change(draft.map((entry, i) => i === index ? { ...item, ...patch } : entry))
                 const props = { className: 'ant-input', id: id + '-value', 'aria-invalid': invalid, 'aria-describedby': invalid ? id + '-error' : undefined }
+                function today() {
+                    const [start, end] = clock.dayBounds(Date.now() / 1000)
+                    change([...draft.slice(0, index),
+                        { ...item, condition: '>=', value: String(start) },
+                        { ...item, condition: '<', value: String(end) },
+                        ...draft.slice(index + 1)])
+                }
                 return <fieldset key={index}>
                     <div className="ant-divider ant-divider-horizontal ant-divider-with-text">
                         <span className="ant-divider-inner-text">{t('条件')} {index + 1}
@@ -108,13 +115,15 @@ export function FilterDrawer({ fields, applied, onClose, onApply, onDirty }: Pro
                                 {field.options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                             </select>
                         ) : field.type === 'date' ? (
-                            <input {...props} type="datetime-local" step="1" value={item.value ? localDate(Number(item.value)) : ''}
-                                onChange={event => update({ value: event.target.value ? String(Date.parse(event.target.value) / 1000) : '' })} />
+                            <TimeField {...props} key={field.key} value={item.value} onValue={value => update({ value })} />
                         ) : (
                             <input {...props} type={field.type ?? 'text'} step="any" value={item.value} placeholder={t('值')}
                                 onChange={event => update({ value: event.target.value })} />
                         )}
-                        {invalid && <div role="alert" className="text-danger" id={id + '-error'}>{t('欲检索内容不能为空')}</div>}
+                        {field.type === 'date' && !item.value && clock.current() &&
+                            <button type="button" className="ant-btn ant-btn-link" onClick={today}>{t('今天')}</button>}
+                        {invalid && !(field.type === 'date' && item.value.startsWith('!')) &&
+                            <div role="alert" className="text-danger" id={id + '-error'}>{t('欲检索内容不能为空')}</div>}
                     </div>
                 </fieldset>
             })}

@@ -5,7 +5,7 @@ import { previewLabels } from '../../locales/preview'
 import { ticketListHref } from '../Tickets/filters'
 import { AccountForm } from '../Users/AccountForm'
 import { useActions } from '../Users/Actions'
-import { localDate } from '../Users/Filters'
+import { timestamp } from '../Orders/model'
 import { Traffic } from '../Users/UsersTable'
 import type { Option } from '../Users/accounts'
 import { useThread } from './useThread'
@@ -83,11 +83,11 @@ function Conversation({ id }: { id: number }) {
             role="log" tabIndex={0} aria-label={ticket.subject} ref={log}>
             {!ticket.message.length && <div className="text-center text-muted">{t('暂无数据')}</div>}
             {ticket.message.map(item => {
-                const date = localDate(item.created_at)
+                const date = new Date(item.created_at * 1000).toISOString()
                 return <div key={item.id} data-testid="ticket-message" data-actor={item.is_me ? 'admin' : 'user'}>
                     <div className={'font-size-sm text-muted my-2 ' + (item.is_me ? 'text-right' : 'text-left')}>
                         <span className="sr-only">{item.is_me ? t('管理员') : tr('User', 'کاربر', '用户')} </span>
-                        <time dir="ltr" dateTime={date}>{date.slice(0, 16).replaceAll('-', '/').replace('T', ' ')}</time>
+                        <time dir="ltr" dateTime={date}>{timestamp(item.created_at)}</time>
                     </div>
                     <div className={item.is_me ? 'text-right ml-4' : 'text-left mr-4'}>
                         <div dir="auto" className={'ticket-body d-inline-block px-3 py-2 mb-2 mw-100 rounded ' +

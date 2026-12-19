@@ -16,12 +16,15 @@ class OriginPolicyTest extends TestCase
         }
         $this->getJson($path, ['Origin' => $origin])->assertForbidden()
             ->assertHeader('Access-Control-Allow-Origin', $origin)
+            ->assertHeader('Access-Control-Expose-Headers', 'X-V2Board-Error, X-V2Board-Limit')
             ->assertHeaderMissing('Access-Control-Allow-Credentials');
         $this->getJson('/monitor', ['Origin' => $origin])->assertForbidden()->assertHeaderMissing('Access-Control-Allow-Origin');
         $headers = ['Access-Control-Request-Method' => 'POST', 'Origin' => $origin];
         $response = $this->options($path, [], $headers)->assertStatus(204);
         $this->assertContains('Origin', $response->getVary());
         $this->assertStringContainsString('Authorization', $response->headers->get('Access-Control-Allow-Headers'));
+        $this->assertStringContainsString('Content-Language', $response->headers->get('Access-Control-Allow-Headers'));
+        $this->assertStringContainsString('X-V2Board-Panel', $response->headers->get('Access-Control-Allow-Headers'));
         $this->options($path, [], ['Access-Control-Request-Method' => 'DELETE'] + $headers)
             ->assertForbidden()->assertHeaderMissing('Access-Control-Allow-Origin');
         config(['cors.allowed_origins' => []]);

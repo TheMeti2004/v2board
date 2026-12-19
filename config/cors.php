@@ -26,9 +26,10 @@ return [
 
     'allowed_origins_patterns' => [],
 
-    'allowed_headers' => ['Origin', 'Content-Type', 'Accept', 'Authorization', 'X-Requested-With', 'X-Request-With'],
+    'allowed_headers' => ['Origin', 'Content-Type', 'Accept', 'Authorization', 'X-Requested-With', 'X-Request-With',
+        'Content-Language', 'X-V2Board-Panel'],
 
-    'exposed_headers' => [],
+    'exposed_headers' => ['X-V2Board-Error', 'X-V2Board-Limit'],
 
     'max_age' => 600,
 

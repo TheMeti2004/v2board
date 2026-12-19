@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\PanelError;
 use App\Jobs\OrderHandleJob;
 use App\Models\Order;
 use App\Models\Plan;
@@ -35,7 +36,7 @@ class OrderService
                 // Claim once, then read the current wallet under the same lock used for refunds.
                 if (!Order::whereKey($order->id)->where('status', 1)->update(['status' => 3])) return;
                 $credit = $order->total_amount + $this->depositBonus();
-                if (!(new UserService())->addBalance($order->user_id, $credit)) abort(500, '充值失败');
+                if (!(new UserService())->addBalance($order->user_id, $credit)) abort(500, __('Top-up failed'));
             });
             return;
         }
@@ -54,7 +55,7 @@ class OrderService
                 ]);
             } catch (\Exception $e) {
                 DB::rollback();
-                abort(500, '开通失败');
+                abort(500, __('Subscription activation failed'));
             }
         }
         switch ((string)$order->period) {
@@ -84,7 +85,7 @@ class OrderService
 
         if (!$this->user->save()) {
             DB::rollBack();
-            abort(500, '开通失败');
+            abort(500, __('Subscription activation failed'));
         }
         if (!Order::where('id', $order->id)->where('status', 1)->update(['status' => 3])) {
             DB::rollBack();
@@ -104,7 +105,7 @@ class OrderService
         } else if ($order->period === 'reset_price') {
             $order->type = 4;
         } else if ($user->plan_id !== NULL && $order->plan_id !== $user->plan_id && ($user->expired_at > $now || $user->expired_at === NULL)) {
-            if (!(int)config('v2board.plan_change_enable', 1)) abort(500, '目前不允许更改订阅，请联系客服或提交工单操作');
+            if (!(int)config('v2board.plan_change_enable', 1)) throw new PanelError('plan_change_disabled');
             $order->type = 3;
             if ((int)config('v2board.surplus_enable', 1)) $this->getSurplusValue($user, $order, $now);
             // Use one integer credit for the invoice, wallet debit and cancellation.

@@ -2,6 +2,7 @@
 
 namespace App\Payments;
 
+use App\Exceptions\PanelError;
 use Stripe\Stripe;
 use Stripe\Checkout\Session;
 
@@ -47,7 +48,7 @@ class StripeCheckout {
         $currency = $this->config['currency'];
         $exchange = $this->exchange('CNY', strtoupper($currency));
         if (!$exchange) {
-            abort(500, __('Currency conversion has timed out, please try again later'));
+            throw new PanelError('conversion_timeout');
         }
         $customFieldName = isset($this->config['stripe_custom_field_name']) ? $this->config['stripe_custom_field_name'] : 'Contact Infomation';
 

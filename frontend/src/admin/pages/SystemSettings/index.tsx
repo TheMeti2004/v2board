@@ -15,6 +15,8 @@ type Operation = Action | 'load' | 'save'
 export function SystemSettings() {
     const { t, rtl } = window.adminI18n
     const [settings, setSettings] = useState<Settings>()
+    const languageHost = useRef<HTMLDivElement>(null)
+    const [languageDirty, setLanguageDirty] = useState(false)
     const [tab, setTab] = useState<Tab>('site')
     const [draft, setDraft] = useState<Values>({})
     const [validate, setValidate] = useState(false)
@@ -29,7 +31,13 @@ export function SystemSettings() {
     const [arrows, setArrows] = useState({ back: false, forward: false })
     const form = settings && formState(tab, settings, draft)
     const disabled = busy || stale
-    useUnsavedChanges(!!form?.dirty || (busy && !!settings))
+    useUnsavedChanges(languageDirty || !!form?.dirty || (busy && !!settings))
+
+    // Keep this draft mounted across tab changes and ordinary settings saves.
+    const ready = !!settings
+    useEffect(() => {
+        if (ready && languageHost.current) return window.mountLanguageSettings?.(languageHost.current, setLanguageDirty)
+    }, [ready])
 
     useEffect(() => {
         void run('load')
@@ -169,7 +177,7 @@ export function SystemSettings() {
                 setStale(true)
                 setError(tr('Saved. Reload the settings to continue.', 'ذخیره شد. برای ادامه تنظیمات را دوباره بارگیری کنید.', '已保存，请重新加载设置。'))
             } else if (operation === 'save' && !(reason instanceof HttpError && reason.status < 500)) {
-                // ConfigController can write the file before a cache error. Never retry a write automatically.
+                // A lost response can conceal a successful update. Never replay a write automatically.
                 setStale(true)
                 setError(tr('Save could not be confirmed. Reload the settings and check before saving again.',
                     'ذخیره تأیید نشد. پیش از تلاش دوباره، تنظیمات را بازخوانی و بررسی کنید.', '无法确认保存结果，请重新加载设置并核对后再保存。'))
@@ -314,6 +322,7 @@ export function SystemSettings() {
                         </div>
                     </div>
                 })}
+                {window.mountLanguageSettings && <div ref={languageHost} hidden={tab !== 'site'} />}
             </div>
         </div>}
         {(form?.dirty || error || success) && <div className="system-actions bg-white border-top d-flex align-items-center justify-content-end">

@@ -1,6 +1,8 @@
 <?php
 
 namespace App\Payments;
+
+use App\Exceptions\PanelError;
 use Stripe\Stripe;
 use App\Models\User;
 
@@ -41,7 +43,7 @@ class StripeALL {
         $currency = $this->config['currency'];
         $exchange = $this->exchange('CNY', strtoupper($currency));
         if (!$exchange) {
-            throw new abort('Currency conversion API failed', 500);
+            throw new PanelError('conversion_timeout');
         }
         //jump url
         $jumpUrl = null;
@@ -83,7 +85,7 @@ class StripeALL {
         $nextAction = null;
         
         if (!$stripeIntents['next_action']) {
-            throw new abort(__('Payment gateway request failed'));
+            throw new PanelError('gateway_failed');
         }else {
             $nextAction = $stripeIntents['next_action'];
         }
@@ -94,14 +96,14 @@ class StripeALL {
                     $jumpUrl = $nextAction['alipay_handle_redirect']['url'];
                     $actionType = 1;
                 }else {
-                    throw new abort('unable get Alipay redirect url', 500);
+                    throw new PanelError('gateway_failed');
                 }
                 break;
             case "wechat_pay":
                 if (isset($nextAction['wechat_pay_display_qr_code'])){
                     $jumpUrl = $nextAction['wechat_pay_display_qr_code']['data'];
                 }else {
-                    throw new abort('unable get WeChat Pay redirect url', 500);
+                    throw new PanelError('gateway_failed');
                 }
         }
     } else {

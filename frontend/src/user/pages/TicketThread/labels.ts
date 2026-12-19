@@ -6,6 +6,10 @@ export const labels = {
     you: 'You', support: 'Support', missing: 'Ticket not found', closed: 'This ticket is closed.',
     waiting: 'Please wait for support to reply.', empty: 'Enter a message.',
   },
+  'ru-RU': {
+    you: 'Вы', support: 'Поддержка', missing: 'Обращение не найдено', closed: 'Обращение закрыто.',
+    waiting: 'Дождитесь ответа поддержки.', empty: 'Введите сообщение.',
+  },
   'fa-IR': {
     you: 'شما', support: 'پشتیبانی', missing: 'تیکت پیدا نشد', closed: 'این تیکت بسته شده است.',
     waiting: 'لطفاً منتظر پاسخ پشتیبانی بمانید.', empty: 'متن پیام را وارد کنید.',

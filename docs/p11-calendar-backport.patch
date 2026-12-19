@@ -1,0 +1,11 @@
+diff --git a/config/app.php b/config/app.php
+--- a/config/app.php
++++ b/config/app.php
+@@ -67,5 +67,6 @@ return [
+     */
+
+-    'timezone' => 'Asia/Shanghai',
++    'timezone' => env('PANEL_INSTALL_VERSION') === '1' && env('PANEL_OPERATIONAL_TIMEZONE') === 'UTC'
++        ? 'UTC' : 'Asia/Shanghai',
+
+     /*

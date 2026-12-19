@@ -8,6 +8,8 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use App\Support\PanelMail;
+use App\Support\NotificationContext;
+use Illuminate\Support\Sleep;
 use App\Models\MailLog;
 
 class SendEmailJob implements ShouldQueue
@@ -39,20 +41,29 @@ class SendEmailJob implements ShouldQueue
         $email = $params['email'];
         $subject = $params['subject'];
         $params['template_name'] = 'mail.' . config('v2board.email_template', 'default') . '.' . $params['template_name'];
+        $context = NotificationContext::restore($params['presentation'] ?? null);
+        $previous = app()->getLocale();
         $smtp = [];
         try {
+            app()->setLocale($context->locale);
+            $values = $params['template_value'];
+            if (isset($values['expiresAt'])) {
+                $values['expiry'] = $context->instant((int) $values['expiresAt']);
+            }
             $smtp = PanelMail::settings();
-            sleep(2);
+            Sleep::for(2)->seconds();
             PanelMail::send(
                 $smtp,
                 $params['template_name'],
-                $params['template_value'],
+                $values,
                 function ($message) use ($email, $subject) {
                     $message->to($email)->subject($subject);
                 }
             );
         } catch (\Exception $e) {
             $error = 'Email delivery failed';
+        } finally {
+            app()->setLocale($previous);
         }
 
         $log = [

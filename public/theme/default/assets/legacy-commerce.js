@@ -53,6 +53,7 @@
         const info = [...main.querySelectorAll('.v2board-order-info')].find(element =>
             element.firstElementChild?.lastElementChild?.textContent === order.trade_no);
         if (!info || !Number.isSafeInteger(amount(order))) return;
+        info.firstElementChild.lastElementChild.dir = 'ltr';
         // The original detail renders discounts, credits and fees as bare numbers.
         for (const field of info.children) {
             if (field === info.firstElementChild || field === info.lastElementChild ||

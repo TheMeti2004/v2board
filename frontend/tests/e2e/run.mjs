@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const cwd = fileURLToPath(new URL('../..', import.meta.url))
@@ -11,6 +11,13 @@ const docker = process.platform === 'win32' && existsSync(desktop) ? desktop : '
 const id = randomBytes(10).toString('hex')
 const origin = 'http://127.0.0.1:18080'
 const files = ['--env-file', '../.env.example', '-f', '../compose.testing.yaml']
+// Reuse only Composer archives. Each run still installs its own locked vendor tree.
+const archiveCache = process.env.V2BOARD_COMPOSER_FILES
+const cacheOverride = archiveCache && JSON.stringify({ services: { 'test-deps': {
+  environment: { COMPOSER_CACHE_DIR: '/tmp/composer-cache', COMPOSER_CACHE_READ_ONLY: '1' },
+  volumes: [{ type: 'bind', source: resolve(archiveCache), target: '/tmp/composer-cache/files', read_only: true }],
+} } })
+if (cacheOverride) files.push('-f', '-')
 const env = {
   ...process.env,
   E2E_RUN: id,
@@ -25,7 +32,8 @@ for (const name of Object.keys(env)) {
 
 function compose(...args) {
   const result = spawnSync(docker, ['compose', '-p', 'v2board-e2e-' + id,
-    ...files, ...args], { cwd, env, stdio: 'inherit' })
+    ...files, ...args], { cwd, env, input: cacheOverride || undefined, stdio: ['pipe', 'inherit', 'inherit'] })
+  if (result.status !== 0 && args[0] === 'up') compose('logs', '--tail=15', 'test-deps')
   if (result.status !== 0) throw result.error || new Error('Test Compose failed: ' + args[0])
 }
 async function ready() {

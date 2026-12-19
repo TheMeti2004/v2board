@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Admin\Server;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Models\ServerAnytls;
 use Illuminate\Http\Request;
@@ -33,12 +34,12 @@ class AnyTLSController extends Controller
         if ($request->input('id')) {
             $server = ServerAnytls::find($request->input('id'));
             if (!$server) {
-                abort(500, '服务器不存在');
+                throw new PanelError('admin_server_missing');
             }
             try {
                 $server->update($params);
             } catch (\Exception $e) {
-                abort(500, '保存失败');
+                throw new PanelError('admin_save_failed');
             }
             return response([
                 'data' => true
@@ -46,7 +47,7 @@ class AnyTLSController extends Controller
         }
 
         if (!ServerAnytls::create($params)) {
-            abort(500, '创建失败');
+            throw new PanelError('admin_create_failed');
         }
 
         return response([
@@ -59,7 +60,7 @@ class AnyTLSController extends Controller
         if ($request->input('id')) {
             $server = ServerAnytls::find($request->input('id'));
             if (!$server) {
-                abort(500, '节点ID不存在');
+                throw new PanelError('admin_node_id_missing');
             }
         }
         return response([
@@ -72,7 +73,7 @@ class AnyTLSController extends Controller
         $request->validate([
             'show' => 'in:0,1'
         ], [
-            'show.in' => '显示状态格式不正确'
+            'show.in' => __('显示状态格式不正确')
         ]);
         $params = $request->only([
             'show',
@@ -81,12 +82,12 @@ class AnyTLSController extends Controller
         $server = ServerAnytls::find($request->input('id'));
 
         if (!$server) {
-            abort(500, '该服务器不存在');
+            throw new PanelError('admin_server_not_found');
         }
         try {
             $server->update($params);
         } catch (\Exception $e) {
-            abort(500, '保存失败');
+            throw new PanelError('admin_save_failed');
         }
 
         return response([
@@ -99,10 +100,10 @@ class AnyTLSController extends Controller
         $server = ServerAnytls::find($request->input('id'));
         $server->show = 0;
         if (!$server) {
-            abort(500, '服务器不存在');
+            throw new PanelError('admin_server_missing');
         }
         if (!ServerAnytls::create($server->toArray())) {
-            abort(500, '复制失败');
+            throw new PanelError('admin_copy_failed');
         }
 
         return response([

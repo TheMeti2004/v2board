@@ -2,8 +2,10 @@
 
 namespace App\Exceptions;
 
+use App\Http\Middleware\Language;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\ViewException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -56,13 +58,61 @@ class Handler extends ExceptionHandler
         // Maintenance errors can occur before the API middleware group runs.
         if ($request->is('api/*')) {
             $request->headers->set('Accept', 'application/json');
+            if (!$request->attributes->get(Language::ACTIVE)) {
+                return (new Language())->handle($request, fn ($request) => $this->renderLocalized($request, $exception));
+            }
         }
+        return $this->renderLocalized($request, $exception);
+    }
+
+    private function renderLocalized($request, Throwable $exception)
+    {
         if ($exception instanceof ViewException) {
-            $exception = new HttpException(500, '主题渲染失败。如更新主题，参数可能发生变化请重新配置主题后再试。', $exception);
+            $exception = new HttpException(500, __('The theme could not be displayed. Check its settings.'), $exception);
         }
         return parent::render($request, $exception);
     }
 
+    protected function invalidJson($request, ValidationException $exception)
+    {
+        if (!$request->is('api/*')) return parent::invalidJson($request, $exception);
+
+        $errors = $exception->errors();
+        $field = array_key_first($errors);
+        $message = $errors[$field][0] ?? __('Invalid parameter');
+        $count = count(Arr::flatten($errors)) - 1;
+        if ($count > 0) $message .= ' ' . __('Additional errors (:count)', ['count' => $count]);
+        $response = response()->json(['message' => $message, 'errors' => $errors], $exception->status);
+        $failed = $exception->validator->failed()[$field] ?? [];
+        $code = match (true) {
+            $field === 'email' && !isset($failed['Required']) => 'email_invalid',
+            in_array($field, ['password', 'new_password'], true) && isset($failed['Min']) => 'password_short',
+            $field === 'email_code' => 'verification_invalid',
+            default => 'validation_failed',
+        };
+        $response->headers->set('X-V2Board-Error', $code);
+        return $response;
+    }
+
+    private function publicMessage(Throwable $e): string
+    {
+        if ($e instanceof PanelError) return $e->getMessage();
+        if ($this->isHttpException($e)) {
+            $key = match ($e->getStatusCode()) {
+                404 => 'Resource not found',
+                405 => 'Method not allowed',
+                413 => 'Request too large',
+                429 => 'Too many requests, please try again later.',
+                503 => 'Service temporarily unavailable',
+                default => null,
+            };
+            if ($key !== null && ($e->getMessage() === '' || in_array($e->getStatusCode(), [404, 405, 413, 503], true))) {
+                return __($key);
+            }
+            if ($e->getMessage() !== '') return $e->getMessage();
+        }
+        return __("Uh-oh, we've had some problems, we're working on it.");
+    }
 
     protected function convertExceptionToArray(Throwable $e)
     {
@@ -75,7 +125,7 @@ class Handler extends ExceptionHandler
                 return Arr::except($trace, ['args']);
             })->all(),
         ] : [
-            'message' => $this->isHttpException($e) ? $e->getMessage() : __("Uh-oh, we've had some problems, we're working on it."),
+            'message' => $this->publicMessage($e),
         ];
     }
 }

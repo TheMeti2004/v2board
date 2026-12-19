@@ -143,7 +143,7 @@ export function Dashboard() {
         <p><span className="badge badge-danger p-2 text-uppercase">{t('公告')}</span></p>
       </div>
       <p className="font-size-lg text-white mb-1">{notice.title}</p>
-      <p className="font-w600 text-white-75">{notice.date}</p>
+      <p className="font-w600 text-white-75"><bdi dir="ltr">{notice.date}</bdi></p>
     </div>
   </a>
 

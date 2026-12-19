@@ -51,6 +51,7 @@ test.use({ reducedMotion: 'reduce', extraHTTPHeaders: {
 
 // Run separately on a clean seed. Workflow tests may add rows to the empty lists.
 if (process.env.P11_MATRIX === '1') {
+  test.describe.configure({ mode: 'parallel' })
   for (const panel of ['admin', 'user'] as const) for (const ui of ['legacy', 'preview'] as const) {
     for (const language of languages) {
       test('P11.9 ' + panel + ' ' + ui + ' ' + language, async ({ page, request }) => {
@@ -94,6 +95,7 @@ if (process.env.P11_MATRIX === '1') {
               await expect(ready).toBeVisible()
               await expect(page).toHaveTitle(/\S/)
               await expect(page).toHaveURL(target)
+              if (path === 'ticket/1') await expect(page.locator('body')).toContainText('Sample question')
               // The legacy dashboard mounts its containers before the charts have
               // registered their resize listeners. Wait for the rendered page.
               if (panel === 'admin' && (!path || path === 'dashboard')) {

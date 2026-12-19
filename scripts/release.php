@@ -186,7 +186,14 @@ function keepOpenTabs(string $current, string $dir): void
             if (!preg_match('/^[a-zA-Z0-9._-]+-[a-zA-Z0-9_-]{8,}\.(js|css)$/D', $name) ||
                 is_link($file) || !is_file($file)) continue;
             $target = "$dir/public/build/v2board/$folder/$name";
-            if (!file_exists($target)) checkRelease(copy($file, $target), 'Cannot retain hashed assets');
+            if (!file_exists($target) && !is_link($target)) {
+                checkRelease(copy($file, $target), 'Cannot retain hashed assets');
+            }
+            // Older tabs still request these assets after the switch. They are
+            // outside the new manifest, so compare them with the serving copy.
+            checkRelease(is_file($target) && !is_link($target)
+                && hash_file('sha256', $file) === hash_file('sha256', $target),
+                'Conflicting asset retained for open tabs: ' . $name);
         }
     }
 }

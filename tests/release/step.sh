@@ -68,6 +68,7 @@ case "$1" in
         refuse 'Expected this release'
         unlink "$views"
         mv "$views.original" "$views"
+        # Test both the new entries and scripts carried over for existing tabs.
         for file in "$dir"/public/build/v2board/admin/*.js "$dir"/public/build/v2board/user/*.js \
                     "$dir"/public/build/v2board/manifest.json "$dir"/routes/web.php "$dir"/release.json; do
             mv "$file" "$file.original"

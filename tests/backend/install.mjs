@@ -14,7 +14,7 @@ const id = 'v2-install-' + randomBytes(10).toString('hex')
 const dir = mkdtempSync(join(tmpdir(), id + '-'))
 const file = join(dir,'compose.yaml')
 const env = { ...process.env, P92_PASSWORD: randomBytes(24).toString('hex') }
-for (const k of Object.keys(env)) if (/^(COMPOSE_|DB_|MYSQL_|REDIS_|APP_)/i.test(k)) delete env[k]
+for (const k of Object.keys(env)) if (/^(COMPOSE_|DB_|MYSQL_|REDIS_|APP_|PANEL_)/i.test(k)) delete env[k]
 
 function run(bin, args, ok = true, cwd = dir) {
   const r = spawnSync(bin, args, {env, cwd, encoding:'utf8', timeout:150000})
@@ -38,9 +38,18 @@ let started = false
 try {
   assert(!volumeList().some(name => name.startsWith(id)))
   // Export only tracked files. Overlay the installer under test, including uncommitted edits.
-  run('git',['-c','core.autocrlf=false','-c','core.eol=lf','archive','--format=tar',
-    '--output='+join(dir,'source.tar'),'HEAD','app','artisan','bootstrap','config','database',
-    'library','resources','routes','storage','.env.example','scripts','update.sh'],true,root)
+  const baseline = 'f41ff8d809dc0c8d1a6ca26fedd443f62d22eccc'
+  for (const [file,revision] of [['source.tar','HEAD'],['baseline.tar',baseline]]) {
+    run('git',['-c','core.autocrlf=false','-c','core.eol=lf','archive','--format=tar',
+      '--output='+join(dir,file),revision,'app','artisan','bootstrap','composer.json','config','database',
+      'library','resources','routes','storage','.env.example','scripts','update.sh'],true,root)
+  }
+  // Backport just the clock selector to the last pre-P11 release. No other candidate code.
+  mkdirSync(join(dir,'config'))
+  const previous = run('git',['show',baseline+':config/app.php'],true,root)
+  writeFileSync(join(dir,'config/app.php'),previous+'\n')
+  run('git',['apply','--no-index',join(root,'docs/p11-calendar-backport.patch')])
+  copyFileSync(join(dir,'config/app.php'),join(dir,'compatible.php'))
   // Download only the locked production packages before provisioning any test credentials.
   // The installer runs on the internal network with Composer networking disabled.
   const packages = join(dir,'packages')
@@ -57,7 +66,15 @@ try {
     ].join('\n')])
   for (const path of ['composer.json','composer.lock','app/Support/FreshInstallation.php','app/Console/Commands/V2boardInstall.php',
     'app/Console/Commands/V2boardUpdate.php','database/install.sql','init.sh','update.sh','docker/local-admin.php',
-    'tests/backend/install.php']) {
+    'config/frontend.php','config/app.php','app/Support/PanelPreferences.php','public/index.php',
+    'app/Http/Controllers/V1/Guest/CommController.php','tests/backend/install.php',
+    'scripts/release.php','scripts/release-calendar.php','tests/Support/CalendarQueueProbe.php',
+    'tests/backend/calendar-runtime.php','tests/backend/calendar-ledger.php',
+    'app/Http/Controllers/V1/Admin/StatController.php','app/Console/Commands/V2boardStatistics.php',
+    'app/Services/StatisticalService.php','app/Jobs/StatUserJob.php','app/Jobs/StatServerJob.php',
+    'app/Console/Commands/ResetTraffic.php','app/Console/Commands/CheckRenewal.php',
+    'app/Services/OrderService.php','app/Support/TrafficReset.php','app/Exceptions/PanelError.php',
+    'app/Console/Commands/UpgradePreferences.php','database/upgrades/001_user_preferences.sql']) {
     mkdirSync(dirname(join(dir,'overlay',path)),{recursive:true})
     writeFileSync(join(dir,'overlay',path),text(path))
   }
@@ -71,10 +88,14 @@ try {
   assert(!composeFile.includes('docker-entrypoint-initdb.d'))
   writeFileSync(file,composeFile+'\nnetworks:\n  default:\n    internal: true\n')
   assert.match(setup([],false),/-Fresh/)
+  assert.match(setup([...fresh,'-OperationalTimeZone','Europe/Berlin'],false),/OperationalTimeZone/)
+  assert.doesNotMatch(text('.env.example'),/^PANEL_(INSTALL_VERSION|OPERATIONAL_TIMEZONE)=/m)
   assert.match(setup(['-Fresh'],false),/project name/i)
   assert(!existsSync(join(dir,'.env')))
   setup(fresh,true)
   const dotenv = digest('.env')
+  assert.equal(dotenv.toString().split(/\r?\n/).filter(line => line === 'PANEL_INSTALL_VERSION=1').length, 1)
+  assert.equal(dotenv.toString().split(/\r?\n/).filter(line => line === 'PANEL_OPERATIONAL_TIMEZONE=UTC').length, 1)
   assert.match(setup(fresh,false),/Existing configuration/)
   assert(dotenv.equals(digest('.env')))
   const missing = id+'-renamed'
@@ -91,8 +112,12 @@ try {
   const prepare = [
     'set -eu','tar -xf /fixture/source.tar','cp -R /fixture/overlay/. .',
     'mkdir vendor','tar -xzf /fixture/packages/vendor.tar.gz -C vendor',
+    'mkdir /tmp/prior','tar -xf /fixture/baseline.tar -C /tmp/prior',
+    'mkdir -p /tmp/prior/bootstrap/cache /tmp/prior/storage/framework/cache /tmp/prior/storage/framework/sessions /tmp/prior/storage/framework/views /tmp/prior/storage/logs',
+    'cp -R vendor /tmp/prior/vendor',
     'mkdir -p bootstrap/cache storage/framework/views storage/framework/cache storage/framework/sessions storage/logs',
-    'php tests/backend/install.php'
+    'php -l scripts/release.php', 'chown -R www-data:www-data bootstrap/cache storage',
+    'php-fpm -d opcache.enable=0 -D', 'php tests/backend/install.php'
   ].join('\n')
   console.log(run('docker',['run','--rm','--pull','never','--network',network,'--env','P92_PASSWORD',
     '--env','P92_PROJECT='+id,'--env','COMPOSER_DISABLE_NETWORK=1',

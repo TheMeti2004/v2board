@@ -4,6 +4,7 @@ use App\Support\FrontendPreview;
 
 if (PHP_SAPI !== 'cli') exit(1);
 require_once dirname(__DIR__) . '/app/Support/FrontendPreview.php';
+require_once __DIR__ . '/release-calendar.php';
 
 function checkRelease(bool $ok, string $message): void
 {
@@ -209,6 +210,11 @@ function activateRelease(string $dir, string $revision, string $pin): void
         checkRelease($status === 0, "Failed artisan $task");
     }
     $config = require "$dir/bootstrap/cache/config.php";
+    $activeCache = "$current/bootstrap/cache/config.php";
+    checkRelease(!is_link($current) || is_file($activeCache), 'Cannot verify the active operational timezone without its cache');
+    $environment = file_get_contents("$site/shared/.env");
+    checkRelease($environment !== false, 'Cannot read the shared installation settings');
+    checkReleaseCalendar($environment, $config, is_file($activeCache) ? require $activeCache : null);
     $theme = $config['v2board']['frontend_theme'] ?? 'default';
     checkRelease(!empty($config['app']['key']) && is_file("$dir/public/theme/$theme/dashboard.blade.php"),
         'Missing application key or active theme');

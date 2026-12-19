@@ -4,18 +4,22 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 
-// P9 keeps the P8 schema. Exercise the last historical SQL
+// Exercise the last historical SQL
 // change against its actual parent, never the entire cumulative update file.
 function schema(cwd, env, fresh) {
   const parent = '2f2182d1da8cf555ed19c6f29aaca49008f968c1'
   const sql = (rev, name) => execFileSync('git',['show',rev+':database/'+name+'.sql'],{cwd,encoding:'utf8'})
   const install = sql(env.CANDIDATE,'install')
-  // P9 removes only the destructive preamble for each table. Keep the schema comparison exact.
+  // P9 removed destructive preambles. P11 adds exactly one independently versioned table.
   const previous = sql(env.PREVIOUS,'install')
   const withoutDrops = previous.replace(/^DROP TABLE IF EXISTS `([a-z0-9_]+)`;\n(?=CREATE TABLE `\1` \()/gm, '')
-  assert.equal(install,withoutDrops)
+  const delta001 = sql(env.CANDIDATE,'upgrades/001_user_preferences').trim()
+  const table = delta001.replace(/^CREATE TABLE IF NOT EXISTS /, 'CREATE TABLE ')
+  assert(install.trimEnd().endsWith(table))
+  const baseline = text => text.trimEnd().endsWith(table) ? text.trimEnd().slice(0,-table.length).trimEnd() : text.trimEnd()
+  assert.equal(baseline(install),baseline(withoutDrops))
   assert.doesNotMatch(install,/^\s*DROP\b/im)
-  assert.equal(install.match(/^CREATE TABLE /gm)?.length,28)
+  assert.equal(install.match(/^CREATE TABLE /gm)?.length,29)
   const dir = join(env.BUNDLES, 'schema')
   mkdirSync(dir, {recursive:true})
   const file = join(dir,'01-install.sql')
@@ -60,6 +64,7 @@ export function upgradeTrial({compose, env, cwd, evidence, timing, fresh, target
     assert.equal(state.revision,rev)
     assert.equal(state.php,targets[rev].php)
     assert.equal(state.framework,targets[rev].laravel)
+    assert.equal(state.calendar,env.TRIAL_ZONE)
     assert.equal(state.cached,true)
     const health = probe('/site/releases/'+rev+'/public/index.php','/api/v1/health')
     assert.deepEqual(health.data.checks,{mysql:true,redis:true})
@@ -124,6 +129,7 @@ export function upgradeTrial({compose, env, cwd, evidence, timing, fresh, target
       assert.equal(state.sapi,'fpm-fcgi')
       assert.equal(state.php,packages[active].php)
       assert.equal(state.framework,packages[active].laravel)
+      assert.equal(state.calendar,env.TRIAL_ZONE)
       assert.equal(state.cached,true)
     },
     enqueue(withMail = false) {

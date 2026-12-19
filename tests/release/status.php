@@ -19,6 +19,7 @@ try {
         'php' => PHP_VERSION,
         'sapi' => PHP_SAPI,
         'framework' => $app->version(),
+        'calendar' => config('app.timezone'),
         'cached' => $app->configurationIsCached() && config('view.compiled') === "$dir/bootstrap/cache/views",
         'plans' => DB::table('v2_plan')->pluck('name'),
         'users' => DB::table('v2_user')->pluck('id'),

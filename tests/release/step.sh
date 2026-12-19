@@ -9,6 +9,9 @@ cache_ui() {
     # Keep a complete config available to requests draining on the old master.
     cache="$(readlink current)/bootstrap/cache"
     next="$cache/config.next.php"
+    if [ "$TRIAL_P11" = 1 ] && [ "$(readlink current)" = "/site/releases/$CANDIDATE" ]; then
+        export PANEL_LANGUAGE_ENABLED=true PANEL_DISPLAY_TIME_ENABLED=true PANEL_ACCOUNT_PREFERENCES_ENABLED=true
+    fi
     ADMIN_UI="$1" USER_UI="$2" APP_CONFIG_CACHE="$next" php current/artisan config:cache --quiet
     chown www-data:www-data "$next"
     mv "$next" "$cache/config.php"
@@ -70,9 +73,19 @@ case "$1" in
             mv "$file.original" "$file"
         done
         ;;
+    preferences)
+        test "$TRIAL_P11" = 1
+        test "$(readlink current)" = "/site/releases/$CANDIDATE"
+        cd current
+        if [ "$TRIAL_FRESH" = 1 ]; then expected=ready; else expected=pending; fi
+        php artisan v2board:preferences-upgrade | grep -q "001 $expected"
+        php artisan v2board:preferences-upgrade --apply | grep -q '001 ready'
+        php artisan v2board:preferences-upgrade --apply | grep -q '001 ready'
+        ;;
     mode)
         cache_ui "$2" "$3"
-        php -r '$c=require "current/bootstrap/cache/config.php"; if($c["frontend"] !== ["admin"=>$argv[1],"user"=>$argv[2]]) exit(1);' "$2" "$3"
+        php -r '$c=require "current/bootstrap/cache/config.php"; if($c["frontend"]["admin"] !== $argv[1] ||
+            $c["frontend"]["user"] !== $argv[2] || $c["app"]["timezone"] !== getenv("TRIAL_ZONE")) exit(1);' "$2" "$3"
         ;;
     theme)
         if [ "$2" = sample ]; then

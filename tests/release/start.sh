@@ -5,13 +5,15 @@ test "$DB_DATABASE" = v2board_e2e
 test "$PWD" = /site
 mkdir -p releases shared/config/theme shared/public/theme/sample shared/public/theme/default/assets shared/public/assets/admin
 if [ "$TRIAL_FRESH" = 1 ]; then
-    # Exercise the actual installer. Keep its temporary password inside the private site volume.
+    # P8 supports Shanghai only. P11 exercises the real default and a compatible fallback.
     (
         cd "releases/$CANDIDATE"
         umask 077
+        set --
+        if [ "$TRIAL_P11" = 0 ]; then set -- --operational-timezone=Asia/Shanghai; fi
         printf '%s\n' "$DB_HOST" "$DB_DATABASE" "$DB_USERNAME" "$DB_PASSWORD" 'sample0@example.test' |
             env -u DB_HOST -u DB_DATABASE -u DB_USERNAME -u DB_PASSWORD -u DB_PORT -u DB_CONNECTION -u APP_KEY \
-            php artisan v2board:install --no-ansi > /tmp/installed
+            php artisan v2board:install "$@" --no-ansi > /tmp/installed
         sed -n 's/^Administrator password: \([0-9a-f]\{32\}\)$/\1/p' /tmp/installed > /site/.admin
         test -s /site/.admin
         mv .env /site/shared/.env

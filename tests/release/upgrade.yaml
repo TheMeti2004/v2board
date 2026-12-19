@@ -24,6 +24,8 @@ x-settings: &settings
   USER_UI: legacy
   TRIAL_KEY: ${E2E_APP_KEY:?}
   TRIAL_FRESH: ${TRIAL_FRESH:?}
+  TRIAL_ZONE: ${TRIAL_ZONE:?}
+  TRIAL_P11: ${TRIAL_P11:?}
   DB_CONNECTION: mysql
   DB_HOST: test-mysql
   DB_DATABASE: v2board_e2e

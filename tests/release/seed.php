@@ -7,7 +7,7 @@ try {
     assertTestStack();
     if (getenv('TRIAL_FRESH') === '1') {
         $admin = DB::table('v2_user')->sole();
-        if (!isReleaseFixture() || count(DB::select('SHOW TABLES')) !== 28 ||
+        if (!isReleaseFixture() || count(DB::select('SHOW TABLES')) !== 29 ||
             !password_verify(trim(file_get_contents('/site/.admin')), $admin->password)) {
             throw new RuntimeException('Expected a real fresh installation');
         }

@@ -2,7 +2,7 @@
 
 This runbook targets Linux with a local filesystem supporting atomic rename and symlinks. The root lock targets Laravel 13. The tested setup uses PHP 8.5.x, Composer 2, MySQL 8.4 and Redis 7. The Composer constraint `^8.5` also permits later minor versions of PHP 8. Use 8.5 for CLI, FPM and workers until each newer version has passed the same checks. See [the image recipe](../docker/Dockerfile) and [the extension checks](../tests/php85/runtime.php). PDO SQLite is required for development tests. Serve the resolved `public` directory of the selected release. Use a separate deployment account and a trusted copy of the verifier. Keep packages and the shared directory outside the web root.
 
-The two panels still default to `legacy`. Preparing a candidate, changing a panel setting, publishing a release and deleting the fallback are separate decisions. Review [the outstanding asset and dependency items](assets.md) first. Do not run `init.sh` or the upstream updater on an existing installation. This release procedure makes no schema changes.
+The two panels still default to `legacy`. Preparing a candidate, changing a panel setting, publishing a release and deleting the fallback are separate decisions. Review [the outstanding asset and dependency items](assets.md) first. Do not run `init.sh` or the upstream updater on an existing installation. Release activation makes no schema changes. Keep account sync disabled on existing installations until the separate [schema 001 rehearsal and upgrade](p11-preferences.md#schema-001-and-rollback) is complete.
 
 Run `node scripts/test-php85.mjs` before packaging. This verifies both dependency sets in fresh containers, including health checks through PHP-FPM. Keep the P8 checkout and its images, dependencies and caches separate.
 
@@ -84,11 +84,15 @@ For an upgrade, stop writes while migrating persistent paths for the first time.
 | `public/theme/default/assets/custom.css`, `custom.js`, `public/assets/admin/custom.css` | Optional site-specific overrides. |
 | `public/clients`, `public/favicon.ico`, `public/storage` | Optional local files or persistent links. Check link targets from the shared location. |
 
+Preserve the [operational calendar](p11-preferences.md#operational-calendar) on upgrade and rollback. Keep the reviewed `scripts/release-calendar.php` beside `scripts/release.php` in the trusted checkout. Activation checks the candidate against the shared environment and the active cache before switching. An unmodified Shanghai-only build cannot serve as a UTC fallback. The P8 cross-runtime rehearsal uses Shanghai explicitly.
+
 ### First installation
 
-Use a private interactive shell, a dedicated empty MySQL database and an isolated Redis namespace. The database account must have a direct schema-wide grant for SELECT, INSERT, UPDATE, DELETE and CREATE. Supply the host, database, username, password and administrator email when prompted. Use `--db-port=3307` with Artisan if the port differs from 3306. Remove inherited connection and application-key overrides first.
+New empty sites default to `UTC`. Prepare a tested UTC fallback before installation. For a new site that requires Shanghai, add `--operational-timezone=Asia/Shanghai` to the Artisan install command below. Keep installation fields out of external overrides. Changing a site's display zone is independent of this decision.
 
-The command verifies the selected database, account and grants, checks for existing tables or views, and imports the 28 tables in `database/install.sql`. It creates one administrator and an exclusive private `.env` file. Store the printed administrator credentials securely. Run this only in a new stage after installing its dependencies. A failed command must stop the procedure before moving any files.
+Use a private interactive shell, a dedicated empty MySQL database and an isolated Redis namespace. The database account must have a direct schema-wide grant for SELECT, INSERT, UPDATE, DELETE, CREATE and REFERENCES. Supply the host, database, username, password and administrator email when prompted. Use `--db-port=3307` with Artisan if the port differs from 3306. Remove inherited connection and application-key overrides first.
+
+The command verifies the selected database, account and grants, checks for existing tables or views, and imports the 29 tables in `database/install.sql`. It creates one administrator and an exclusive private `.env` file. Store the printed administrator credentials securely. Run this only in a new stage after installing its dependencies. A failed command must stop the procedure before moving any files.
 
 ```sh
 set -eu
@@ -175,6 +179,17 @@ php artisan schedule:list
 ```
 
 Check the health endpoint, the scheduler heartbeat, failed jobs, pending orders and wallet totals. On rollback repeat the same process with the old PHP version and its dependencies. Never reimport historical SQL or flush shared Redis to change versions.
+
+## P11 release rehearsal
+
+Use the [calendar-only backport](p11-preferences.md#operational-calendar) on the last pre-P11 release for both trials. Build each revision in its own checkout with the trusted record option from step 1. Keep both commits available to Git and run the trial from the candidate checkout. Use separate new output paths. The old and new caches below are parent directories containing Composer's `files` subdirectory. Keep the 8.2 image available for the wrong-runtime refusal check.
+
+```sh
+node tests/release/trial.mjs "$FALLBACK" "$OUT" "$OLD_CACHE" "$NEW_CACHE" "$RECORD" "$EVIDENCE/utc" p11-utc matrix both "$FALLBACK_RECORD"
+node tests/release/trial.mjs "$FALLBACK" "$OUT" "$OLD_CACHE" "$NEW_CACHE" "$RECORD" "$EVIDENCE/existing" p11-upgrade matrix both "$FALLBACK_RECORD"
+```
+
+The UTC trial installs a new site with the default command. The upgrade trial uses an existing Shanghai ledger. Each checks both distribution formats, the FPM calendar after each change, preferences through a rollback and return, authenticated access, background jobs and financial totals. The original P8 trials below use their own pinned images and archives.
 
 ## P9 Linux release rehearsal
 

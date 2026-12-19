@@ -10,6 +10,8 @@
 
 This fork runs Laravel 13 on PHP 8.5. Both panels open in the original UI by default. Keep the local Docker environment private.
 
+New installations start with UTC. Upgrading preserves the existing operational calendar. English is the default for the four-language policy, with Persian, Simplified Chinese and Russian available in both panels. Read the [language and time guide](docs/p11-preferences.md) or [Persian guide](docs/p11-preferences.fa.md) before enabling the three optional features. Existing sites need schema 001 for personal settings.
+
 | Starting point | First step |
 | --- | --- |
 | New Windows installation | Install Docker Desktop with Linux containers and PowerShell 7.4+. Follow the [fresh install commands](docker/README.fa.md#fresh). The user panel opens at `http://127.0.0.1:8080/`. The private admin URL and first login are in `.local-admin.txt`. |

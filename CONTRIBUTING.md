@@ -49,6 +49,8 @@ Keep Composer and PHPUnit settings at the root and build from `docker/Dockerfile
 
 ## Translate
 
+The [language and time contract](docs/p11-preferences.md) covers `en-US`, `fa-IR`, `zh-CN` and `ru-RU`. English is required in both policies. Check RTL, placeholder names and API error translations in all four languages. Run the separate viewport matrix against an unmodified seed before release.
+
 The two panels share editable dictionaries with their respective legacy entries. Vite imports them into the new bundles. Rebuild after dictionary edits.
 
 - For the administrator, read [admin i18n](docs/admin-i18n.md). Update `public/assets/admin/i18n.js`, register the dictionary in `public/assets/admin/i18n/`, import it in `frontend/src/admin/main.tsx` and list the legacy file in `resources/views/admin.blade.php`. Cover supplemental messages under `frontend/src/admin/locales` and individual pages. Preserve the independent preference key.

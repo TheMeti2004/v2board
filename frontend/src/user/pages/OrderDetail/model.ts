@@ -84,6 +84,9 @@ export function checkoutUrl(value: unknown) {
 // Only known refusals allow a fresh checkout. A network error or a malformed
 // gateway response can occur after the charge was already submitted.
 export function paymentRefused(error: unknown) {
+  if (error instanceof HttpError && error.code) {
+    return ['payment_unavailable', 'card_declined', 'conversion_timeout', 'validation_failed'].includes(error.code)
+  }
   return error instanceof HttpError && ([400, 422, 429].includes(error.status) ||
     /^(payment method is not available|payment failed\. please check your credit card information|currency conversion has timed out|支付方式不可用|扣款失败，请检查信用卡信息|货币转换超时)/i.test(error.serverMessage))
 }

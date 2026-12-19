@@ -46,7 +46,7 @@ class StatServerJob implements ShouldQueue
      */
     public function handle()
     {
-        $recordAt = strtotime(date('Y-m-d'));
+        $recordAt = now()->startOfDay()->getTimestamp();
         if ($this->recordType === 'm') {
             //
         }

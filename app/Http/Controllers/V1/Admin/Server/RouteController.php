@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Admin\Server;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Models\ServerRoute;
 use Illuminate\Http\Request;
@@ -29,10 +30,10 @@ class RouteController extends Controller
             'action' => 'required|in:block,block_ip,block_port,protocol,dns,route,route_ip,default_out',
             'action_value' => 'nullable'
         ], [
-            'remarks.required' => '备注不能为空',
-            'match.required_unless' => '匹配值不能为空',
-            'action.required' => '动作类型不能为空',
-            'action.in' => '动作类型参数有误'
+            'remarks.required' => __('备注不能为空'),
+            'match.required_unless' => __('匹配值不能为空'),
+            'action.required' => __('动作类型不能为空'),
+            'action.in' => __('动作类型参数有误')
         ]);
         if (($params['action'] ?? '') === 'default_out') {
             $normalizedMatch = [];
@@ -40,7 +41,7 @@ class RouteController extends Controller
             $normalizedMatch = array_values(array_filter($params['match'], static function ($line) {
                 return is_string($line) && trim($line) !== '';
             }));
-            if (!$normalizedMatch) abort(422, '匹配值不能为空');
+            if (!$normalizedMatch) throw new PanelError('admin_match_required', 422);
         }
         $params['match'] = json_encode($normalizedMatch);
         if ($request->input('id')) {
@@ -51,10 +52,10 @@ class RouteController extends Controller
                     'data' => true
                 ];
             } catch (\Exception $e) {
-                abort(500, '保存失败');
+                throw new PanelError('admin_save_failed');
             }
         }
-        if (!ServerRoute::create($params)) abort(500, '创建失败');
+        if (!ServerRoute::create($params)) throw new PanelError('admin_create_failed');
         return [
             'data' => true
         ];
@@ -63,8 +64,8 @@ class RouteController extends Controller
     public function drop(Request $request)
     {
         $route = ServerRoute::find($request->input('id'));
-        if (!$route) abort(500, '路由不存在');
-        if (!$route->delete()) abort(500, '删除失败');
+        if (!$route) throw new PanelError('admin_route_missing');
+        if (!$route->delete()) throw new PanelError('admin_delete_failed');
         return [
             'data' => true
         ];

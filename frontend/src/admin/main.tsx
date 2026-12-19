@@ -2,6 +2,7 @@
 import '../../../public/assets/admin/i18n.js'
 import '../../../public/assets/admin/i18n/en-US.js'
 import '../../../public/assets/admin/i18n/fa-IR.js'
+import '../../../public/assets/admin/i18n/ru-RU.js'
 import { useEffect, useState } from 'react'
 import { get, HttpError } from '../shared/http'
 import { darkMode, isDark } from '../shared/darkMode'

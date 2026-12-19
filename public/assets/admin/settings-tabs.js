@@ -10,6 +10,12 @@
         const left = bar.querySelector('.ant-tabs-tab-prev');
         const right = bar.querySelector('.ant-tabs-tab-next');
         tabs.classList.add('legacy-settings-tabs');
+        const languages = document.createElement('div');
+        let unmount;
+        if (window.mountLanguageSettings) {
+            tabs.append(languages);
+            unmount = window.mountLanguageSettings(languages, value => { dirty = value; });
+        }
 
         // Ant renders these controls as spans. Give them button semantics and keys.
         left.setAttribute('role', 'button');
@@ -33,6 +39,7 @@
         function reveal() {
             const active = bar.querySelector('[aria-selected="true"]');
             if (!active) return;
+            languages.hidden = active !== bar.querySelector('[role="tab"]');
             const view = strip.getBoundingClientRect();
             const box = active.getBoundingClientRect();
             if (box.left < view.left) strip.scrollBy(box.left - view.left, 0);
@@ -88,8 +95,12 @@
         const resize = new ResizeObserver(reveal);
         resize.observe(strip);
         resize.observe(strip.firstElementChild);
+        reveal();
         return function () {
             selected.disconnect();
+            unmount?.();
+            languages.remove();
+            dirty = false;
             resize.disconnect();
             strip.removeEventListener('scroll', arrows);
             bar.removeEventListener('keydown', navigate, true);
@@ -100,6 +111,19 @@
 
     // The legacy router can render, replace or remove the tabs without a reload.
     const root = document.getElementById('root');
+    let dirty = false;
+    function leave(event) {
+        if (!dirty) return;
+        if (!window.confirm(t(window.settings.preferences?.features.display
+            ? '放弃未保存的设置并离开？' : '离开并放弃语言更改？'))) event.preventDefault();
+        else dirty = false;
+    }
+    window.addEventListener('admin:leave-plans', leave);
+    window.addEventListener('beforeunload', event => {
+        if (!dirty) return;
+        event.preventDefault();
+        event.returnValue = true;
+    });
     let current, disconnect;
     function sync() {
         const tabs = root.querySelector('#main-container .ant-tabs-line');
@@ -109,7 +133,12 @@
         disconnect = tabs && connect(tabs);
     }
     const mount = new MutationObserver(sync);
-    function route() {
+    function route(event) {
+        if (dirty && event && !window.dispatchEvent(new Event('admin:leave-plans', { cancelable: true }))) {
+            event.stopImmediatePropagation();
+            history.replaceState(history.state, '', event.oldURL);
+            return;
+        }
         mount.disconnect();
         if (disconnect) disconnect();
         current = disconnect = null;

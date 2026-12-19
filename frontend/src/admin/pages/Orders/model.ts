@@ -1,3 +1,4 @@
+import { clock } from '../../../shared/time'
 import { HttpError } from '../../../shared/http'
 import { message } from '../Plans/messages'
 import { priceColumns } from '../Plans/planApi'
@@ -33,6 +34,10 @@ export function amount(value: number | null) {
 }
 
 export function timestamp(seconds: number, detail = false) {
+    return clock.format(seconds, detail ? 'full' : 'minute') || browserTimestamp(seconds, detail)
+}
+
+export function browserTimestamp(seconds: number, detail = true) {
     const date = new Date(seconds * 1000)
     if (!Number.isFinite(date.getTime())) return '-'
     const pad = (n: number) => String(n).padStart(2, '0')

@@ -1,3 +1,4 @@
+import { focusInvalidField, TimeField } from '../../components/TimeField'
 import { useCurrencySymbol } from '../../useCurrencySymbol'
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { tr } from '../../api'
@@ -34,7 +35,7 @@ export function CouponEditor({ original, plans, busy, disabled, feedback, close,
         if (disabled) return
         setSubmitted(true)
         if (payload) save(payload)
-        else form.current?.querySelector<HTMLElement>('[name="' + Object.keys(errors)[0] + '"]')?.focus()
+        else focusInvalidField(form.current, Object.keys(errors)[0])
     }
 
     function control(key: keyof Draft) {
@@ -52,6 +53,7 @@ export function CouponEditor({ original, plans, busy, disabled, feedback, close,
     }
 
     function error(key: keyof Draft) {
+        if ((key === 'started_at' || key === 'ended_at') && draft[key].startsWith('!')) return null
         return submitted && errors[key] && <div role="alert" className="text-danger" id={'coupon-error-' + key}>
             {errors[key]}
         </div>
@@ -102,9 +104,11 @@ export function CouponEditor({ original, plans, busy, disabled, feedback, close,
             <div className="form-group">
                 <label htmlFor="coupon-started_at">{t('优惠券有效期')}</label>
                 <div className="coupon-dates">
-                    <input {...control('started_at')} type="datetime-local" required dir="ltr" step="1"
+                    <TimeField {...control('started_at')} required value={draft.started_at}
+                        onValue={value => setDraft({ ...draft, started_at: value })}
                         aria-label={tr('Start time', 'زمان شروع', '开始时间')} />
-                    <input {...control('ended_at')} type="datetime-local" required dir="ltr" step="1"
+                    <TimeField {...control('ended_at')} required value={draft.ended_at}
+                        onValue={value => setDraft({ ...draft, ended_at: value })}
                         aria-label={tr('End time', 'زمان پایان', '结束时间')} />
                 </div>
                 {error('started_at')}

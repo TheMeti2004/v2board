@@ -130,6 +130,10 @@
         --status: clamp(96px, 27vw, 150px);
     }
 
+    html[lang="ru-RU"] #main-container .v2-ticket-list {
+        --priority: clamp(84px, 19vw, 100px);
+    }
+
     /* Two date columns must each fit beside the pinned controls at scroll end. */
     #main-container .v2-ticket-list .ant-table-body table {
         width: min(900px, 100cqi + 360px) !important;

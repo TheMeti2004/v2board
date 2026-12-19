@@ -1,9 +1,16 @@
 #requires -Version 7.4
 # Provision a new local project only. Never adopt an existing or partially created data volume.
-param([switch] $Fresh, [ValidatePattern('^[a-z0-9][a-z0-9_-]+$')][string] $ProjectName = 'v2board-local')
+param(
+    [switch] $Fresh,
+    [ValidatePattern('^[a-z0-9][a-z0-9_-]+$')][string] $ProjectName = 'v2board-local',
+    [ValidateSet('UTC','Asia/Shanghai', IgnoreCase = $false)][string] $OperationalTimeZone = 'UTC'
+)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath("$PSScriptRoot/..")
 if (!$Fresh) { throw 'New installation only. Pass -Fresh explicitly after confirming the project and empty disks.' }
+if ($env:PANEL_INSTALL_VERSION -or $env:PANEL_OPERATIONAL_TIMEZONE) {
+    throw 'Remove inherited panel installation settings before provisioning a fresh project.'
+}
 if ($env:COMPOSE_FILE -or $env:COMPOSE_PROJECT_NAME -or $env:COMPOSE_ENV_FILES -or $env:COMPOSE_PATH_SEPARATOR) {
     throw 'Unexpected Compose environment. Check the installation first.'
 }
@@ -63,6 +70,9 @@ foreach ($key in 'database','redis') {
         throw "Refusing to adopt $name. Inspect the partial setup."
     }
 }
+# Only this explicit fresh path has verified ownership of both new volumes.
+$lines += 'PANEL_INSTALL_VERSION=1'
+$lines += "PANEL_OPERATIONAL_TIMEZONE=$OperationalTimeZone"
 $file = [IO.File]::Open("$root/.env", 'CreateNew', 'Write', 'None')
 try {
     $file.Write([Text.Encoding]::UTF8.GetBytes(($lines -join [Environment]::NewLine) + [Environment]::NewLine))

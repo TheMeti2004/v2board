@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Admin\Server;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Models\ServerV2node;
 use Illuminate\Http\Request;
@@ -49,7 +50,7 @@ class V2nodeController extends Controller
         if ($request->input('id')) {
             $server = ServerV2node::find($request->input('id'));
             if (!$server) {
-                abort(500, '服务器不存在');
+                throw new PanelError('admin_server_missing');
             }
         }
         if ($params['protocol'] == 'anytls' && $params['tls'] === 0) {
@@ -108,7 +109,7 @@ class V2nodeController extends Controller
                     "curve_name" => "prime256v1"
                 ]);
                 if ($key === false) {
-                    abort(500, '创建失败');
+                    throw new PanelError('admin_create_failed');
                 }
 
                 $csr = openssl_csr_new([
@@ -118,7 +119,7 @@ class V2nodeController extends Controller
                 ]);
 
                 if ($csr === false) {
-                    abort(500, '创建失败');
+                    throw new PanelError('admin_create_failed');
                 }
 
                 $cert = openssl_csr_sign(
@@ -132,15 +133,15 @@ class V2nodeController extends Controller
                 );
 
                 if ($cert === false) {
-                    abort(500, '创建失败');
+                    throw new PanelError('admin_create_failed');
                 }
 
                 if (!openssl_pkey_export($key, $tlsKey)) {
-                    abort(500, '创建失败');
+                    throw new PanelError('admin_create_failed');
                 }
 
                 if (!openssl_x509_export($cert, $tlsCert)) {
-                    abort(500, '创建失败');
+                    throw new PanelError('admin_create_failed');
                 }
 
                 $certDer = base64_decode(
@@ -153,7 +154,7 @@ class V2nodeController extends Controller
                 );
 
                 if ($certDer === false) {
-                    abort(500, '创建失败');
+                    throw new PanelError('admin_create_failed');
                 }
 
                 $tlsPin = hash('sha256', $certDer);
@@ -253,7 +254,7 @@ class V2nodeController extends Controller
             try {
                 $server->update($params);
             } catch (\Exception $e) {
-                abort(500, '保存失败');
+                throw new PanelError('admin_save_failed');
             }
             return response([
                 'data' => true
@@ -261,7 +262,7 @@ class V2nodeController extends Controller
         }
 
         if (!ServerV2node::create($params)) {
-            abort(500, '创建失败');
+            throw new PanelError('admin_create_failed');
         }
         return response([
             'data' => true
@@ -273,7 +274,7 @@ class V2nodeController extends Controller
         if ($request->input('id')) {
             $server = ServerV2node::find($request->input('id'));
             if (!$server) {
-                abort(500, '节点ID不存在');
+                throw new PanelError('admin_node_id_missing');
             }
         }
         return response([
@@ -290,12 +291,12 @@ class V2nodeController extends Controller
         $server = ServerV2node::find($request->input('id'));
 
         if (!$server) {
-            abort(500, '该服务器不存在');
+            throw new PanelError('admin_server_not_found');
         }
         try {
             $server->update($params);
         } catch (\Exception $e) {
-            abort(500, '保存失败');
+            throw new PanelError('admin_save_failed');
         }
         return response([
             'data' => true
@@ -307,10 +308,10 @@ class V2nodeController extends Controller
         $server = ServerV2node::find($request->input('id'));
         $server->show = 0;
         if (!$server) {
-            abort(500, '服务器不存在');
+            throw new PanelError('admin_server_missing');
         }
         if (!ServerV2node::create($server->toArray())) {
-            abort(500, '复制失败');
+            throw new PanelError('admin_copy_failed');
         }
 
         return response([

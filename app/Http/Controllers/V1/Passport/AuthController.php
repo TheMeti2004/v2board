@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Passport;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Passport\AuthForget;
 use App\Http\Requests\Passport\AuthLogin;
@@ -34,7 +35,7 @@ class AuthController extends Controller
             $recaptcha = new ReCaptcha(config('v2board.recaptcha_key'));
             $recaptchaResp = $recaptcha->verify($request->input('recaptcha_data'));
             if (!$recaptchaResp->isSuccess()) {
-                abort(500, __('Invalid code is incorrect'));
+                throw new PanelError('captcha_invalid');
             }
         }
         if ((int)config('v2board.email_whitelist_enable', 0)) {
@@ -52,11 +53,11 @@ class AuthController extends Controller
             }
         }
         if ((int)config('v2board.stop_register', 0)) {
-            abort(500, __('Registration has closed'));
+            throw new PanelError('registration_closed');
         }
         if ((int)config('v2board.invite_force', 0)) {
             if (empty($request->input('invite_code'))) {
-                abort(500, __('You must use the invitation code to register'));
+                throw new PanelError('invitation_required');
             }
         }
         $email = $request->input('email');
@@ -64,17 +65,17 @@ class AuthController extends Controller
         if ((int)config('v2board.email_verify', 0)) {
             $inputCode = $request->input('email_code');
             if (!is_string($inputCode) || !preg_match('/^\d{6}$/', $inputCode)) {
-                abort(500, __('Incorrect email verification code'));
+                throw new PanelError('invalid_verification');
             }
             $cachedCode = Cache::get(CacheKey::get('EMAIL_VERIFY_CODE', $cacheKeyEmail));
             if ($cachedCode === null || $cachedCode === '' || !hash_equals((string)$cachedCode, $inputCode)) {
-                abort(500, __('Incorrect email verification code'));
+                throw new PanelError('invalid_verification');
             }
         }
         $password = $request->input('password');
         $exist = User::where('email', $email)->first();
         if ($exist) {
-            abort(500, __('Email already exists'));
+            throw new PanelError('email_taken');
         }
         $user = new User();
         $user->email = $email;
@@ -87,7 +88,7 @@ class AuthController extends Controller
                 ->first();
             if (!$inviteCode) {
                 if ((int)config('v2board.invite_force', 0)) {
-                    abort(500, __('Invalid invitation code'));
+                    throw new PanelError('invitation_invalid');
                 }
             } else {
                 $user->invite_user_id = $inviteCode->user_id ? $inviteCode->user_id : null;
@@ -144,15 +145,15 @@ class AuthController extends Controller
         if ((int)config('v2board.password_limit_enable', 1)) {
             $passwordErrorCount = (int)Cache::get(CacheKey::get('PASSWORD_ERROR_LIMIT', $email), 0);
             if ($passwordErrorCount >= (int)config('v2board.password_limit_count', 5)) {
-                abort(500, __('There are too many password errors, please try again after :minute minutes.', [
+                throw new PanelError('login_limited', parameters: [
                     'minute' => config('v2board.password_limit_expire', 60)
-                ]));
+                ]);
             }
         }
 
         $user = User::where('email', $email)->first();
         if (!$user) {
-            abort(500, __('Incorrect email or password'));
+            throw new PanelError('invalid_credentials');
         }
         if (!Helper::multiPasswordVerify(
             $user->password_algo,
@@ -167,11 +168,11 @@ class AuthController extends Controller
                     60 * (int)config('v2board.password_limit_expire', 60)
                 );
             }
-            abort(500, __('Incorrect email or password'));
+            throw new PanelError('invalid_credentials');
         }
 
         if ($user->banned) {
-            abort(500, __('Your account has been suspended'));
+            throw new PanelError('account_suspended');
         }
 
         $authService = new AuthService($user);
@@ -196,14 +197,14 @@ class AuthController extends Controller
             $key =  CacheKey::get('TEMP_TOKEN', $request->input('verify'));
             $userId = Cache::get($key);
             if (!$userId) {
-                abort(500, __('Token error'));
+                throw new PanelError('token_invalid');
             }
             $user = User::find($userId);
             if (!$user) {
-                abort(500, __('The user does not '));
+                abort(500, __('The user does not exist'));
             }
             if ($user->banned) {
-                abort(500, __('Your account has been suspended'));
+                throw new PanelError('account_suspended');
             }
             Cache::forget($key);
             $authService = new AuthService($user);
@@ -216,10 +217,10 @@ class AuthController extends Controller
     public function getQuickLoginUrl(Request $request)
     {
         $authorization = $request->input('auth_data') ?? $request->header('authorization');
-        if (!$authorization) abort(403, '未登录或登陆已过期');
+        if (!$authorization) throw new PanelError('session_expired', 403);
 
         $user = AuthService::decryptAuthData($authorization);
-        if (!$user) abort(403, '未登录或登陆已过期');
+        if (!$user) throw new PanelError('session_expired', 403);
 
         $code = Helper::guid();
         $key = CacheKey::get('TEMP_TOKEN', $code);
@@ -242,10 +243,10 @@ class AuthController extends Controller
         $password  = $request->input('password');
 
         if (!is_string($email) || !is_string($inputCode) || !is_string($password)) {
-            abort(500, __('Incorrect email verification code'));
+            throw new PanelError('invalid_verification');
         }
         if (!preg_match('/^\d{6}$/', $inputCode)) {
-            abort(500, __('Incorrect email verification code'));
+            throw new PanelError('invalid_verification');
         }
 
         $cacheKeyEmail         = strtolower(trim($email));
@@ -258,7 +259,7 @@ class AuthController extends Controller
         $cachedCode = Cache::get(CacheKey::get('EMAIL_VERIFY_CODE', $cacheKeyEmail));
         if ($cachedCode === null || $cachedCode === '' || !hash_equals((string)$cachedCode, $inputCode)) {
             Cache::put($forgetRequestLimitKey, $forgetRequestLimit + 1, 300);
-            abort(500, __('Incorrect email verification code'));
+            throw new PanelError('invalid_verification');
         }
         $user = User::where('email', $email)->first();
         if (!$user) {
@@ -266,7 +267,7 @@ class AuthController extends Controller
         }
         // 数据库排序规则会把 á/a 等视为相等，必须按字节确认是同一个邮箱
         if (strtolower($user->email) !== $cacheKeyEmail) {
-            abort(500, __('Incorrect email verification code'));
+            throw new PanelError('invalid_verification');
         }
         $user->password      = password_hash($password, PASSWORD_DEFAULT);
         $user->password_algo = null;

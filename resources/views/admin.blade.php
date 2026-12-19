@@ -15,6 +15,11 @@
     @endif
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>{{$title}}</title>
+    @php
+        $preferences = \App\Support\PanelPreferences::forPanel('admin');
+        $features = $preferences['features'];
+        $accountSync = $features['account'] && ($features['language'] || $features['display']);
+    @endphp
     <!-- <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Nunito+Sans:300,400,400i,600,700"> -->
     <script>window.routerBase = "/";</script>
     <script>
@@ -26,6 +31,8 @@
     </script>
     <script>
         window.settings = {
+            preferences: @json($preferences),
+            articleLanguages: @json(\App\Support\PanelPreferences::forPanel('user')['enabled']),
             title: '{{$title}}',
             theme: {
                 sidebar: '{{$theme_sidebar}}',
@@ -38,16 +45,27 @@
             secure_path: '{{$secure_path}}'
         }
     </script>
+    @include('partials.panel-preferences')
+    @if (config('frontend.preferences.display') === true)
+        <script src="/assets/admin/time-field.js?v={{filemtime(public_path('assets/admin/time-field.js'))}}"></script>
+    @endif
 </head>
 
 <body>
 <div id="root"></div>
+@include('partials.account-preferences')
+@if (config('frontend.preferences.language') === true || config('frontend.preferences.display') === true)
+    @include('partials.language-settings')
+    <script src="/assets/admin/language-settings.js?v={{filemtime(public_path('assets/admin/language-settings.js'))}}"></script>
+@endif
 @php
     $preview = \App\Support\FrontendPreview::assets('admin');
     $legacyScripts = [
         '/assets/admin/i18n.js?v=' . (@filemtime(public_path('assets/admin/i18n.js')) ?: $version),
         '/assets/admin/i18n/en-US.js?v=' . (@filemtime(public_path('assets/admin/i18n/en-US.js')) ?: $version),
         '/assets/admin/i18n/fa-IR.js?v=' . (@filemtime(public_path('assets/admin/i18n/fa-IR.js')) ?: $version),
+        '/assets/admin/i18n/ru-RU.js?v=' . filemtime(public_path('assets/admin/i18n/ru-RU.js')),
+        '/assets/legacy-language.js?v=' . filemtime(public_path('assets/legacy-language.js')),
         '/assets/admin/settings-tabs.js?v=' . filemtime(public_path('assets/admin/settings-tabs.js')),
         '/assets/legacy-tables.js?v=' . filemtime(public_path('assets/legacy-tables.js')),
         '/assets/legacy-accessibility.js?v=' . filemtime(public_path('assets/legacy-accessibility.js')),
@@ -56,7 +74,7 @@
         '/assets/admin/umi.js?v=' . (@filemtime(public_path('assets/admin/umi.js')) ?: $version),
     ];
 @endphp
-@if ($preview)
+@if ($preview || $accountSync)
     @include('partials.admin-preview')
 @else
     @foreach ($legacyScripts as $script)

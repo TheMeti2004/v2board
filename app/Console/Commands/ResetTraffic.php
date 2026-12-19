@@ -75,10 +75,10 @@ class ResetTraffic extends Command
                 $attempts++;
                 if ($attempts >= $maxAttempts || strpos($e->getMessage(), '40001') === false && strpos(strtolower($e->getMessage()), 'deadlock') === false) {
                     $telegramService = new TelegramService();
-                    $message = sprintf(
-                        date('Y/m/d H:i:s') . "用户流量重置失败：" . $e->getMessage()
+                    $when = time();
+                    $telegramService->sendMessageWithAdmin(fn ($recipient) =>
+                        $recipient->text('bot.resetFailed') . "\n" . $recipient->instant($when)
                     );
-                    $telegramService->sendMessageWithAdmin($message);
                     abort(500, '用户流量重置失败'. $e->getMessage());
                 }
                 sleep(5);

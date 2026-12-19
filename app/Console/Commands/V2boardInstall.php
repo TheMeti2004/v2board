@@ -11,7 +11,8 @@ use Throwable;
 
 class V2boardInstall extends Command
 {
-    protected $signature = 'v2board:install {--db-port=3306 : MySQL port}';
+    protected $signature = 'v2board:install {--db-port=3306 : MySQL port}
+        {--operational-timezone=UTC : Fresh installation calendar (UTC or Asia/Shanghai)}';
     protected $description = 'Install on a new, empty MySQL database';
 
     public function handle(): int
@@ -28,8 +29,11 @@ class V2boardInstall extends Command
                 app()->configurationIsCached()) {
                 throw new DomainException('Use an interactive shell and a fresh configuration directory.');
             }
+            if (!in_array($this->option('operational-timezone'), ['UTC', 'Asia/Shanghai'], true)) {
+                throw new DomainException('Unsupported operational timezone.');
+            }
             foreach (['DB_HOST','DB_DATABASE','DB_USERNAME','DB_PASSWORD','DB_PORT','DB_CONNECTION',
-                'DB_SOCKET','DATABASE_URL','APP_KEY'] as $key) {
+                'DB_SOCKET','DATABASE_URL','APP_KEY','PANEL_INSTALL_VERSION','PANEL_OPERATIONAL_TIMEZONE'] as $key) {
                 if (getenv($key) !== false || isset($_ENV[$key]) || isset($_SERVER[$key])) {
                     throw new DomainException("Remove the external $key override before installation.");
                 }
@@ -85,8 +89,12 @@ class V2boardInstall extends Command
                 throw new DomainException("Expected one $name in .env.example.");
             }
         }
+        // Keep this out of .env.example. Copying the template is not an install.
+        $zone = $this->option('operational-timezone');
+        $text = rtrim($text, "\r\n") . "\nPANEL_INSTALL_VERSION=1\nPANEL_OPERATIONAL_TIMEZONE=$zone\n";
         $parsed = Dotenv::parse($text);
-        foreach (['DB_CONNECTION' => 'mysql'] + $settings as $name => $value) {
+        foreach (['DB_CONNECTION' => 'mysql', 'PANEL_INSTALL_VERSION' => '1', 'PANEL_OPERATIONAL_TIMEZONE' => $zone]
+            + $settings as $name => $value) {
             if (($parsed[$name] ?? null) !== $value) {
                 throw new DomainException("Could not verify $name in the generated environment.");
             }

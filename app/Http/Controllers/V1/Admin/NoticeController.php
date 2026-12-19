@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Admin;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\NoticeSave;
 use App\Models\Notice;
@@ -27,13 +28,13 @@ class NoticeController extends Controller
         ]);
         if (!$request->input('id')) {
             if (!Notice::create($data)) {
-                abort(500, '保存失败');
+                throw new PanelError('admin_save_failed');
             }
         } else {
             try {
                 Notice::find($request->input('id'))->update($data);
             } catch (\Exception $e) {
-                abort(500, '保存失败');
+                throw new PanelError('admin_save_failed');
             }
         }
         return response([
@@ -46,15 +47,15 @@ class NoticeController extends Controller
     public function show(Request $request)
     {
         if (empty($request->input('id'))) {
-            abort(500, '参数有误');
+            throw new PanelError('admin_bad_parameters');
         }
         $notice = Notice::find($request->input('id'));
         if (!$notice) {
-            abort(500, '公告不存在');
+            throw new PanelError('admin_notice_missing');
         }
         $notice->show = $notice->show ? 0 : 1;
         if (!$notice->save()) {
-            abort(500, '保存失败');
+            throw new PanelError('admin_save_failed');
         }
 
         return response([
@@ -65,14 +66,14 @@ class NoticeController extends Controller
     public function drop(Request $request)
     {
         if (empty($request->input('id'))) {
-            abort(500, '参数错误');
+            throw new PanelError('admin_invalid_parameters');
         }
         $notice = Notice::find($request->input('id'));
         if (!$notice) {
-            abort(500, '公告不存在');
+            throw new PanelError('admin_notice_missing');
         }
         if (!$notice->delete()) {
-            abort(500, '删除失败');
+            throw new PanelError('admin_delete_failed');
         }
         return response([
             'data' => true

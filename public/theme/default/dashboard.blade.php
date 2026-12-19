@@ -12,19 +12,28 @@
     @endif
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    @php ($colors = [
-        'darkblue' => '#3b5998',
-        'black' => '#343a40',
-        'default' => '#0665d0',
-        'green' => '#319795'
-    ])
+    @php
+        $colors = [
+            'darkblue' => '#3b5998',
+            'black' => '#343a40',
+            'default' => '#0665d0',
+            'green' => '#319795'
+        ];
+        $preview = $theme === 'default' ? \App\Support\FrontendPreview::assets('user') : null;
+        $preferences = \App\Support\PanelPreferences::forPanel('user');
+        $features = $preferences['features'];
+        $accountSync = $features['account'] && ($features['language'] || $features['display']);
+        $languages = $preferences['features']['language']
+            ? $preferences['enabled']
+            : ['zh-CN', 'en-US', 'ja-JP', 'vi-VN', 'ko-KR', 'zh-TW', 'fa-IR'];
+    @endphp
     <meta name="theme-color" content="{{$colors[$theme_config['theme_color']]}}">
-
     <title>{{$title}}</title>
     <!-- <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Nunito+Sans:300,400,400i,600,700"> -->
     <script>window.routerBase = "/";</script>
     <script>
         window.settings = {
+            preferences: @json($preferences),
             title: '{{$title}}',
             assets_path: '/theme/{{$theme}}/assets',
             theme: {
@@ -35,31 +44,25 @@
             version: '{{$version}}',
             background_url: '{{$theme_config['background_url']}}',
             description: '{{$description}}',
-            i18n: [
-                'zh-CN',
-                'en-US',
-                'ja-JP',
-                'vi-VN',
-                'ko-KR',
-                'zh-TW',
-                'fa-IR'
-            ],
+            i18n: @json($languages),
             logo: '{{$logo}}'
         }
     </script>
-    @php ($preview = $theme === 'default' ? \App\Support\FrontendPreview::assets('user') : null)
-    @if (!$preview)
-        @foreach (['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'vi-VN', 'ko-KR', 'fa-IR'] as $language)
+    @include('partials.panel-preferences')
+    @if (!$preview && !$accountSync)
+        @foreach ($languages as $language)
             <script src="/theme/{{$theme}}/assets/i18n/{{$language}}.js?v={{filemtime(public_path("theme/{$theme}/assets/i18n/{$language}.js"))}}"></script>
         @endforeach
         <script src="/theme/default/assets/legacy-customer.js?v={{filemtime(public_path('theme/default/assets/legacy-customer.js'))}}"></script>
+        <script src="/assets/legacy-language.js?v={{filemtime(public_path('assets/legacy-language.js'))}}"></script>
     @endif
 </head>
 
 <body>
 <div id="root"></div>
+@include('partials.account-preferences')
 {!! $theme_config['custom_html'] !!}
-@if ($preview)
+@if ($preview || $accountSync)
     @include('partials.user-preview')
 @else
 <script src="/assets/legacy-tables.js?v={{filemtime(public_path('assets/legacy-tables.js'))}}"></script>

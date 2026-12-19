@@ -4,7 +4,7 @@ import { locale, t } from '../../i18n'
 import './nodes.css'
 
 const statusLabels = {
-  'en-US': ['Offline', 'Online'], 'fa-IR': ['آفلاین', 'آنلاین'],
+  'en-US': ['Offline', 'Online'], 'ru-RU': ['Не в сети', 'В сети'], 'fa-IR': ['آفلاین', 'آنلاین'],
   'ja-JP': ['オフライン', 'オンライン'], 'ko-KR': ['오프라인', '온라인'],
   'vi-VN': ['Ngoại tuyến', 'Trực tuyến'], 'zh-CN': ['离线', '在线'], 'zh-TW': ['離線', '在線'],
 } as const
@@ -109,7 +109,7 @@ export function Nodes() {
             {t('没有可用节点，如果您未订阅或已过期请')}{' '}
             <a className="alert-link" href={list.planId ? '#/plan/' + list.planId : '#/plan'}>
               {locale === 'fa-IR' ? t(list.planId ? 'renewNow' : 'subscribeNow') : t(list.planId ? '续费' : '订阅')}
-            </a>{locale === 'fa-IR' ? '.' : '。'}
+            </a>{/^(zh|ja)-/.test(locale) ? '。' : '.'}
           </p>
         </div> : <div className="block block-rounded js-appear-enabled">
           <div className="block-content p-0">

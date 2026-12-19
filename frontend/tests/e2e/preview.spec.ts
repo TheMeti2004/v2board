@@ -68,11 +68,15 @@ test('legacy remains available, drawer clears state on close, cancel and uncheck
 test('locale, mobile drawer, keyboard and scroll stay scoped to the table', async ({ request, page }) => {
   await signIn(request, page)
   await page.goto(preview)
+  // Finish the initial English fetch before listening for the request caused by a selection.
+  await expect(rows(page)).toHaveCount(3)
   for (const [locale, width, height] of [['fa-IR', 390, 844], ['zh-CN', 768, 1024], ['fa-IR', 1440, 900]] as const) {
     await page.setViewportSize({ width, height })
     const response = page.waitForRequest(r => r.url().endsWith('/test-admin/plan/fetch'))
     await page.locator('.admin-language select').selectOption(locale)
-    expect((await response).headers()['content-language']).toBe(locale === 'zh-CN' ? 'zh-CN' : 'en-US')
+    const headers = (await response).headers()
+    expect(headers['content-language']).toBe(locale)
+    expect(headers['x-v2board-panel']).toBe('admin')
     await expect(page.locator('html')).toHaveAttribute('lang', locale)
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'fa-IR' ? 'rtl' : 'ltr')
     await expect(rows(page)).toHaveCount(3)

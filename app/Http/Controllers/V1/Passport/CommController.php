@@ -2,22 +2,21 @@
 
 namespace App\Http\Controllers\V1\Passport;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Passport\CommSendEmailVerify;
 use App\Jobs\SendEmailJob;
 use App\Models\InviteCode;
 use App\Models\User;
+use App\Services\MailService;
+use App\Support\NotificationContext;
 use App\Utils\CacheKey;
 use App\Utils\Dict;
 use App\Utils\Helper;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Mail;
-use ReCaptcha\ReCaptcha;
 use Illuminate\Support\Facades\RateLimiter;
-
-use function PHPUnit\Framework\isEmpty;
+use ReCaptcha\ReCaptcha;
 
 class CommController extends Controller
 {
@@ -40,7 +39,7 @@ class CommController extends Controller
             $recaptcha = new ReCaptcha(config('v2board.recaptcha_key'));
             $recaptchaResp = $recaptcha->verify($request->input('recaptcha_data'));
             if (!$recaptchaResp->isSuccess()) {
-                abort(500, __('Invalid code is incorrect'));
+                throw new PanelError('captcha_invalid');
             }
         }
         $email = $request->input('email');
@@ -65,30 +64,22 @@ class CommController extends Controller
         }
         if (isset($isforget)) {
             if ($isforget == 0 && $email_exists) {
-                abort(500, __('This email is registered'));
+                throw new PanelError('email_registered');
             } 
             if ($isforget == 1 && !$email_exists) {
                 abort(500, __('This email is not registered in the system'));
             }
         }
         if (Cache::get(CacheKey::get('LAST_SEND_EMAIL_VERIFY_TIMESTAMP', $cacheKeyEmail))) {
-            abort(500, __('Email verification code has been sent, please request again later'));
+            throw new PanelError('verification_sent');
         }
         $code = (string)rand(100000, 999999);
-        $subject = config('v2board.app_name', 'V2Board') . __('Email verification code');
+        $lifetime = 300;
+        SendEmailJob::dispatch(MailService::message(
+            NotificationContext::guest(), $email, 'verify', ['code' => $code, 'expiresAt' => time() + $lifetime]
+        ));
 
-        SendEmailJob::dispatch([
-            'email' => $email,
-            'subject' => $subject,
-            'template_name' => 'verify',
-            'template_value' => [
-                'name' => config('v2board.app_name', 'V2Board'),
-                'code' => $code,
-                'url' => config('v2board.app_url')
-            ]
-        ]);
-
-        Cache::put(CacheKey::get('EMAIL_VERIFY_CODE', $cacheKeyEmail), $code, 300);
+        Cache::put(CacheKey::get('EMAIL_VERIFY_CODE', $cacheKeyEmail), $code, $lifetime);
         Cache::put(CacheKey::get('LAST_SEND_EMAIL_VERIFY_TIMESTAMP', $cacheKeyEmail), time(), 60);
         return response([
             'data' => true

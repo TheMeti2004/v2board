@@ -5,7 +5,7 @@ import { adminDownload, adminGet, adminList, adminPost } from '../../api'
 import { AdminModal } from '../../components/GroupDialog'
 import { EmptyTable, Pager } from '../../components/Records'
 import { previewLabels } from '../../locales/preview'
-import { timestamp } from '../Orders/model'
+import { browserTimestamp, timestamp } from '../Orders/model'
 import { failure, message } from '../Plans/messages'
 import type { Option } from '../Users/accounts'
 import { GiftCardEditor } from './GiftCardEditor'
@@ -83,7 +83,7 @@ export function GiftCards() {
         setError(undefined)
         try {
             if (action === 'generate' && body.generate_count) {
-                const date = timestamp(Date.now() / 1000, true).replaceAll(':', '-')
+                const date = browserTimestamp(Date.now() / 1000).replaceAll(':', '-')
                 await adminDownload('giftcard/generate', body, 'GIFTCARD ' + date + '.csv', controller.signal)
             } else if (await adminPost('giftcard/' + action, body, controller.signal) !== true) throw new Error()
             if (controller.signal.aborted) return

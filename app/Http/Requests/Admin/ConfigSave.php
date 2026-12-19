@@ -112,6 +112,27 @@ class ConfigSave extends FormRequest
      */
     public function rules()
     {
+        if ($this->has('panel_preferences')) {
+            // The admin middleware injects user data. Never mix a preferences
+            // request with ordinary site changes or operational clock settings.
+            $language = config('frontend.preferences.language') === true;
+            $display = config('frontend.preferences.display') === true;
+            if (!$language && !$display) abort(403, __('Invalid parameter'));
+            $keys = 'version' . ($language ? ',admin,user' : '') . ($display ? ',display' : '');
+            if ($this->except(['panel_preferences', 'user', 'auth_data'])) abort(422, __('Invalid parameter'));
+            return [
+                'panel_preferences' => "required|array:$keys|min:2",
+                'panel_preferences.version' => 'required|string|size:64',
+                'panel_preferences.admin' => 'sometimes|required|array:enabled,default',
+                'panel_preferences.user' => 'sometimes|required|array:enabled,default',
+                'panel_preferences.*.enabled' => 'sometimes|required|array|max:4',
+                'panel_preferences.*.default' => 'sometimes|required|string',
+                'panel_preferences.display' => 'sometimes|required|array:timeZone,dateFormat,hourCycle',
+                'panel_preferences.display.timeZone' => 'sometimes|nullable|string',
+                'panel_preferences.display.dateFormat' => 'sometimes|required|string|in:YMD,MDY,DMY',
+                'panel_preferences.display.hourCycle' => 'sometimes|required|string|in:h12,h23',
+            ];
+        }
         $rules = self::RULES;
         // A time-limited subscription link needs a nonzero interval, even on a partial save.
         if ((int) $this->input('show_subscribe_method', config('v2board.show_subscribe_method', 0)) === 2) {
@@ -125,7 +146,7 @@ class ConfigSave extends FormRequest
                     if($tier == '') {
                         continue;
                     }
-                    $fail('充值奖励格式不正确，必须为充值金额:奖励金额');
+                    $fail(__('充值奖励格式不正确，必须为充值金额:奖励金额'));
                 }
             }
         };
@@ -136,15 +157,15 @@ class ConfigSave extends FormRequest
     {
         // illiteracy prompt
         return [
-            'app_url.url' => '站点URL格式不正确，必须携带http(s)://',
-            'subscribe_url.url' => '订阅URL格式不正确，必须携带http(s)://',
-            'subscribe_path.regex' => '订阅路径必须以/开头',
-            'server_token.min' => '通讯密钥长度必须大于16位',
-            'tos_url.url' => '服务条款URL格式不正确，必须携带http(s)://',
-            'telegram_discuss_link.url' => 'Telegram群组地址必须为URL格式，必须携带http(s)://',
-            'logo.url' => 'LOGO URL格式不正确，必须携带https(s)://',
-            'secure_path.min' => '后台路径长度最小为8位',
-            'secure_path.regex' => '后台路径只能为字母或数字',
+            'app_url.url' => __('站点URL格式不正确，必须携带http(s)://'),
+            'subscribe_url.url' => __('订阅URL格式不正确，必须携带http(s)://'),
+            'subscribe_path.regex' => __('订阅路径必须以/开头'),
+            'server_token.min' => __('通讯密钥长度必须大于16位'),
+            'tos_url.url' => __('服务条款URL格式不正确，必须携带http(s)://'),
+            'telegram_discuss_link.url' => __('Telegram群组地址必须为URL格式，必须携带http(s)://'),
+            'logo.url' => __('LOGO URL格式不正确，必须携带https(s)://'),
+            'secure_path.min' => __('后台路径长度最小为8位'),
+            'secure_path.regex' => __('后台路径只能为字母或数字'),
         ];
     }
 }

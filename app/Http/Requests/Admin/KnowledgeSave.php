@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Knowledge;
+use App\Support\PanelPreferences;
 use Illuminate\Foundation\Http\FormRequest;
 
 class KnowledgeSave extends FormRequest
@@ -15,7 +17,14 @@ class KnowledgeSave extends FormRequest
     {
         return [
             'category' => 'required',
-            'language' => 'required',
+            'language' => ['bail', 'required', 'string', function ($attribute, $value, $fail) {
+                if (in_array($value, PanelPreferences::forPanel('user')['enabled'], true)) return;
+                // Only an existing article can retain its original retired language.
+                $id = $this->input('id');
+                if (is_scalar($id) && ctype_digit((string) $id) && (int) $id > 0
+                    && Knowledge::whereKey($id)->value('language') === $value) return;
+                $fail(__('Select an available article language'));
+            }],
             'title' => 'required',
             'body' => 'required'
         ];
@@ -24,10 +33,10 @@ class KnowledgeSave extends FormRequest
     public function messages()
     {
         return [
-            'title.required' => '标题不能为空',
-            'category.required' => '分类不能为空',
-            'body.required' => '内容不能为空',
-            'language.required' => '语言不能为空'
+            'title.required' => __('标题不能为空'),
+            'category.required' => __('分类不能为空'),
+            'body.required' => __('内容不能为空'),
+            'language.required' => __('语言不能为空')
         ];
     }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { createElement, useEffect, useRef, useState, type FormEvent } from 'react'
 import { showModal } from '../../../shared/dialog'
 import { get, post, postEnvelope } from '../../api'
 import { rtl, t } from '../../i18n'
@@ -250,6 +250,7 @@ export function Profile() {
       </div></div>
     </div>}
     {status}
+    {window.panelAccount?.trigger(createElement)}
     <div className="row mb-3 mb-md-0"><div className="col-lg-12">
       <div className="block"><div className="block-content pb-3">
         <i className={'fa fa-wallet fa-2x text-gray-light ' + (rtl ? 'float-left' : 'float-right')} aria-hidden="true" />

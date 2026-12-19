@@ -3,6 +3,10 @@
 use App\Http\Middleware\TrustProxies;
 use App\Jobs\SendEmailJob;
 use App\Support\PanelMail;
+use App\Support\NotificationContext;
+use App\Services\MailService;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Filesystem\FileNotFoundException;
 use Illuminate\Contracts\Http\Kernel;
@@ -212,3 +216,43 @@ config(['v2board' => ['email_host' => 'other.example.test'],
 $anonymous = PanelMail::settings();
 verifyUpgrade($anonymous['username'] === null && $anonymous['password'] === null, 'no credential inheritance');
 echo "Native SMTP setup, failed mail cleanup and profile isolation passed.\n";
+
+// Process the same serialized job again after a simulated transport failure.
+// The delivery log keeps the existing failure contract. Only this test requeues a copy.
+config(['mail' => $original, 'mail.default' => 'array', 'v2board' => ['app_name' => 'Queue fixture',
+    'app_url' => 'https://panel.example.test', 'email_template' => 'classic']]);
+$queue = 'presentation_' . bin2hex(random_bytes(5));
+$first = NotificationContext::restore(['locale' => 'fa-IR', 'timeZone' => 'Asia/Tehran', 'hourCycle' => 'h12']);
+$second = NotificationContext::restore(['locale' => 'ru-RU', 'timeZone' => 'Europe/Berlin', 'dateFormat' => 'DMY']);
+$one = MailService::message($first, 'first@example.test', 'remindExpire', ['expiresAt' => 1797627600]);
+$two = MailService::message($second, 'second@example.test', 'remindExpire', ['expiresAt' => 1797627600]);
+$retry = new SendEmailJob($one, $queue);
+Queue::push($retry, '', $queue);
+Queue::push(new SendEmailJob($two, $queue), '', $queue);
+Queue::push($retry, '', $queue);
+Queue::pushRaw(file_get_contents(__DIR__ . '/fixtures/SendEmailJob-laravel8.json'), $queue);
+
+$seen = $after = [];
+config(['v2board.panel_preferences.user' => ['enabled' => ['en-US', 'zh-CN'], 'default' => 'zh-CN'],
+    'v2board.panel_preferences.display.timeZone' => 'America/New_York']);
+app()->setLocale('en-US');
+$systemZone = date_default_timezone_get();
+Event::listen(MessageSending::class, function ($event) use (&$seen) {
+    $seen[] = [app()->getLocale(), $event->message->getSubject(), $event->message->getHtmlBody()];
+    if (count($seen) === 1) throw new RuntimeException('fixture-only-private');
+});
+Queue::after(function ($event) use (&$after, $queue) {
+    if ($event->job->getQueue() === $queue) $after[] = [app()->getLocale(), date_default_timezone_get()];
+});
+verifyUpgrade(Artisan::call('queue:work', ['connection' => 'redis', '--queue' => $queue,
+    '--stop-when-empty' => true, '--max-jobs' => 4, '--sleep' => 1]) === 0, 'notification worker');
+verifyUpgrade(Queue::size($queue) === 0 && array_column($seen, 0) === ['fa-IR', 'ru-RU', 'fa-IR', 'zh-CN']
+    && $after === array_fill(0, 4, ['en-US', $systemZone]), 'locale and timezone isolation after failure and success');
+verifyUpgrade($seen[0] === $seen[2] && $seen[0][1] === $one['subject'] && $seen[1][1] === $two['subject']
+    && str_contains($seen[0][2], '2026-12-19 12:30:00 AM Asia/Tehran (+03:30)')
+    && str_contains($seen[1][2], '18-12-2026 22:00:00 Europe/Berlin (+01:00)')
+    && $seen[3][1] === 'Fixture 1' && str_contains($seen[3][2], 'lang="zh-CN"'), 'message snapshot, replay and old job');
+verifyUpgrade(DB::table('v2_mail_log')->where('email', 'first@example.test')->orderBy('id')->pluck('error')->all()
+    === ['Email delivery failed', null] && Mail::mailer()->getSymfonyTransport()->messages()->count() === 3,
+    'redacted failure followed by three deliveries in memory');
+echo "Redis mail worker passed multilingual failure, replay, policy change and Laravel 8 fallback.\n";

@@ -3,26 +3,29 @@
 namespace App\Plugins\Telegram\Commands;
 
 use App\Models\User;
+use App\Support\NotificationContext;
 use App\Plugins\Telegram\Telegram;
 use App\Utils\Helper;
 
 class Traffic extends Telegram {
     public $command = '/traffic';
-    public $description = '查询流量信息';
+    public $description = 'bot.usage';
 
     public function handle($message, $match = []) {
         $telegramService = $this->telegramService;
         if (!$message->is_private) return;
         $user = User::where('telegram_id', $message->chat_id)->first();
         if (!$user) {
-            $telegramService->sendMessage($message->chat_id, '没有查询到您的用户信息，请先绑定账号', 'markdown');
+            $telegramService->sendMessage($message->chat_id, NotificationContext::recipient(null)->text('bot.linkFirst'));
             return;
         }
         $transferEnable = Helper::trafficConvert($user->transfer_enable);
         $up = Helper::trafficConvert($user->u);
         $down = Helper::trafficConvert($user->d);
         $remaining = Helper::trafficConvert($user->transfer_enable - ($user->u + $user->d));
-        $text = "🚥流量查询\n———————————————\n计划流量：`{$transferEnable}`\n已用上行：`{$up}`\n已用下行：`{$down}`\n剩余流量：`{$remaining}`";
-        $telegramService->sendMessage($message->chat_id, $text, 'markdown');
+        $recipient = NotificationContext::recipient($user->id);
+        $text = '🚥 ' . $recipient->text('bot.traffic') . "\n$transferEnable / $remaining\n"
+            . $recipient->text('bot.transfer') . "\n$up / $down";
+        $telegramService->sendMessage($message->chat_id, $text);
     }
 }

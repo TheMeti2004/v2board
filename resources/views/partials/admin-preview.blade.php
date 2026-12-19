@@ -2,12 +2,15 @@
 (function () {
     const assets = @json($preview);
     const inPreview = () => /^(?:#\/?|#\/(?:login|plan|coupon|giftcard|queue|config\/(?:payment|system|theme)|server\/(?:group|manage|route)|user|order|dashboard|notice|knowledge|ticket(?:\/\d+)?)\/?)?(?:\?|$)/.test(location.hash);
-    const preview = inPreview();
+    const preview = !!assets && inPreview();
+    const ready = window.panelAccount?.ready ?? Promise.resolve();
     let leaving = false;
 
     function fallback() {
         if (leaving) return;
         leaving = true;
+        // The account-aware Legacy loader is already the fallback. Avoid a reload loop.
+        if (!assets) return window.panelAccount?.loadFailed();
         const url = new URL(location.href);
         url.searchParams.set('ui', 'legacy');
         location.replace(url.href);
@@ -21,7 +24,7 @@
             syncPlanPage();
             return;
         }
-        if (inPreview() !== preview) {
+        if (assets && inPreview() !== preview) {
             event.stopImmediatePropagation();
             leaving = true;
             location.reload();
@@ -45,12 +48,12 @@
         const scripts = @json($legacyScripts);
         scripts.reduce(function (ready, url) {
             return ready.then(function () { return load('script', 'src', url); });
-        }, Promise.resolve()).catch(fallback);
+        }, ready).catch(fallback);
         return;
     }
 
     const styles = assets.css.map(function (url) { return load('link', 'href', url); });
-    Promise.all([import(assets.entry), ...styles]).then(function ([app]) {
+    Promise.all([ready.then(() => import(assets.entry)), ...styles]).then(function ([app]) {
         if (!leaving && inPreview()) app.mount();
     }).catch(fallback);
 })();

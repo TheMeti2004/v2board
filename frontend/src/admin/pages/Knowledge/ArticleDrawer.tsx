@@ -6,10 +6,9 @@ import { message } from '../Plans/messages'
 import { useUnsavedChanges } from '../Plans/usePlanActions'
 import { BodyEditor } from './BodyEditor'
 
-const languages = new Map([
-    ['en-US', 'English'], ['fa-IR', 'فارسی'], ['ja-JP', '日本語'], ['ko-KR', '한국어'],
-    ['vi-VN', 'Tiếng Việt'], ['zh-CN', '简体中文'], ['zh-TW', '繁體中文'],
-])
+const registry = window.settings?.preferences?.locales
+const languages = new Map((window.settings?.articleLanguages ?? ['en-US'])
+    .map(code => [code, registry?.[code]?.name ?? code] as const))
 const required = { title: '标题不能为空', category: '分类不能为空', language: '语言不能为空', body: '内容不能为空' }
 type Field = keyof typeof required
 type Draft = Record<Field, string>

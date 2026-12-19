@@ -1,3 +1,4 @@
+import { focusInvalidField, TimeField } from '../../components/TimeField'
 import { useRef, useState, type ReactNode } from 'react'
 import { tr } from '../../api'
 import { AdminModal } from '../../components/GroupDialog'
@@ -30,8 +31,8 @@ export function GiftCardEditor({ currency, row, plans, save, onClose, ...modal }
         if (modal.disabled) return
         setSubmitted(true)
         const first = Object.keys(errors)[0]
-        if (first) form.current?.querySelector<HTMLElement>('[name="' + first + '"]')?.focus()
-        else save(fields)
+        if (!first) return save(fields)
+        focusInvalidField(form.current, first)
     }
 
     function control(key: Field) {
@@ -46,6 +47,7 @@ export function GiftCardEditor({ currency, row, plans, save, onClose, ...modal }
         }
     }
     function problem(key: Field) {
+        if ((key === 'started_at' || key === 'ended_at') && draft[key].startsWith('!')) return null
         return submitted && errors[key] && <div role="alert" className="text-danger" id={'giftcard-error-' + key}>
             {errors[key]}
         </div>
@@ -91,9 +93,11 @@ export function GiftCardEditor({ currency, row, plans, save, onClose, ...modal }
                 </select>)}
                 {field('started_at', '礼品卡有效期', <>
                     <div className="giftcard-range">
-                        <input {...control('started_at')} dir="ltr" required type="datetime-local" step="1"
+                        <TimeField {...control('started_at')} required value={draft.started_at}
+                            onValue={value => setDraft({ ...draft, started_at: value })}
                             aria-label={tr('Start time', 'زمان شروع', '开始时间')} />
-                        <input {...control('ended_at')} dir="ltr" required type="datetime-local" step="1"
+                        <TimeField {...control('ended_at')} required value={draft.ended_at}
+                            onValue={value => setDraft({ ...draft, ended_at: value })}
                             aria-label={tr('End time', 'زمان پایان', '结束时间')} />
                     </div>
                     {problem('ended_at')}

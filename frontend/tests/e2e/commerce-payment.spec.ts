@@ -96,6 +96,35 @@ test('redirect via simulated PaytaroQR returns to the same order and ignores the
   expect(state.writes).toBe(1)
 })
 
+for (const code of ['card_declined', 'payment_unknown'] as const) {
+  test('P11.2 Persian checkout handles ' + code + ' independently of the message', async ({ page, request }) => {
+    await page.context().addCookies([{ url: origin, name: 'i18n', value: 'fa-IR' }])
+    await customer(request, page)
+    const state = await gateway(page, route => {
+      expect(route.request().headers()['content-language']).toBe('fa-IR')
+      return route.fulfill({
+        status: 500, headers: { 'X-V2Board-Error': code },
+        // The same text in both cases must lead to two different actions.
+        json: { message: 'پیام آزمایشی درگاه' },
+      })
+    })
+    await page.getByTestId('order-method-1').click()
+    await doubleClick(page)
+    await expect.poll(() => state.reads).toBeGreaterThan(1)
+    await expect(statusOf(page)).toHaveAttribute('data-status', '0')
+    if (code === 'card_declined') {
+      await expect(page.getByText('پرداخت ناموفق بود.')).toBeVisible()
+      await expect(pay(page)).toBeEnabled()
+    } else {
+      await expect(page.getByText(/نتیجهٔ پرداخت مشخص نیست/)).toBeVisible()
+      await page.reload()
+      await expect(page.getByTestId('order-check')).toBeVisible()
+      await expect(pay(page)).toBeDisabled()
+    }
+    expect(state.writes).toBe(1)
+  })
+}
+
 test('lost checkout response triggers a read and blocks a second payment after refresh',async ({page,request}) => {
   await customer(request,page)
   const state = await gateway(page,route => route.abort())

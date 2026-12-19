@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\V1\Guest\PaymentController;
 use App\Http\Controllers\V1\User\OrderController;
 use App\Jobs\OrderHandleJob;
@@ -29,6 +30,10 @@ class CheckoutStub
             parse_url($order['return_url'], PHP_URL_FRAGMENT) !== '/order/example-1' ||
             parse_url($order['notify_url'], PHP_URL_PATH) !== '/api/v1/guest/payment/notify/CheckoutStub/test-id') {
             throw new \LogicException('Unexpected checkout payload');
+        }
+        if (isset($this->config['declined'])) {
+            if ($this->config['declined']) throw new PanelError('card_declined');
+            throw new \RuntimeException('private-gateway-detail');
         }
         return $this->config['result'];
     }
@@ -115,6 +120,31 @@ class PaymentFlowTest extends TestCase
         ])->assertOk()->assertJson($result);
         $this->getJson('/_test/check?trade_no=example-1&user[id]=1')->assertOk()->assertJson(['data' => 0]);
         $this->assertEquals(75, DB::table('v2_order')->value('handling_amount'));
+        Queue::assertNothingPushed();
+    }
+
+    public function test_translated_charge_refusal_and_lost_response_are_distinct_and_keep_order_pending(): void
+    {
+        $this->app['router']->post('/api/v1/_test/checkout', [OrderController::class, 'checkout'])->middleware('api');
+        DB::table('v2_payment')->insert([
+            'id' => 1, 'payment' => 'CheckoutStub', 'enable' => 1, 'uuid' => 'test-id',
+            'handling_fee_percent' => 2.5, 'handling_fee_fixed' => 50, 'config' => '{}',
+        ]);
+        foreach (['en-US', 'fa-IR', 'zh-CN', 'ru-RU'] as $locale) {
+            foreach (['payment_unknown', 'card_declined'] as $code) {
+                DB::table('v2_payment')->update(['config' => json_encode(['declined' => $code === 'card_declined'])]);
+                $this->postJson('/api/v1/_test/checkout', [
+                    'trade_no' => 'example-1', 'user' => ['id' => 1], 'method' => 1,
+                ], ['Content-Language' => $locale])->assertStatus(500)
+                    ->assertHeader('X-V2Board-Error', $code)->assertHeader('Content-Language', $locale)
+                    ->assertExactJson(['message' => __($code === 'card_declined'
+                        ? 'Payment failed. Please check your credit card information'
+                        : 'Payment status unknown. Check the order before paying again.', [], $locale)]);
+                $this->assertDatabaseHas('v2_order', [
+                    'trade_no' => 'example-1', 'status' => 0, 'total_amount' => 1000, 'handling_amount' => 75,
+                ]);
+            }
+        }
         Queue::assertNothingPushed();
     }
 

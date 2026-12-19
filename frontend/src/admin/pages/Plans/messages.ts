@@ -1,3 +1,5 @@
+import { tr } from '../../api'
+
 // Only translated labels and recognized server errors may reach the UI.
 const messages = {
     invalidNumber: ['Enter a whole number from 0 to 2147483647.', 'عدد صحیح بین ۰ تا ۲۱۴۷۴۸۳۶۴۷ وارد کنید.', '请输入 0 到 2147483647 之间的整数。'],
@@ -16,8 +18,8 @@ const messages = {
 } as const
 
 export function message(key: keyof typeof messages) {
-    const {locale} = window.adminI18n
-    return messages[key][locale === 'fa-IR' ? 1 : locale === 'zh-CN' ? 2 : 0]
+    const [en, fa, zh] = messages[key]
+    return tr(en, fa, zh)
 }
 
 const known = new Set([

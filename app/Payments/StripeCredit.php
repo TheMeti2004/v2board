@@ -5,6 +5,7 @@
  */
 namespace App\Payments;
 
+use App\Exceptions\PanelError;
 use Stripe\Source;
 use Stripe\Stripe;
 
@@ -45,7 +46,7 @@ class StripeCredit {
         $currency = $this->config['currency'];
         $exchange = $this->exchange('CNY', strtoupper($currency));
         if (!$exchange) {
-            abort(500, __('Currency conversion has timed out, please try again later'));
+            throw new PanelError('conversion_timeout');
         }
         Stripe::setApiKey($this->config['stripe_sk_live']);
         try {
@@ -61,10 +62,10 @@ class StripeCredit {
             ]);
         } catch (\Exception $e) {
             logger()->warning('Stripe card payment failed', ['exception' => get_class($e)]);
-            abort(500, __('Payment failed. Please check your credit card information'));
+            throw new PanelError($e instanceof \Stripe\Exception\CardException ? 'card_declined' : 'payment_unknown');
         }
         if (!$charge->paid) {
-            abort(500, __('Payment failed. Please check your credit card information'));
+            throw new PanelError('card_declined');
         }
         return [
             'type' => 2,

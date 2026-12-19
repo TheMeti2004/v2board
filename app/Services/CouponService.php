@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\PanelError;
 use App\Models\Coupon;
 use App\Models\Order;
 use Illuminate\Support\Facades\DB;
@@ -85,32 +86,32 @@ class CouponService
     public function check()
     {
         if (!$this->coupon || !$this->coupon->show) {
-            abort(500, __('Invalid coupon'));
+            throw new PanelError('coupon_invalid');
         }
         if ($this->coupon->limit_use <= 0 && $this->coupon->limit_use !== NULL) {
-            abort(500, __('This coupon is no longer available'));
+            throw new PanelError('coupon_unavailable');
         }
         if (time() < $this->coupon->started_at) {
-            abort(500, __('This coupon has not yet started'));
+            throw new PanelError('coupon_early');
         }
         if (time() > $this->coupon->ended_at) {
-            abort(500, __('This coupon has expired'));
+            throw new PanelError('coupon_expired');
         }
         if ($this->coupon->limit_plan_ids && $this->planId) {
             if (!in_array($this->planId, $this->coupon->limit_plan_ids)) {
-                abort(500, __('The coupon code cannot be used for this subscription'));
+                throw new PanelError('coupon_subscription');
             }
         }
         if ($this->coupon->limit_period && $this->period) {
             if (!in_array($this->period, $this->coupon->limit_period)) {
-                abort(500, __('The coupon code cannot be used for this period'));
+                throw new PanelError('coupon_period');
             }
         }
         if ($this->coupon->limit_use_with_user !== NULL && $this->userId) {
             if (!$this->checkLimitUseWithUser()) {
-                abort(500, __('The coupon can only be used :limit_use_with_user per person', [
+                throw new PanelError('coupon_limit', parameters: [
                     'limit_use_with_user' => $this->coupon->limit_use_with_user
-                ]));
+                ]);
             }
         }
     }

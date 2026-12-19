@@ -1,3 +1,4 @@
+import { clock } from '../../../shared/time'
 import { tr } from '../../api'
 import { goFiltered, type Filter } from '../../components/Records'
 import { previewLabels } from '../../locales/preview'
@@ -140,6 +141,9 @@ export function Dashboard() {
             </p>
         </div>}
         <Shortcuts />
+        {clock.current() && <p className="text-muted mb-2" data-testid="report-zone">
+            {t('报表时区')} <bdi dir="ltr">{clock.operational()}</bdi>
+        </p>}
         {unit.failed && <SectionStatus section={unit} label={tr('Currency', 'واحد پول', '货币')} />}
         <div className="row no-gutters">
             {stats ? <Stats stats={stats} unit={unit.data} /> :

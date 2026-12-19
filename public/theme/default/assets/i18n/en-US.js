@@ -1,4 +1,6 @@
 window.settings.i18n['en-US'] = {
+  '当前语言暂无文章': 'No articles in this language yet.',
+  '未找到匹配文章': 'No matching articles.',
   '确定关闭此工单吗？': 'Close this ticket?',
   '返回工单列表': 'Back to tickets',
   '深色模式': 'Dark mode',

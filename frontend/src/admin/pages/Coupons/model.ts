@@ -1,5 +1,4 @@
 import { tr } from '../../api'
-import { localDate } from '../Users/Filters'
 
 function integer(raw: unknown) {
     const value = typeof raw === 'string' && /^-?\d+$/.test(raw) ? Number(raw) : raw
@@ -38,8 +37,8 @@ export function makeDraft(row?: Coupon) {
     return {
         name: row?.name ?? '', code: row?.code ?? '', type: row?.type ?? 1,
         value: row ? String(row.type === 1 ? row.value / 100 : row.value) : '',
-        started_at: row ? localDate(row.started_at) : '',
-        ended_at: row ? localDate(row.ended_at) : '',
+        started_at: String(row?.started_at ?? ''),
+        ended_at: String(row?.ended_at ?? ''),
         limit_use: String(row?.limit_use ?? ''),
         limit_use_with_user: String(row?.limit_use_with_user ?? ''),
         limit_plan_ids: row?.limit_plan_ids ?? [], limit_period: row?.limit_period ?? [],
@@ -71,8 +70,8 @@ export function validate(draft: Draft, id?: number) {
     const type = draft.type
     const raw = normalize(draft.value)
     const value = type === 1 ? Math.round(Number(raw) * 100) : Number(raw)
-    const started_at = Date.parse(draft.started_at) / 1000
-    const ended_at = Date.parse(draft.ended_at) / 1000
+    const started_at = Number(draft.started_at)
+    const ended_at = Number(draft.ended_at)
     const count = normalize(draft.generate_count)
     const { limit_plan_ids, limit_period } = draft
 

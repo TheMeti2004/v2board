@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\V1\Guest;
 
 use App\Http\Controllers\Controller;
+use App\Support\PanelPreferences;
 use App\Utils\Dict;
 use Illuminate\Support\Facades\Http;
 
@@ -12,6 +13,7 @@ class CommController extends Controller
     {
         return response([
             'data' => [
+                'preferences' => PanelPreferences::forPanel('user'),
                 'is_register_closed' => (int)config('v2board.stop_register', 0),
                 'tos_url' => config('v2board.tos_url'),
                 'is_email_verify' => (int)config('v2board.email_verify', 0) ? 1 : 0,

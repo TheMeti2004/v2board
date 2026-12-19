@@ -50,8 +50,9 @@ class StatisticalService {
         $startAt = $this->startAt;
         $endAt = $this->endAt;
         if (!$startAt || !$endAt) {
-            $startAt = strtotime(date('Y-m-d'));
-            $endAt = strtotime('+1 day', $startAt);
+            $today = now()->startOfDay();
+            $startAt = $today->getTimestamp();
+            $endAt = $today->copy()->addDay()->getTimestamp();
         }
         $data = [];
         $data['order_count'] = Order::where('created_at', '>=', $startAt)

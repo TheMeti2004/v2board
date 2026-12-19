@@ -4,7 +4,7 @@ import { adminDownload, adminGet, adminList, adminPost } from '../../api'
 import { AdminModal } from '../../components/GroupDialog'
 import { EmptyTable, Pager } from '../../components/Records'
 import { previewLabels } from '../../locales/preview'
-import { timestamp } from '../Orders/model'
+import { browserTimestamp, timestamp } from '../Orders/model'
 import { failure, message } from '../Plans/messages'
 import type { Option } from '../Users/accounts'
 import { CouponEditor } from './CouponEditor'
@@ -18,7 +18,7 @@ const knownErrors = new Set(['优惠券不存在', '生成失败', '删除失败
 
 async function write(change: Change, signal: AbortSignal) {
     if (change.action === 'generate' && change.body.generate_count) {
-        const date = timestamp(Date.now() / 1000, true).replaceAll(':', '-')
+        const date = browserTimestamp(Date.now() / 1000).replaceAll(':', '-')
         await adminDownload('coupon/generate', change.body, 'COUPON ' + date + '.csv', signal)
     } else if (await adminPost('coupon/' + change.action, change.body, signal) !== true) {
         throw new HttpError(502)

@@ -1,6 +1,8 @@
 import { envelope, HttpError, send } from '../shared/http'
+import { russian } from './locales/ru-RU'
 
 export function tr(en: string, fa: string, zh: string) {
+    if (window.adminI18n.locale === 'ru-RU') return russian[en] ?? en
     return window.adminI18n.locale === 'zh-CN' ? zh : window.adminI18n.rtl ? fa : en
 }
 

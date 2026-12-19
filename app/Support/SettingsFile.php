@@ -2,23 +2,120 @@
 
 namespace App\Support;
 
+use Closure;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use RuntimeException;
+use Throwable;
 
-class SettingsFile
+final class SettingsFile
 {
-    /** Refresh only the changed PHP file and the compiled Laravel settings. */
-    public static function save(string $path, array $settings): void
+    /** Site and theme settings feed the same Laravel cache. Lock both writers together. */
+    public static function update(string $path, Closure $merge): array
     {
-        $contents = "<?php\nreturn " . var_export($settings, true) . ";\n";
-        if (File::put($path, $contents, true) !== strlen($contents)) {
-            abort(500, '修改失败');
+        return self::locked(LOCK_EX, function () use ($path, $merge) {
+            clearstatcache(true, $path);
+            $previous = is_file($path) ? File::get($path) : null;
+            $current = self::load($path);
+            $next = $merge($current);
+            if ($next === $current) return $current;
+
+            $contents = "<?php\nreturn " . var_export($next, true) . ";\n";
+            self::replace($path, $contents);
+            try {
+                self::rebuild($path, $next);
+            } catch (Throwable $failure) {
+                if ($previous === null) {
+                    if (!unlink($path)) throw new RuntimeException('Could not roll back settings.', 0, $failure);
+                    self::refresh($path);
+                } else {
+                    self::replace($path, $previous);
+                }
+                throw $failure;
+            }
+            return $next;
+        });
+    }
+
+    public static function read(string $path): array
+    {
+        return self::locked(LOCK_SH, fn () => self::load($path));
+    }
+
+    private static function locked(int $mode, Closure $action): array
+    {
+        $directory = dirname(app()->getCachedConfigPath());
+        File::ensureDirectoryExists($directory);
+        $lock = fopen($directory . '/.settings.lock', 'c');
+        if (!$lock) throw new RuntimeException('Cannot open settings lock.');
+        try {
+            if (!flock($lock, $mode)) throw new RuntimeException('Cannot lock settings.');
+            return $action();
+        } finally {
+            fclose($lock);
         }
-        // A global OPcache reset is deferred until the request ends. The cache
-        // rebuild below must see the new values in this same request.
+    }
+
+    private static function load(string $path): array
+    {
         self::refresh($path);
-        if (Artisan::call('config:cache') !== 0) abort(500, '缓存清除失败');
-        self::refresh(app()->getCachedConfigPath());
+        if (!is_file($path)) return [];
+        $value = require $path;
+        if (!is_array($value)) abort(500, __('Invalid V2Board configuration'));
+        return $value;
+    }
+
+    private static function replace(string $path, string $contents): void
+    {
+        // A non-PHP suffix keeps temporary files out of Laravel's config scan.
+        $temp = $path . '.' . bin2hex(random_bytes(12)) . '.tmp';
+        try {
+            if (file_put_contents($temp, $contents) !== strlen($contents) || File::get($temp) !== $contents) {
+                throw new RuntimeException('Could not publish settings.');
+            }
+            self::publish($temp, $path);
+        } finally {
+            if (is_file($temp)) unlink($temp);
+        }
+    }
+
+    private static function rebuild(string $path, array $expected): void
+    {
+        // config:cache first clears its target. Build elsewhere so even a failed
+        // rebuild never clears or partially overwrites the last working cache.
+        $cache = app()->getCachedConfigPath();
+        $stage = $cache . '.' . bin2hex(random_bytes(12)) . '.tmp';
+        $original = $_SERVER['APP_CONFIG_CACHE'] ?? null;
+        $_SERVER['APP_CONFIG_CACHE'] = $stage;
+        try {
+            if (app()->getCachedConfigPath() !== $stage || Artisan::call('config:cache') !== 0 || !is_file($stage)) {
+                throw new RuntimeException('Configuration rebuild failed.');
+            }
+            $compiled = require $stage;
+            $value = $path === config_path('v2board.php') ? ($compiled['v2board'] ?? null)
+                : ($compiled['theme'][basename($path, '.php')] ?? null);
+            if ($value !== $expected) {
+                throw new RuntimeException('Configuration verification failed.');
+            }
+            self::publish($stage, $cache);
+        } finally {
+            if ($original === null) unset($_SERVER['APP_CONFIG_CACHE']);
+            else $_SERVER['APP_CONFIG_CACHE'] = $original;
+            if (is_file($stage)) unlink($stage);
+        }
+    }
+
+    private static function publish(string $temp, string $path): void
+    {
+        // Atomic replacement must not broaden read access to existing settings.
+        if (is_file($path)) {
+            $permissions = fileperms($path) & 0777;
+            if ((fileperms($temp) & 0777) !== $permissions && !chmod($temp, $permissions)) {
+                throw new RuntimeException('Unable to preserve settings permissions.');
+            }
+        }
+        if (!rename($temp, $path)) throw new RuntimeException('Unable to replace settings.');
+        self::refresh($path);
     }
 
     private static function refresh(string $path): void

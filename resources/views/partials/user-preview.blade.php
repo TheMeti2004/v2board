@@ -5,12 +5,15 @@
         const path = location.hash.split('?')[0].replace(/^#\/?/, '').replace(/\/$/, '');
         return /^(?:login|register|forgetpassword|dashboard|profile|node|traffic|invite|knowledge|(?:plan|ticket)(?:\/[1-9]\d{0,9})?|order(?:\/[\w-]+)?)?$/.test(path);
     }
-    const preview = enabled();
+    const preview = !!assets && enabled();
+    const ready = window.panelAccount?.ready ?? Promise.resolve();
     let leaving = false;
 
     function fallback() {
         if (leaving) return;
         leaving = true;
+        // The account-aware Legacy loader is already the fallback. Avoid a reload loop.
+        if (!assets) return window.panelAccount?.loadFailed();
         const url = new URL(location.href);
         url.searchParams.set('ui', 'legacy');
         location.replace(url.href);
@@ -23,7 +26,7 @@
             history.replaceState(history.state, '', event.oldURL);
             return;
         }
-        if (enabled() !== preview) {
+        if (assets && enabled() !== preview) {
             event.stopImmediatePropagation();
             leaving = true;
             location.reload();
@@ -50,18 +53,26 @@
         if (custom && !leaving) load('script', 'src', base + 'custom.js' + version);
     }
     if (!preview) {
-        const locales = ['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'vi-VN', 'ko-KR', 'fa-IR'];
+        const locales = window.settings.i18n.slice();
         const files = locales.map(lang => 'i18n/' + lang + '.js');
-        files.push('vendors.async.js', 'components.async.js', 'umi.js');
-        files.reduce(function (ready, file) {
-            return ready.then(() => load('script', 'src', base + file + version));
-        }, Promise.resolve()).then(loadCustom, fallback);
+        files.push('legacy-customer.js', 'vendors.async.js', 'components.async.js', 'umi.js');
+        files.reduce(function (chain, file) {
+            if (file === 'vendors.async.js') {
+                for (const url of [
+                    '/assets/legacy-language.js?v={{filemtime(public_path("assets/legacy-language.js"))}}',
+                    '/assets/legacy-tables.js?v={{filemtime(public_path("assets/legacy-tables.js"))}}',
+                    '/assets/legacy-accessibility.js?v={{filemtime(public_path("assets/legacy-accessibility.js"))}}'
+                ]) chain = chain.then(() => load('script', 'src', url));
+            }
+            return chain.then(() => load('script', 'src', base + file + version));
+        }, ready).then(() => load('script', 'src', '/theme/default/assets/legacy-commerce.js?v={{filemtime(public_path("theme/default/assets/legacy-commerce.js"))}}'))
+            .then(loadCustom, fallback);
         return;
     }
     const color = window.settings.theme.color;
     if (!['green', 'darkblue', 'black', 'default'].includes(color)) return fallback();
     const styles = [base + 'theme/' + color + '.css', ...assets.css].map(url => load('link', 'href', url));
-    Promise.all([import(assets.entry), ...styles]).then(function ([app]) {
+    Promise.all([ready.then(() => import(assets.entry)), ...styles]).then(function ([app]) {
         if (leaving || !enabled()) return;
         app.mount();
         loadCustom();

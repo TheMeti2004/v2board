@@ -1,7 +1,6 @@
 import { tr } from '../../api'
 import { amount } from '../Orders/model'
 import { message } from '../Plans/messages'
-import { localDate } from '../Users/Filters'
 
 export const cardTypes = {
     1: { name: '金额', action: '增加账户余额' },
@@ -59,7 +58,7 @@ export function makeDraft(row?: GiftCard) {
         name: row?.name ?? '', code: row?.code ?? '', type: row?.type ?? 1,
         value: row?.value == null || row.type === 4 ? '' : String(row.type === 1 ? row.value / 100 : row.value),
         plan_id: String(row?.plan_id ?? ''), limit_use: String(row?.limit_use ?? ''), generate_count: '',
-        started_at: row ? localDate(row.started_at) : '', ended_at: row ? localDate(row.ended_at) : '',
+        started_at: String(row?.started_at ?? ''), ended_at: String(row?.ended_at ?? ''),
     }
 }
 
@@ -80,8 +79,8 @@ export function validate(draft: Draft, plans: Map<number, string>, id?: number) 
     const raw = normalize(draft.value)
     const value = type === 4 ? 0 : type === 1 ? Math.round(Number(raw) * 100) : Number(raw)
     const plan_id = type === 5 ? Number(draft.plan_id) : null
-    const started_at = Date.parse(draft.started_at) / 1000
-    const ended_at = Date.parse(draft.ended_at) / 1000
+    const started_at = Number(draft.started_at)
+    const ended_at = Number(draft.ended_at)
     const limit = normalize(draft.limit_use)
     const count = normalize(draft.generate_count)
     if (!name) errors.name = t('名称不能为空')

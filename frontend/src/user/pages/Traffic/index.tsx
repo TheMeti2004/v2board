@@ -23,7 +23,7 @@ function readTraffic(value: unknown) {
     if (!Number.isFinite(total)) throw Error('Invalid traffic total')
     // The old table tests the raw rate for these two columns (0 and "0.00" differ).
     return {
-      date: record_at ? dateText(numeric(record_at), '/') : '-',
+      date: record_at ? dateText(numeric(record_at), '/', 'report') : '-',
       upload: server_rate ? bytes(upload) : '0',
       download: server_rate ? bytes(download) : '0',
       rate: rate ? rate.toFixed(2) + ' x' : '-',

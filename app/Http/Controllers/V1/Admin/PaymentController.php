@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Admin;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PaymentSave;
 use App\Models\Payment;
@@ -63,9 +64,9 @@ class PaymentController extends Controller
     public function show(Request $request)
     {
         $payment = Payment::find($request->input('id'));
-        if (!$payment) abort(500, '支付方式不存在');
+        if (!$payment) throw new PanelError('admin_payment_missing');
         $payment->enable = !$payment->enable;
-        if (!$payment->save()) abort(500, '保存失败');
+        if (!$payment->save()) throw new PanelError('admin_save_failed');
         return response([
             'data' => true
         ]);
@@ -74,7 +75,7 @@ class PaymentController extends Controller
     public function save(Request $request)
     {
         if (!config('v2board.app_url')) {
-            abort(500, '请在站点配置中配置站点地址');
+            throw new PanelError('admin_site_url_required');
         }
         $params = $request->validate([
             'name' => 'required',
@@ -85,20 +86,20 @@ class PaymentController extends Controller
             'handling_fee_fixed' => 'nullable|integer|min:0',
             'handling_fee_percent' => 'nullable|numeric|between:0.1,100'
         ], [
-            'name.required' => '显示名称不能为空',
-            'payment.required' => '网关参数不能为空',
-            'config.required' => '配置参数不能为空',
-            'notify_domain.url' => '自定义通知域名格式有误',
-            'handling_fee_fixed.integer' => '固定手续费格式有误',
-            'handling_fee_percent.between' => '百分比手续费范围须在0.1-100之间'
+            'name.required' => __('显示名称不能为空'),
+            'payment.required' => __('网关参数不能为空'),
+            'config.required' => __('配置参数不能为空'),
+            'notify_domain.url' => __('自定义通知域名格式有误'),
+            'handling_fee_fixed.integer' => __('固定手续费格式有误'),
+            'handling_fee_percent.between' => __('百分比手续费范围须在0.1-100之间')
         ]);
         if ($request->input('id')) {
             $payment = Payment::find($request->input('id'));
-            if (!$payment) abort(500, '支付方式不存在');
+            if (!$payment) throw new PanelError('admin_payment_missing');
             try {
                 $payment->update($params);
             } catch (\Exception $e) {
-                abort(500, $e->getMessage());
+                throw new PanelError('admin_save_failed');
             }
             return response([
                 'data' => true
@@ -106,7 +107,7 @@ class PaymentController extends Controller
         }
         $params['uuid'] = Helper::randomChar(8);
         if (!Payment::create($params)) {
-            abort(500, '保存失败');
+            throw new PanelError('admin_save_failed');
         }
         return response([
             'data' => true
@@ -116,7 +117,7 @@ class PaymentController extends Controller
     public function drop(Request $request)
     {
         $payment = Payment::find($request->input('id'));
-        if (!$payment) abort(500, '支付方式不存在');
+        if (!$payment) throw new PanelError('admin_payment_missing');
         return response([
             'data' => $payment->delete()
         ]);
@@ -128,14 +129,14 @@ class PaymentController extends Controller
         $request->validate([
             'ids' => 'required|array'
         ], [
-            'ids.required' => '参数有误',
-            'ids.array' => '参数有误'
+            'ids.required' => __('参数有误'),
+            'ids.array' => __('参数有误')
         ]);
         DB::beginTransaction();
         foreach ($request->input('ids') as $k => $v) {
             if (!Payment::find($v)->update(['sort' => $k + 1])) {
                 DB::rollBack();
-                abort(500, '保存失败');
+                throw new PanelError('admin_save_failed');
             }
         }
         DB::commit();

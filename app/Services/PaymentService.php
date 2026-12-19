@@ -2,9 +2,10 @@
 
 namespace App\Services;
 
-
+use App\Exceptions\PanelError;
 use App\Models\Payment;
 use App\Support\FrontendPreview;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class PaymentService
 {
@@ -17,7 +18,7 @@ class PaymentService
     {
         $this->method = $method;
         $this->class = '\\App\\Payments\\' . $this->method;
-        if (!class_exists($this->class)) abort(500, 'gate is not found');
+        if (!class_exists($this->class)) throw new PanelError('gateway_unavailable');
         if ($id) $payment = Payment::find($id)->toArray();
         if ($uuid) $payment = Payment::where('uuid', $uuid)->where('payment', $method)->first()->toArray();
         $this->config = [];
@@ -49,14 +50,22 @@ class PaymentService
         $returnBase = $this->currentBase() ?: rtrim(url('/'), '/');
         $query = FrontendPreview::requested('user') ? '?ui=preview' : '';
         $returnUrl = $returnBase . '/' . $query . '#/order/' . $order['trade_no'];
-        return $this->payment->pay([
-            'notify_url' => $notifyUrl,
-            'return_url' => $returnUrl,
-            'trade_no' => $order['trade_no'],
-            'total_amount' => $order['total_amount'],
-            'user_id' => $order['user_id'],
-            'stripe_token' => $order['stripe_token']
-        ]);
+        try {
+            return $this->payment->pay([
+                'notify_url' => $notifyUrl,
+                'return_url' => $returnUrl,
+                'trade_no' => $order['trade_no'],
+                'total_amount' => $order['total_amount'],
+                'user_id' => $order['user_id'],
+                'stripe_token' => $order['stripe_token']
+            ]);
+        } catch (PanelError $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            // A gateway may have received the charge even if its response was lost.
+            logger()->warning('Payment result unavailable', ['exception' => get_class($e)]);
+            throw new PanelError('payment_unknown', $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500);
+        }
     }
 
     public function form()

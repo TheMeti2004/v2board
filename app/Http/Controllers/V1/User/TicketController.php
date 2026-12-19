@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\User;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\TicketSave;
 use App\Http\Requests\User\TicketWithdraw;
@@ -54,7 +55,7 @@ class TicketController extends Controller
         try {
             DB::beginTransaction();
             if ((int)Ticket::where('status', 0)->where('user_id', $request->user['id'])->lockForUpdate()->count()) {
-                throw new \Exception(__('There are other unresolved tickets'));
+                throw new PanelError('open_ticket');
             }
 
             // 获取工单状态
@@ -71,16 +72,16 @@ class TicketController extends Controller
                         ->exists();
 
                     if (!$hasOrder) {
-                        throw new \Exception(__('请先购买套餐'));
+                        throw new PanelError('ticket_paid');
                     }
                     break;
                 case 2:
                     // 完全禁止所有工单
-                    throw new \Exception(__('当前套餐不允许发起工单'));
+                    throw new PanelError('ticket_disabled');
                     break;
                 default:
                     // 处理未知状态
-                    throw new \Exception(__('未知的工单状态'));
+                    throw new PanelError('ticket_status');
             }
 
             $ticketData = $request->only(['subject', 'level']) + ['user_id' => $request->user['id']];
@@ -99,7 +100,8 @@ class TicketController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            abort(500, $e->getMessage());
+            if ($e instanceof PanelError) throw $e;
+            abort(500, __('Request failed, please try again later'));
         }
     }
 
@@ -170,7 +172,7 @@ class TicketController extends Controller
     public function withdraw(TicketWithdraw $request)
     {
         if ((int)config('v2board.withdraw_close_enable', 0)) {
-            abort(500, 'user.ticket.withdraw.not_support_withdraw');
+            throw new PanelError('withdraw_disabled');
         }
         if (
 			!in_array(
@@ -181,12 +183,12 @@ class TicketController extends Controller
 				)
 			)
 		) {
-            abort(500, __('Unsupported withdrawal method'));
+            throw new PanelError('withdraw_method');
         }
         $user = User::find($request->user['id']);
         $limit = config('v2board.commission_withdraw_limit', 100);
         if ($limit > ($user->commission_balance / 100)) {
-            abort(500, __('The current required minimum withdrawal commission is :limit', ['limit' => $limit]));
+            throw new PanelError('withdraw_minimum', parameters: ['limit' => $limit]);
         }
         DB::beginTransaction();
         $subject = __('[Commission Withdrawal Request] This ticket is opened by the system');
@@ -197,7 +199,7 @@ class TicketController extends Controller
         ]);
         if (!$ticket) {
             DB::rollback();
-            abort(500, __('Failed to open ticket'));
+            throw new PanelError('open_ticket_failed');
         }
         $message = sprintf(
 			"%s\r\n%s",
@@ -211,7 +213,7 @@ class TicketController extends Controller
         ]);
         if (!$ticketMessage) {
             DB::rollback();
-            abort(500, __('Failed to open ticket'));
+            throw new PanelError('open_ticket_failed');
         }
         DB::commit();
         $this->sendNotify($ticket, $message);
@@ -232,48 +234,53 @@ class TicketController extends Controller
     }
 
     private function notifyTelegram(Ticket $ticket, string $message, $userid)
-	{
-		$telegramService = new TelegramService();
-		if (!empty($userid)) {
-			$user = User::find($userid);
+    {
+        $details = [];
+        $telegramService = new TelegramService();
+        if (!empty($userid)) {
+            $user = User::find($userid);
 
-			if ($user) {
-				$transfer_enable = $this->getFlowData($user->transfer_enable); // 总流量
-				$remaining_traffic = $this->getFlowData($user->transfer_enable - $user->u - $user->d); // 剩余流量
-				$u = $this->getFlowData($user->u); // 上传
-				$d = $this->getFlowData($user->d); // 下载
-				$expired_at = date("Y-m-d H:i:s", $user->expired_at); // 到期时间
-				if (isset($_SERVER['HTTP_X_REAL_IP'])) {
-				$ip_address = $_SERVER['HTTP_X_REAL_IP'];
-				} elseif (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-					$ip_address = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0];
-				} else {
-					$ip_address = $_SERVER['REMOTE_ADDR'];
-				}
+            if ($user) {
+                $transfer_enable = $this->getFlowData($user->transfer_enable); // 总流量
+                $remaining_traffic = $this->getFlowData($user->transfer_enable - $user->u - $user->d); // 剩余流量
+                $u = $this->getFlowData($user->u); // 上传
+                $d = $this->getFlowData($user->d); // 下载
+                if (isset($_SERVER['HTTP_X_REAL_IP'])) {
+                    $ip_address = $_SERVER['HTTP_X_REAL_IP'];
+                } elseif (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+                    $ip_address = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0];
+                } else {
+                    $ip_address = $_SERVER['REMOTE_ADDR'];
+                }
 
-				$api_url = "http://ip-api.com/json/{$ip_address}?fields=520191&lang=zh-CN";
-				$response = file_get_contents($api_url);
-				$user_location = json_decode($response, true);
-				if ($user_location && $user_location['status'] === 'success') {
-					$location =  $user_location['city'] . ", " . $user_location['country'];
-				} else {
-					$location =  "无法确定用户地址";
-				}
+                $api_url = "http://ip-api.com/json/{$ip_address}?fields=520191&lang=zh-CN";
+                $response = file_get_contents($api_url);
+                $user_location = json_decode($response, true);
+                if ($user_location && $user_location['status'] === 'success') {
+                    $location =  $user_location['city'] . ", " . $user_location['country'];
+                } else {
+                    $location = null;
+                }
 
-				$plan = Plan::where('id', $user->plan_id)->first();
-				$planName = $plan ? $plan->name : '未找到套餐信息'; // Check if plan data is available
+                $plan = Plan::where('id', $user->plan_id)->first();
+                $planName = $plan?->name;
 
-				$money = $user->balance / 100;
-				$affmoney = $user->commission_balance / 100;
-				$telegramService->sendMessageWithAdmin("📮工单提醒 #{$ticket->id}\n———————————————\n邮箱：\n`{$user->email}`\n用户位置：\n`{$location}`\nIP:\n{$ip_address}\n套餐与流量：\n`{$planName} of {$transfer_enable}/{$remaining_traffic}`\n上传/下载：\n`{$u}/{$d}`\n到期时间：\n`{$expired_at}`\n余额/佣金余额：\n`{$money}/{$affmoney}`\n主题：\n`{$ticket->subject}`\n内容：\n {$message} ", true);
-			} else {
-				// Handle case where user data is not found
-				$telegramService->sendMessageWithAdmin("User data not found for user ID: {$userid}", true);
-			}
-		} else {
-			$telegramService->sendMessageWithAdmin("📮工单提醒 #{$ticket->id}\n———————————————\n主题：\n`{$ticket->subject}`\n内容：\n {$message} ", true);
-		}
-	}
+                $money = $user->balance / 100;
+                $affmoney = $user->commission_balance / 100;
+                $details = [
+                    'email' => $user->email, 'location' => $location, 'ip' => $ip_address, 'plan' => $planName,
+                    'traffic' => "$transfer_enable / $remaining_traffic", 'transfer' => "$u / $d",
+                    'balance' => "$money / $affmoney", 'expiresAt' => $user->expired_at,
+                ];
+            } else {
+                $telegramService->sendMessageWithAdmin(fn ($recipient) => $recipient->text('bot.missing') . " #$userid", true);
+                return;
+            }
+        }
+        $telegramService->sendMessageWithAdmin(fn ($recipient) =>
+            TelegramService::ticketText($recipient, $ticket->id, $ticket->subject, $message, $details), true
+        );
+    }
 
     private function getFlowData($b)
     {

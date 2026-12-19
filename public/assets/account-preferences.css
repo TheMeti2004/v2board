@@ -1,0 +1,35 @@
+button.profile-preferences { margin-bottom: 1rem; white-space: normal; height: auto; min-height: 2rem; }
+button.account-preferences-link { text-align: start; white-space: normal; min-width: 10rem; }
+.account-prefs {
+    color: inherit;
+    background: white;
+    width: min(30rem, calc(100vw - 2rem));
+    max-width: none;
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+    margin: auto;
+    border: 0;
+    border-radius: .25rem;
+    padding: 1.25rem;
+    box-shadow: 0 .25rem .75rem rgba(0,0,0,.15);
+    text-align: start;
+}
+.account-prefs::backdrop { background: rgba(0,0,0,.45); }
+.account-prefs [hidden] { display: none !important; }
+.account-prefs h2 { font-size: 1.125rem; margin-bottom: .5rem; }
+.account-prefs p, .prefs-preview span { color: #60666d; font-size: .8125rem; }
+.account-prefs p { margin-bottom: .875rem; }
+.account-prefs fieldset { min-width: 0; padding: 0; border: 0; margin: 0; }
+.account-prefs label { display: block; font-weight: normal; margin-bottom: .875rem; }
+.account-prefs select { width: 100%; margin-top: .25rem; text-align: start; }
+.account-prefs .ant-btn { white-space: normal; height: auto; min-height: 2rem; }
+.account-prefs .ant-btn-link { padding-inline: 0; }
+.prefs-preview { border-block: 1px solid #eee; padding-block: .625rem; }
+.prefs-preview > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem .5rem; }
+.prefs-preview > div + div { margin-block-start: .5rem; }
+.prefs-sample { display: block; min-width: 0; overflow-wrap: anywhere; }
+.prefs-sample div { display: flex; flex-wrap: wrap; gap: 0 .375rem; }
+.prefs-preview bdi { font-variant-numeric: tabular-nums; }
+.account-prefs [role=alert] { color: #a4262c; }
+.prefs-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; margin-top: .75rem; }
+.account-prefs :focus-visible { outline: 2px solid #1261ab; outline-offset: 2px; }

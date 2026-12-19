@@ -4,7 +4,8 @@ namespace App\Services;
 use App\Jobs\SendTelegramJob;
 use App\Models\User;
 use \Curl\Curl;
-use Illuminate\Mail\Markdown;
+use App\Support\NotificationContext;
+use Closure;
 
 class TelegramService {
     protected $api;
@@ -89,6 +90,9 @@ class TelegramService {
                         ? $descProp->getValue()
                         : $ref->newInstanceWithoutConstructor()->description;
 
+                    if (str_starts_with($description, 'bot.')) {
+                        $description = NotificationContext::recipient(null)->text($description);
+                    }
                     $commands[] = [
                         'command' => $command,
                         'description' => $description,
@@ -114,14 +118,31 @@ class TelegramService {
         $curl->get($this->api . $method . '?' . http_build_query($params));
         $response = $curl->response;
         $curl->close();
-        if (!isset($response->ok)) abort(500, '请求失败');
-        if (!$response->ok) {
-            abort(500, '来自TG的错误：' . $response->description);
-        }
+        if (empty($response->ok)) abort(500, NotificationContext::guest()->text('bot.error'));
         return $response;
     }
 
-    public function sendMessageWithAdmin($message, $isStaff = false)
+    /** Keep the ticket number on the first line for the Telegram reply command. */
+    public static function ticketText(NotificationContext $recipient, int $id, string $topic, string $message, array $details = []): string
+    {
+        $lines = ['📮 ' . $recipient->text('bot.ticket') . " #$id", '———————————————'];
+        if ($details) {
+            $lines[] = $recipient->text('bot.email') . "\n" . $details['email'];
+            $lines[] = $recipient->text('bot.location') . "\n" . ($details['location'] ?? $recipient->text('bot.unknown'));
+            $lines[] = 'IP' . "\n" . $details['ip'];
+            $lines[] = $recipient->text('bot.plan') . "\n" . ($details['plan'] ?? $recipient->text('bot.unknown'));
+            $lines[] = $recipient->text('bot.traffic') . "\n" . $details['traffic'];
+            $lines[] = $recipient->text('bot.transfer') . "\n" . $details['transfer'];
+            $expiry = $details['expiresAt'] === null ? $recipient->text('bot.unlimited') : $recipient->instant($details['expiresAt']);
+            $lines[] = $recipient->text('expiry') . "\n" . $expiry;
+            $lines[] = $recipient->text('bot.balance') . "\n" . $details['balance'];
+        }
+        $lines[] = $recipient->text('ticketTopic') . "\n" . $topic;
+        $lines[] = $recipient->text('bot.message') . "\n" . $message;
+        return implode("\n", $lines);
+    }
+
+    public function sendMessageWithAdmin(string|Closure $message, $isStaff = false)
     {
         if (!config('v2board.telegram_bot_enable', 0)) return;
         $users = User::where(function ($query) use ($isStaff) {
@@ -132,8 +153,14 @@ class TelegramService {
         })
             ->where('telegram_id', '!=', NULL)
             ->get();
+        $contexts = $message instanceof Closure ? NotificationContext::batch($users->modelKeys(), 'admin') : [];
         foreach ($users as $user) {
-            SendTelegramJob::dispatch($user->telegram_id, $message);
+            // Queue plain text so user-supplied punctuation and links survive Telegram parsing.
+            if ($message instanceof Closure) {
+                SendTelegramJob::dispatch($user->telegram_id, $message($contexts[$user->id]), '');
+            } else {
+                SendTelegramJob::dispatch($user->telegram_id, $message);
+            }
         }
     }
 }

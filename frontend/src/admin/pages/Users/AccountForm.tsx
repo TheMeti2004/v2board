@@ -4,7 +4,7 @@ import { AdminModal } from '../../components/GroupDialog'
 import { Drawer } from '../../components/Records'
 import { useUnsavedChanges } from '../Plans/usePlanActions'
 import { verify, write, type Actions } from './Actions'
-import { localDate } from './Filters'
+import { TimeField } from '../../components/TimeField'
 import { gigabyte, type Account, type Option } from './accounts'
 
 interface Props { user?: Pick<Account, 'id'>, plans: Option[], actions: Actions }
@@ -12,6 +12,8 @@ interface Props { user?: Pick<Account, 'id'>, plans: Option[], actions: Actions 
 export function AccountForm({ user, plans, actions }: Props) {
     const { t } = window.adminI18n
     const [account, setAccount] = useState<Account>()
+    const [editedExpiry, setExpiry] = useState<string>()
+    const expiry = editedExpiry ?? String(account?.expired_at ?? '')
     const [unit, setUnit] = useState('')
     const [failed, setFailed] = useState(false)
     const [dirty, setDirty] = useState(false)
@@ -37,9 +39,9 @@ export function AccountForm({ user, plans, actions }: Props) {
         if (!form.current?.reportValidity() || (user && !account)) return
         const data = new FormData(form.current)
         const value = (name: string) => String(data.get(name) ?? '')
-        const expiry = value('expired_at')
+        if (expiry && !Number.isSafeInteger(Number(expiry))) return
         const common = {
-            expired_at: expiry ? Date.parse(expiry) / 1000 : null,
+            expired_at: expiry ? Number(expiry) : null,
             plan_id: value('plan_id') ? Number(value('plan_id')) : null,
             ...(value('password') && { password: value('password') }),
         }
@@ -94,9 +96,10 @@ export function AccountForm({ user, plans, actions }: Props) {
         placeholder: t(user ? '如需修改密码请输入' : '留空则密码与邮箱相同'),
     })
     const subscription = <>
-        {field('expired_at', '到期时间', {
-            type: 'datetime-local', step: 1, defaultValue: account?.expired_at == null ? '' : localDate(account.expired_at),
-        })}
+        <div className="form-group">
+            <label htmlFor="user-expired_at">{t('到期时间')}</label>
+            <TimeField id="user-expired_at" className="ant-input" name="expired_at" value={expiry} onValue={setExpiry} />
+        </div>
         <div className="form-group">
             <label htmlFor="plan_id">{t('订阅计划')}</label>
             <select className="ant-input" id="plan_id" name="plan_id" defaultValue={account?.plan_id ?? ''}>

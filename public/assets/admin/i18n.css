@@ -186,7 +186,7 @@ html[dir="rtl"] body {
         float: right;
     }
 
-    html[lang="en-US"] #plan .ant-col-md-4 {
+    html:is([lang="en-US"], [lang="ru-RU"]) #plan .ant-col-md-4 {
         width: 33.333333%;
     }
 }
@@ -290,6 +290,7 @@ html[dir="rtl"] body {
 }
 
 [dir="rtl"] .legacy-settings-tabs > .ant-tabs-bar,
+[dir="rtl"] .legacy-settings-tabs .panel-languages,
 [dir="rtl"] .legacy-settings-tabs > .ant-tabs-content > .ant-tabs-tabpane {
     direction: rtl;
 }
@@ -329,3 +330,66 @@ html[dir="rtl"] body {
     color: rgba(0, 0, 0, .25);
     cursor: not-allowed;
 }
+
+/* The same Site section is mounted in both admin entries. */
+.panel-languages {
+    padding: 1.25rem;
+    text-align: start;
+    overflow-wrap: anywhere;
+    border-top: 1px solid #eee;
+}
+.panel-languages h3 { font-size: 1rem; margin-bottom: .35rem; }
+.panel-languages p { margin: .25rem 0 0; font-size: .8125rem; color: #60666d; }
+.panel-languages [hidden] { display: none !important; }
+.panel-languages .language-policies {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 1.25rem 2rem;
+    margin-block: 1.25rem;
+}
+.panel-languages fieldset { min-width: 0; padding: 0; margin: 0; }
+.panel-languages legend { font: inherit; font-weight: 600; margin-bottom: .65rem; }
+.panel-languages .language-options,
+.panel-languages .language-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem 1rem;
+}
+.language-options > span { width: 100%; }
+.panel-languages label { margin: 0; font-weight: 400; }
+.panel-languages .language-options label {
+    display: inline-flex;
+    gap: .375rem;
+    align-items: center;
+    min-height: 2rem;
+    cursor: pointer;
+}
+.language-options input { width: 1rem; height: 1rem; margin: 0; accent-color: #1890ff; }
+.language-default { display: block; padding-block: .75rem; }
+.language-default select { width: 100%; margin-top: .375rem; }
+.language-preview { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+.language-preview > span { color: #60666d; font-size: .8125rem; }
+.language-clock { padding-block: 1rem; border-top: 1px solid #eee; }
+.language-clock bdi { padding-inline: .5rem; font-weight: 600; }
+.panel-languages .language-actions { justify-content: flex-end; gap: .5rem; }
+.language-actions span:empty { display: none; }
+.language-actions span { flex: 1 1 14rem; }
+.language-actions [role=alert] { color: #a4262c; }
+.language-actions .ant-btn { height: auto; min-height: 2rem; white-space: normal; }
+.panel-languages :is(select, input, button):focus-visible { outline: 2px solid #1261ab; outline-offset: 2px; }
+.panel-languages .display-clock { grid-column: 1 / -1; border-top: 1px solid #eee; }
+.display-clock .clock-options, .display-clock .clock-preview {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: .75rem 1.25rem;
+}
+.clock-options label { min-width: 0; padding-block: 0 .5rem; }
+.clock-options select { text-align: start; }
+.clock-preview { margin-top: .5rem; font-size: .8125rem; }
+.clock-preview > div > div { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .375rem; }
+.clock-preview span { color: #60666d; }
+.panel-time-field, .panel-time-field input { min-width: 0; max-width: 100%; }
+.panel-time-field small { display: block; margin-block: .2rem; overflow-wrap: anywhere; }
+.panel-time-field select { margin-block: .25rem; }
+.legacy-time-inputs > .panel-time-field + .panel-time-field { margin-top: .5rem; }

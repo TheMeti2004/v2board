@@ -32,6 +32,8 @@ class CORS
                 $response->headers->set('Access-Control-Allow-Methods', implode(', ', config('cors.allowed_methods')));
                 $response->headers->set('Access-Control-Allow-Headers', implode(', ', config('cors.allowed_headers')));
                 $response->headers->set('Access-Control-Max-Age', (string) config('cors.max_age'));
+            } else {
+                $response->headers->set('Access-Control-Expose-Headers', implode(', ', config('cors.exposed_headers')));
             }
         }
         return $response;

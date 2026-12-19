@@ -33,7 +33,7 @@ export function useActions(close: (reload: boolean) => void): Actions {
             if (!controller.signal.aborted) close(true)
         } catch (reason) {
             if (controller.signal.aborted) return
-            const detail = reason instanceof HttpError ? reason.serverMessage : ''
+            const detail = reason instanceof HttpError ? (reason.code === 'email_invalid' ? '邮箱格式不正确' : reason.serverMessage) : ''
             if (['邮箱已被使用', '邮箱已存在于系统中', '邮箱格式不正确', '订阅计划不存在'].includes(detail)) {
                 setError(window.adminI18n.t(detail))
             } else if (reason instanceof HttpError && reason.status === 422) {

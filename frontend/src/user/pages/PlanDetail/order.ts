@@ -79,6 +79,7 @@ export function recoverTrade(orders: Orders, attempt: Attempt) {
 export function rejection(error: unknown) {
   if (!(error instanceof HttpError)) return
   const reason = error.serverMessage
+  if (error.code === 'plan_change_disabled') return 'unavailable'
   if (/unpaid or pending order|未付款或开通中的订单/i.test(reason)) return 'pending'
   if (/coupon|优惠券|优惠码/i.test(reason)) return 'coupon'
   if (/sold out|已售罄/i.test(reason)) return 'sold'

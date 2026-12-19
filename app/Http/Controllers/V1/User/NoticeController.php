@@ -18,7 +18,7 @@ class NoticeController extends Controller
     
             if (!$notice) {
                 return response([
-                    'message' => 'Notice not found'
+                    'message' => __('Notice not found')
                 ], 404);
             }
     

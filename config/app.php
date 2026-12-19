@@ -61,13 +61,14 @@ return [
     | Application Timezone
     |--------------------------------------------------------------------------
     |
-    | Here you may specify the default timezone for your application, which
-    | will be used by the PHP date and date-time functions. We have gone
-    | ahead and set this to a sensible default for you out of the box.
+    | This is the installation's calendar for billing, reports and scheduled
+    | tasks. An earlier installer already wrote version 1 without a calendar.
+    | Never infer UTC from that marker alone or from a display preference.
     |
     */
 
-    'timezone' => 'Asia/Shanghai',
+    'timezone' => env('PANEL_INSTALL_VERSION') === '1' && env('PANEL_OPERATIONAL_TIMEZONE') === 'UTC'
+        ? 'UTC' : 'Asia/Shanghai',
 
     /*
     |--------------------------------------------------------------------------
@@ -80,7 +81,7 @@ return [
     |
     */
 
-    'locale' => 'zh-CN',
+    'locale' => 'en-US',
 
     /*
     |--------------------------------------------------------------------------
@@ -93,7 +94,7 @@ return [
     |
     */
 
-    'fallback_locale' => 'zh-CN',
+    'fallback_locale' => 'en-US',
 
     /*
     |--------------------------------------------------------------------------

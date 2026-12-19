@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\User;
 
+use App\Exceptions\PanelError;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\OrderSave;
 use App\Models\Order;
@@ -63,7 +64,7 @@ class OrderController extends Controller
         $order['plan'] = Plan::find($order->plan_id);
         $order['try_out_plan_id'] = (int)config('v2board.try_out_plan_id');
         if (!$order['plan']) {
-            abort(500, __('Subscription plan does not exist'));
+            throw new PanelError('plan_missing');
         }
         if ($order->surplus_order_ids) {
             $order['surplus_orders'] = Order::whereIn('id', $order->surplus_order_ids)->get();
@@ -77,7 +78,7 @@ class OrderController extends Controller
     {
         $userService = new UserService();
         if ($userService->isNotCompleteOrderByUserId($request->user['id'])) {
-            abort(500, __('You have an unpaid or pending order, please try again later or cancel it'));
+            throw new PanelError('order_pending');
         }
         if ($request->input('plan_id') == 0) {
             $amount = $request->input('deposit_amount');
@@ -102,7 +103,7 @@ class OrderController extends Controller
 
             if (!$order->save()) {
                 DB::rollback();
-                abort(500, __('Failed to create order'));
+                throw new PanelError('create_order_failed');
             }
     
             DB::commit();
@@ -117,16 +118,16 @@ class OrderController extends Controller
         $user = User::find($request->user['id']);
 
         if (!$plan) {
-            abort(500, __('Subscription plan does not exist'));
+            throw new PanelError('plan_missing');
         }
 
         if ($user->plan_id !== $plan->id && !$planService->haveCapacity() && $request->input('period') !== 'reset_price') {
-            abort(500, __('Current product is sold out'));
+            throw new PanelError('sold_out');
         }
 
         $price = $plan[$request->input('period')];
         if ($price === null || $price < 0) {
-            abort(500, __('This payment period cannot be purchased, please choose another period'));
+            throw new PanelError('period_unavailable');
         }
 
         if ($request->input('period') === 'reset_price') {
@@ -137,17 +138,17 @@ class OrderController extends Controller
 
         if ((!$plan->show && !$plan->renew) || (!$plan->show && $user->plan_id !== $plan->id)) {
             if ($request->input('period') !== 'reset_price') {
-                abort(500, __('This subscription has been sold out, please choose another subscription'));
+                throw new PanelError('plan_sold_out');
             }
         }
 
         if (!$plan->renew && $user->plan_id == $plan->id && $request->input('period') !== 'reset_price') {
-            abort(500, __('This subscription cannot be renewed, please change to another subscription'));
+            throw new PanelError('renewal_refused');
         }
 
 
         if (!$plan->show && $plan->renew && !$userService->isAvailable($user)) {
-            abort(500, __('This subscription has expired, please change to another subscription'));
+            throw new PanelError('plan_expired');
         }
 
         DB::beginTransaction();
@@ -163,7 +164,7 @@ class OrderController extends Controller
             $couponService = new CouponService($request->input('coupon_code'));
             if (!$couponService->use($order)) {
                 DB::rollBack();
-                abort(500, __('Coupon failed'));
+                throw new PanelError('coupon_failed');
             }
             $order->coupon_id = $couponService->getId();
         }
@@ -177,14 +178,14 @@ class OrderController extends Controller
             if ($remainingBalance > 0) {
                 if (!$userService->addBalance($order->user_id, - $order->total_amount)) {
                     DB::rollBack();
-                    abort(500, __('Insufficient balance'));
+                    throw new PanelError('balance_low');
                 }
                 $order->balance_amount = $order->total_amount;
                 $order->total_amount = 0;
             } else {
                 if (!$userService->addBalance($order->user_id, - $user->balance)) {
                     DB::rollBack();
-                    abort(500, __('Insufficient balance'));
+                    throw new PanelError('balance_low');
                 }
                 $order->balance_amount = $user->balance;
                 $order->total_amount -= $user->balance;
@@ -195,7 +196,7 @@ class OrderController extends Controller
 
         if (!$order->save()) {
             DB::rollback();
-            abort(500, __('Failed to create order'));
+            throw new PanelError('create_order_failed');
         }
 
         DB::commit();
@@ -219,14 +220,14 @@ class OrderController extends Controller
         // free process
         if ($order->total_amount <= 0) {
             $orderService = new OrderService($order);
-            if (!$orderService->paid($order->trade_no)) abort(500, '');
+            if (!$orderService->paid($order->trade_no)) throw new PanelError('payment_unknown');
             return response([
                 'type' => -1,
                 'data' => true
             ]);
         }
         $payment = Payment::find($method);
-        if (!$payment || $payment->enable !== 1) abort(500, __('Payment method is not available'));
+        if (!$payment || $payment->enable !== 1) throw new PanelError('payment_unavailable');
         $paymentService = new PaymentService($payment->payment, $payment->id);
         $order->handling_amount = NULL;
         if ($payment->handling_fee_fixed || $payment->handling_fee_percent) {

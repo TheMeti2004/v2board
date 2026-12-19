@@ -1,5 +1,5 @@
 export function hasSession() {
-  return !!localStorage.getItem('authorization')
+  try { return !!localStorage.getItem('authorization') } catch { return false }
 }
 
 export function destination(value?: string | null) {

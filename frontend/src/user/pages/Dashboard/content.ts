@@ -9,6 +9,11 @@ export const actions = {
     warning: 'This will reset your usage and shorten your subscription by the time left in this cycle. For calendar resets, a full 30 days or 365 days will be deducted.',
     success: 'The next data cycle has started.',
   },
+  'ru-RU': {
+    reset: 'Купить сброс трафика', period: 'Начать новый период досрочно', question: 'Начать следующий период досрочно?',
+    warning: 'Расход трафика обнулится, а срок подписки сократится на остаток текущего периода. При сбросе по календарю спишется 30 или 365 дней целиком.',
+    success: 'Начался новый период.',
+  },
   'fa-IR': {
     reset: 'خرید بستهٔ بازنشانی ترافیک', period: 'شروع زودتر دورهٔ بعدی', question: 'دورهٔ بعدی ترافیک زودتر شروع شود؟',
     warning: 'مصرف ترافیک صفر می‌شود و زمان باقی‌ماندهٔ این دوره از اشتراک شما کم می‌شود. در بازنشانی تقویمی، ۳۰ روز یا ۳۶۵ روز کامل کسر می‌شود.',

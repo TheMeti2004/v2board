@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { showModal } from '../../../shared/dialog'
+import { dialogTrigger, showModal } from '../../../shared/dialog'
 import { EmptyState } from '../../../shared/EmptyState'
 import { post } from '../../api'
 import { rtl, t } from '../../i18n'
@@ -145,7 +145,7 @@ export function Tickets() {
         <h3 className="block-title" id="ticket-history">{t('工单历史')}</h3>
         <div className="block-options">
           <button type="button" className="btn btn-primary btn-sm btn-rounded px-3" aria-haspopup="dialog"
-            disabled={!data || busy || review?.unknown} ref={create} onClick={() => setAction('new')} data-testid="ticket-new">
+            disabled={!data || busy || review?.unknown} ref={create} onClick={dialogTrigger(() => setAction('new'))} data-testid="ticket-new">
             {t('新的工单')}
           </button>
         </div>
@@ -190,7 +190,7 @@ export function Tickets() {
                       </a>
                       <span className="ant-divider ant-divider-vertical" aria-hidden="true" />
                       <button type="button" className="btn-link p-0 border-0 bg-transparent" aria-haspopup="dialog"
-                        disabled={row.closed || busy || review?.unknown} onClick={() => setAction(row)} data-testid="ticket-close">
+                        disabled={row.closed || busy || review?.unknown} onClick={dialogTrigger(() => setAction(row))} data-testid="ticket-close">
                         {t('关闭')}<span className="sr-only"> <bdi dir="ltr">#{row.id}</bdi></span>
                       </button>
                     </td>

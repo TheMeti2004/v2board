@@ -124,12 +124,16 @@
         }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    function start() {
         const app = document.getElementById('root');
         const observer = new MutationObserver(changes => {
             if (changes.some(change => change.type === 'childList' || change.target.id === 'page-container')) enhance();
         });
         observer.observe(app, { subtree: true, childList: true, attributeFilter: ['class'] });
         enhance();
-    }, { once: true });
+    }
+
+    // Account sync can load the original entry after DOMContentLoaded.
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+    else start();
 })();

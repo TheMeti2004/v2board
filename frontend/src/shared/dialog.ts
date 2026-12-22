@@ -1,3 +1,12 @@
+// WebKit does not always focus a clicked button. Give the native dialog
+// the same return target for pointer and keyboard activation.
+export function dialogTrigger(open: () => void) {
+  return (event: { currentTarget: HTMLButtonElement }) => {
+    event.currentTarget.focus({ preventScroll: true })
+    open()
+  }
+}
+
 // The native dialog makes the page inert. Keep Tab inside its visible controls
 // at both ends, including when a child dialog is open in a drawer.
 function wrapTab(event: KeyboardEvent) {

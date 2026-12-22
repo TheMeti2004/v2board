@@ -10,6 +10,9 @@ export function darkMode(dark: boolean) {
     // Keep the theme artwork unchanged. Analyzing it would trigger
     // DarkReader's blob image probe under the panel CSP.
     ignoreImageAnalysis: ['.theme-settings [data-theme="default"]'],
+    // This sheet only positions and sizes content. Its container rules need
+    // no color conversion and trigger deprecated CSSOM reads in Firefox.
+    ignoreCSSUrl: ['/assets/admin/dashboard-stats.css'],
   })
   else disable()
 }

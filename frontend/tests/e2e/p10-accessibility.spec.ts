@@ -186,6 +186,7 @@ for (const [locale, width] of [['fa-IR', 320], ['en-US', 1440], ['zh-CN', 768]] 
     await expect(dark).toHaveAccessibleName(/\S/)
     await dark.press('Space')
     await expect(dark).toHaveAttribute('aria-pressed', 'true')
+    await page.evaluate(() => document.fonts.ready)
     await page.reload()
     await expect(page.locator('html')).toHaveAttribute('data-darkreader-mode', 'dynamic')
     await expect(dark).toHaveAttribute('aria-pressed', 'true')

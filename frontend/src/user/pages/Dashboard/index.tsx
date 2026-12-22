@@ -226,7 +226,7 @@ export function Dashboard() {
         <div className="block-header block-header-default"><h3 className="block-title">{t('捷径')}</h3></div>
         <div className="block-content p-0"><div className="justify-content-md-between align-items-md-center">
           <div className="mb-3">
-            <a className="v2board-shortcuts-item" href="#/knowledge">
+            <a className="v2board-shortcuts-item" href="#/knowledge" tabIndex={0}>
               <div>{t('查看教程')}</div>
               <div className="description">{t('学习如何使用')} {window.settings.title}</div>
               <i className="nav-main-link-icon si si-book-open" aria-hidden="true" />
@@ -237,12 +237,12 @@ export function Dashboard() {
               <div className="description">{t('快速将节点导入对应客户端进行使用')}</div>
               <i className="nav-main-link-icon si si-feed" aria-hidden="true" />
             </button>
-            <a ref={alternative} className="v2board-shortcuts-item" href={planRoute} data-testid="dashboard-plan">
+            <a ref={alternative} className="v2board-shortcuts-item" href={planRoute} tabIndex={0} data-testid="dashboard-plan">
               <div>{planLabel}</div>
               <div className="description">{t(renew ? '对您当前的订阅进行续费' : '对您当前的订阅进行购买')}</div>
               <i className={'nav-main-link-icon si si-' + (renew ? 'clock' : 'bag')} aria-hidden="true" />
             </a>
-            <a className="v2board-shortcuts-item" href="#/ticket">
+            <a className="v2board-shortcuts-item" href="#/ticket" tabIndex={0}>
               <div>{t('遇到问题')}</div>
               <div className="description">{t('遇到问题可以通过工单与我们沟通')}</div>
               <i className="nav-main-link-icon si si-support" aria-hidden="true" />

@@ -1,3 +1,16 @@
+/* Use the space above and below long titles without moving the header tools. */
+@media (max-width: 575px) {
+    #page-container #page-header .v2board-container-title {
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.15;
+    }
+}
+@media (max-width: 359px) {
+    #page-container #page-header .v2board-container-title { font-size: .875rem; }
+}
+
 /* Keyboard-only cues shared by the default panel shells. */
 .skip-main {
     position: fixed;
@@ -11,6 +24,7 @@
 }
 .skip-main:not(:focus) { transform: translateY(-200%); }
 #page-container :is(#page-header, #sidebar) :is(a, button, .dropdown-item):focus-visible,
+#main-container :is(button.ant-switch, .ant-input-search-button):focus-visible,
 #page-container .v2board-shortcuts-item:focus-visible,
 .subscription-menu [role=button]:focus-visible,
 .user-legacy .ant-dropdown-menu [role=menuitem]:focus-visible,
@@ -24,6 +38,7 @@
 }
 /* Use the readable foreground when DarkReader recolors the inner edge. */
 html[data-darkreader-mode] #page-container :is(#page-header, #sidebar) :is(a, button, .dropdown-item):focus-visible,
+html[data-darkreader-mode] #main-container :is(button.ant-switch, .ant-input-search-button):focus-visible,
 html[data-darkreader-mode] #page-container :is(.skip-main, .v2board-shortcuts-item):focus-visible,
 html[data-darkreader-mode] :is(.thread-back, .ticket-subject, .thread-subject):focus-visible,
 html[data-darkreader-mode] :is(.ant-modal, .ant-drawer, dialog) :is(button, a, [role=button]):focus-visible {
@@ -31,6 +46,13 @@ html[data-darkreader-mode] :is(.ant-modal, .ant-drawer, dialog) :is(button, a, [
 }
 .user-ticket-thread .thread-subject:focus-visible { box-shadow: none !important; }
 /* Keep the existing action colors but give small text enough contrast. */
+html:not([data-darkreader-mode]) #main-container :is(.v2board-knowledge-search-bar, .v2board-table-action, .nodes) input.ant-input::placeholder {
+    color: #53637a;
+    opacity: 1;
+}
+html:not([data-darkreader-mode]) #main-container button.ant-switch-small[role=switch][aria-checked=false]:enabled {
+    background-color: #737b86;
+}
 html:not([data-darkreader-mode]) .ant-modal button.ant-btn-danger:enabled {
     background: #b82730;
     border-color: #b82730;

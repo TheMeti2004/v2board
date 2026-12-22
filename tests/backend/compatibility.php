@@ -238,7 +238,8 @@ config(['v2board.panel_preferences.user' => ['enabled' => ['en-US', 'zh-CN'], 'd
 app()->setLocale('en-US');
 $systemZone = date_default_timezone_get();
 Event::listen(MessageSending::class, function ($event) use (&$seen) {
-    $seen[] = [app()->getLocale(), $event->message->getSubject(), $event->message->getHtmlBody()];
+    $seen[] = [app()->getLocale(), $event->message->getSubject(), $event->message->getHtmlBody(),
+        array_map(fn ($to) => $to->getAddress(), $event->message->getTo())];
     if (count($seen) === 1) throw new RuntimeException('fixture-only-private');
 });
 Queue::after(function ($event) use (&$after, $queue) {
@@ -248,6 +249,8 @@ verifyUpgrade(Artisan::call('queue:work', ['connection' => 'redis', '--queue' =>
     '--stop-when-empty' => true, '--max-jobs' => 4, '--sleep' => 1]) === 0, 'notification worker');
 verifyUpgrade(Queue::size($queue) === 0 && array_column($seen, 0) === ['fa-IR', 'ru-RU', 'fa-IR', 'zh-CN']
     && $after === array_fill(0, 4, ['en-US', $systemZone]), 'locale and timezone isolation after failure and success');
+verifyUpgrade(array_column($seen, 3) === [['first@example.test'], ['second@example.test'],
+    ['first@example.test'], ['to1@example.test']], 'exact recipients across failure, replay and legacy jobs');
 verifyUpgrade($seen[0] === $seen[2] && $seen[0][1] === $one['subject'] && $seen[1][1] === $two['subject']
     && str_contains($seen[0][2], '2026-12-19 12:30:00 AM Asia/Tehran (+03:30)')
     && str_contains($seen[1][2], '18-12-2026 22:00:00 Europe/Berlin (+01:00)')

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { adminGet, tr } from '../../api'
+import { dialogTrigger } from '../../../shared/dialog'
 import { AdminModal } from '../../components/GroupDialog'
 import { previewLabels } from '../../locales/preview'
 import { ticketListHref } from '../Tickets/filters'
@@ -58,14 +59,14 @@ function Conversation({ id }: { id: number }) {
 
     function icon(testId: string, label: string, symbol: string, click: () => void, disabled = false) {
         return <button type="button" className="btn border-0 p-0" data-testid={testId}
-            title={label} aria-label={label} disabled={disabled} onClick={click}>
+            title={label} aria-label={label} disabled={disabled} onClick={dialogTrigger(click)}>
             <i aria-hidden="true" className={'si si-' + symbol} />
         </button>
     }
 
     return <main className="ticket-thread d-flex flex-column bg-white" data-testid="ticket-thread">
         <header className="block-content-full bg-gray-lighter p-3 d-flex align-items-center">
-            <a className="ticket-subject text-black text-truncate" href={ticketListHref()}
+            <a className="ticket-subject text-black text-truncate" href={ticketListHref()} tabIndex={0}
                 title={t('返回工单列表')} data-testid="ticket-back">
                 <i className="fa fa-arrow-left ticket-arrow" aria-hidden="true" />
                 <span className="sr-only">{t('返回工单列表')} · </span><bdi className="text-truncate">{ticket.subject}</bdi>

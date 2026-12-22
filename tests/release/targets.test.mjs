@@ -7,7 +7,7 @@ import { candidate, profiles, mergedP11, p12Targets } from './targets.mjs'
 const old = profiles['p8-root']
 const override = profiles['p8-php85']
 const record = { revision:'a'.repeat(40), full:'b'.repeat(64), assets:'c'.repeat(64),
-  pin:'d'.repeat(64), lock:'1596083b0eb7d6b78d5f489d0f4e31eda10dd08266ea57ac756ffe745019477e' }
+  pin:'d'.repeat(64), lock:'1387df33deb72bf556fe76af6a3b5a0cd8a8a14defa52fe0213ad808df533c85' }
 
 test('a single P8 revision has two independent PHP images, locks and profiles', () => {
   assert.equal(old.revision,override.revision)
@@ -42,13 +42,15 @@ test('the trusted launcher selects the candidate profile, never a package hint',
   assert.equal(next.lockPath,'composer.lock')
 })
 
-const p11 = { revision:mergedP11, pin:'1'.repeat(64), full:'2'.repeat(64), assets:'3'.repeat(64), lock:record.lock }
+const p11 = { revision:mergedP11, pin:'1'.repeat(64), full:'2'.repeat(64), assets:'3'.repeat(64),
+  lock:'1596083b0eb7d6b78d5f489d0f4e31eda10dd08266ea57ac756ffe745019477e' }
 
 test('P12 accepts the merged P11 release with independent pins on the same PHP stack', () => {
   const {fallback,target} = p12Targets(p11,record)
   assert.equal(fallback.revision,'e58b6dc32a17ff32266ec92d43b447abd781e69e')
   assert.equal(target.revision,record.revision)
-  assert.equal(fallback.lock,target.lock)
+  assert.notEqual(fallback.lock,target.lock)
+  assert.throws(()=>p12Targets({...p11,lock:target.lock},record),/Wrong P11 lock/)
   assert.equal(fallback.image,target.image)
   assert.equal(fallback.profile,'root')
   assert.notEqual(fallback.pin,target.pin)

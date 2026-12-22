@@ -2,6 +2,11 @@
 
 ## P12 release candidate
 
+- Updated the locked `league/commonmark` dependency from 2.10.13 to 2.11.1
+  for [GHSA-3jp3-hwvj-8g9p](https://github.com/thephpleague/commonmark/security/advisories/GHSA-3jp3-hwvj-8g9p).
+  Install dependencies from the new root lock. The preserved P11 package
+  uses the earlier version and is for isolated rollback testing only.
+
 - The original admin and customer entries remain the defaults. Verify
   each rebuilt panel independently and return to the original entry when
   needed. Custom customer themes keep their own template.

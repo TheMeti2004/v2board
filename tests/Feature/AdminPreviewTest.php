@@ -93,12 +93,19 @@ class AdminPreviewTest extends TestCase
             foreach (array_merge(glob("$base/*/*"), ["$base/manifest.json"]) as $file) {
                 $files[substr($file, strlen($root) + 1)] = hash_file('sha256', $file);
             }
-            $json = json_encode(['format' => 1, 'files' => $files]);
+            $json = json_encode(['format' => 1, 'files' => $files, 'source' => [
+                'public/assets/admin/umi.js' => hash('sha256', 'original'),
+                'public/theme/default/assets/umi.js' => 'invalid',
+            ]]);
             file_put_contents("$root/release.json", $json);
             $this->app->setBasePath($root);
             config(['frontend.admin' => 'new', 'frontend.user' => 'legacy']);
             $this->assertNull(FrontendPreview::assets('admin'));
+            $this->assertSame([], FrontendPreview::legacyIntegrity($root, 'admin'));
             file_put_contents("$root/bootstrap/cache/frontend.sha256", hash('sha256', $json));
+            $this->assertSame(['/assets/admin/umi.js' => 'sha256-' . base64_encode(hash('sha256', 'original', true))],
+                FrontendPreview::legacyIntegrity($root, 'admin'));
+            $this->assertSame([], FrontendPreview::legacyIntegrity($root, 'user'));
             $this->assertNotNull(FrontendPreview::assets('admin'));
             $this->assertNull(FrontendPreview::assets('user'));
             config(['frontend.user' => 'new']);
@@ -109,6 +116,16 @@ class AdminPreviewTest extends TestCase
             file_put_contents("$base/admin/main.js", 'wrong');
             $this->assertNull(FrontendPreview::assets('admin'));
             $this->assertNotNull(FrontendPreview::assets('user'));
+            $this->app->instance('env', 'testing');
+            config(['frontend.admin' => 'preview']);
+            request()->query->set('ui', 'preview');
+            $this->assertNull(FrontendPreview::assets('admin'));
+            file_put_contents("$base/admin/main.js", 'admin');
+            $this->assertNotNull(FrontendPreview::assets('admin'));
+            file_put_contents("$base/assets/admin.css", 'wrong');
+            $this->assertNull(FrontendPreview::assets('admin'));
+            $this->assertNotNull(FrontendPreview::assets('user'));
+            file_put_contents("$base/assets/admin.css", 'admin');
             file_put_contents("$base/shared/common.js", 'wrong');
             $this->assertNull(FrontendPreview::assets('user'));
             file_put_contents("$base/shared/common.js", 'common');

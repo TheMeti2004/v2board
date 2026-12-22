@@ -15,21 +15,50 @@ class FrontendPreview
         if (!in_array($panel, ['admin', 'user'], true) || request()->query('ui') === 'legacy') {
             return null;
         }
-        if (self::requested($panel)) return self::manifest(public_path('build/v2board'), $panel);
+        if (self::requested($panel)) {
+            // A packaged preview has the same integrity requirements as the new entry.
+            if (is_file(base_path('release.json')) || is_file(base_path('bootstrap/cache/frontend.sha256'))) {
+                return self::released(base_path(), $panel);
+            }
+            return self::manifest(public_path('build/v2board'), $panel);
+        }
         if (config('frontend.' . $panel) !== 'new') return null;
         return self::released(base_path(), $panel);
     }
 
     // The deploy command writes this digest only after verifying the complete release.
     // Check the requested entry graph again so damage to one panel stays isolated.
-    public static function released(string $root, string $panel): ?array
+    private static function inventory(string $root): ?array
     {
         $pin = trim((string) @file_get_contents($root . '/bootstrap/cache/frontend.sha256'));
         $json = @file_get_contents($root . '/release.json');
         if (!$json || !hash_equals(hash('sha256', $json), $pin)) return null;
         $release = json_decode($json, true);
-        $files = $release['files'] ?? null;
-        if (($release['format'] ?? null) !== 1 || !is_array($files)) return null;
+        return ($release['format'] ?? null) === 1 ? $release : null;
+    }
+
+    // Let the browser verify the original bundles without rehashing several MB
+    // on every HTML request. Unpackaged checkouts have no trusted hashes.
+    public static function legacyIntegrity(string $root, string $panel): array
+    {
+        if (!in_array($panel, ['user', 'admin'], true)) return [];
+        $source = self::inventory($root)['source'] ?? null;
+        if (!is_array($source)) return [];
+        $base = $panel === 'admin' ? '/assets/admin/' : '/theme/default/assets/';
+        $integrity = [];
+        foreach (['vendors.async.js', 'components.async.js', 'umi.js'] as $name) {
+            $digest = $source['public' . $base . $name] ?? null;
+            if (is_string($digest) && preg_match('/^[a-f0-9]{64}$/D', $digest)) {
+                $integrity[$base . $name] = 'sha256-' . base64_encode(hex2bin($digest));
+            }
+        }
+        return $integrity;
+    }
+
+    public static function released(string $root, string $panel): ?array
+    {
+        $files = self::inventory($root)['files'] ?? null;
+        if (!is_array($files)) return null;
         $base = $root . '/public/build/v2board';
         return self::manifest($base, $panel, $files);
     }
@@ -44,7 +73,7 @@ class FrontendPreview
         }
         $manifest = json_decode($raw, true);
         $valid = static function (string $file) use ($base, $hashes): bool {
-            return is_file("$base/$file") && ($hashes === null ||
+            return is_file("$base/$file") && is_readable("$base/$file") && @filesize("$base/$file") > 0 && ($hashes === null ||
                 ($hashes["public/build/v2board/$file"] ?? null) === @hash_file('sha256', "$base/$file"));
         };
         $key = "src/$panel/main.tsx";

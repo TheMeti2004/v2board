@@ -2,17 +2,19 @@
 <html>
 
 <head>
-    <link rel="stylesheet" href="/theme/{{$theme}}/assets/components.chunk.css?v={{$version}}">
-    <link rel="stylesheet" href="/theme/{{$theme}}/assets/umi.css?v={{$version}}">
-    <link rel="stylesheet" href="/assets/tables.css?v={{filemtime(public_path('assets/tables.css'))}}">
-    <link rel="stylesheet" href="/theme/default/assets/customer.css?v={{filemtime(public_path('theme/default/assets/customer.css'))}}">
-    <link rel="stylesheet" href="/assets/accessibility.css?v={{filemtime(public_path('assets/accessibility.css'))}}">
+    <meta charset="utf-8">
+    @include('partials.panel-recovery')
+    <link data-panel-required rel="stylesheet" href="/theme/{{$theme}}/assets/components.chunk.css?v={{$version}}">
+    <link data-panel-required rel="stylesheet" href="/theme/{{$theme}}/assets/umi.css?v={{$version}}">
+    <link data-panel-required rel="stylesheet" href="/assets/tables.css?v={{(@filemtime(public_path('assets/tables.css')) ?: $version)}}">
+    <link data-panel-required rel="stylesheet" href="/theme/default/assets/customer.css?v={{(@filemtime(public_path('theme/default/assets/customer.css')) ?: $version)}}">
+    <link data-panel-required rel="stylesheet" href="/assets/accessibility.css?v={{(@filemtime(public_path('assets/accessibility.css')) ?: $version)}}">
     @if (file_exists(public_path("/theme/{$theme}/assets/custom.css")))
         <link rel="stylesheet" href="/theme/{{$theme}}/assets/custom.css?v={{$version}}">
     @endif
-    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     @php
+        $legacyIntegrity = \App\Support\FrontendPreview::legacyIntegrity(base_path(), 'user');
         $colors = [
             'darkblue' => '#3b5998',
             'black' => '#343a40',
@@ -51,10 +53,10 @@
     @include('partials.panel-preferences')
     @if (!$preview && !$accountSync)
         @foreach ($languages as $language)
-            <script src="/theme/{{$theme}}/assets/i18n/{{$language}}.js?v={{filemtime(public_path("theme/{$theme}/assets/i18n/{$language}.js"))}}"></script>
+            <script src="/theme/{{$theme}}/assets/i18n/{{$language}}.js?v={{(@filemtime(public_path("theme/{$theme}/assets/i18n/{$language}.js")) ?: $version)}}" data-panel-required></script>
         @endforeach
-        <script src="/theme/default/assets/legacy-customer.js?v={{filemtime(public_path('theme/default/assets/legacy-customer.js'))}}"></script>
-        <script src="/assets/legacy-language.js?v={{filemtime(public_path('assets/legacy-language.js'))}}"></script>
+        <script src="/theme/default/assets/legacy-customer.js?v={{(@filemtime(public_path('theme/default/assets/legacy-customer.js')) ?: $version)}}" data-panel-required></script>
+        <script src="/assets/legacy-language.js?v={{(@filemtime(public_path('assets/legacy-language.js')) ?: $version)}}" data-panel-required></script>
     @endif
 </head>
 
@@ -65,12 +67,13 @@
 @if ($preview || $accountSync)
     @include('partials.user-preview')
 @else
-<script src="/assets/legacy-tables.js?v={{filemtime(public_path('assets/legacy-tables.js'))}}"></script>
-<script src="/assets/legacy-accessibility.js?v={{filemtime(public_path('assets/legacy-accessibility.js'))}}"></script>
-<script src="/theme/{{$theme}}/assets/vendors.async.js?v={{$version}}"></script>
-<script src="/theme/{{$theme}}/assets/components.async.js?v={{$version}}"></script>
-<script src="/theme/{{$theme}}/assets/umi.js?v={{$version}}"></script>
-<script src="/theme/default/assets/legacy-commerce.js?v={{filemtime(public_path('theme/default/assets/legacy-commerce.js'))}}"></script>
+<script src="/assets/legacy-tables.js?v={{(@filemtime(public_path('assets/legacy-tables.js')) ?: $version)}}" data-panel-required></script>
+<script src="/assets/legacy-accessibility.js?v={{(@filemtime(public_path('assets/legacy-accessibility.js')) ?: $version)}}" data-panel-required></script>
+@foreach (['vendors.async.js', 'components.async.js', 'umi.js'] as $name)
+    @php($path = "/theme/{$theme}/assets/{$name}")
+    <script src="{{ $path }}?v={{ $version }}" @isset($legacyIntegrity[$path]) integrity="{{ $legacyIntegrity[$path] }}" @endisset data-panel-required></script>
+@endforeach
+<script src="/theme/default/assets/legacy-commerce.js?v={{(@filemtime(public_path('theme/default/assets/legacy-commerce.js')) ?: $version)}}" data-panel-required></script>
 @if (file_exists(public_path("/theme/{$theme}/assets/custom.js")))
     <script src="/theme/{{$theme}}/assets/custom.js?v={{$version}}"></script>
 @endif

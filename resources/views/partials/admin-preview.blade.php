@@ -9,8 +9,7 @@
     function fallback() {
         if (leaving) return;
         leaving = true;
-        // The account-aware Legacy loader is already the fallback. Avoid a reload loop.
-        if (!assets) return window.panelAccount?.loadFailed();
+        if (!preview) return window.panelLoadFailed();
         const url = new URL(location.href);
         url.searchParams.set('ui', 'legacy');
         location.replace(url.href);
@@ -33,10 +32,13 @@
         }
     }, true);
 
+    const integrity = @json($legacyIntegrity);
     function load(tag, property, url) {
         return new Promise(function (resolve, reject) {
             const node = document.createElement(tag);
             if (tag === 'link') node.rel = 'stylesheet';
+            const digest = integrity[url.split('?')[0]];
+            if (digest) node.integrity = digest;
             node.onload = resolve;
             node.onerror = reject;
             node[property] = url;
@@ -55,6 +57,6 @@
     const styles = assets.css.map(function (url) { return load('link', 'href', url); });
     Promise.all([ready.then(() => import(assets.entry)), ...styles]).then(function ([app]) {
         if (!leaving && inPreview()) app.mount();
-    }).catch(fallback);
+    }, fallback).catch(window.panelLoadFailed);
 })();
 </script>

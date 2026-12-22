@@ -221,6 +221,42 @@ class ConfigSaveTest extends TestCase
         }
     }
 
+    public function test_theme_rebuild_preserves_deployed_panel_modes_and_restores_worker_overrides(): void
+    {
+        mkdir(config_path('theme'));
+        $cache = app()->getCachedConfigPath();
+        $policy = ['admin' => 'new', 'user' => 'preview', 'install_version' => '1',
+            'preferences' => ['language' => true, 'display' => false, 'account' => true]];
+        file_put_contents($cache, '<?php return ' . var_export(['frontend' => $policy], true) . ';');
+        $keys = array_flip(['ADMIN_UI', 'USER_UI', 'PANEL_LANGUAGE_ENABLED', 'PANEL_DISPLAY_TIME_ENABLED',
+            'PANEL_ACCOUNT_PREFERENCES_ENABLED', 'APP_CONFIG_CACHE']);
+        $before = array_intersect_key($_SERVER, $keys);
+        $file = config_path('theme/sample.php');
+        $attempt = 0;
+        Artisan::shouldReceive('call')->twice()->with('config:cache')->andReturnUsing(function () use ($policy, $file, &$attempt) {
+            $this->assertSame('new', $_SERVER['ADMIN_UI']);
+            $this->assertSame('preview', $_SERVER['USER_UI']);
+            $this->assertSame('true', $_SERVER['PANEL_LANGUAGE_ENABLED']);
+            $this->assertSame('false', $_SERVER['PANEL_DISPLAY_TIME_ENABLED']);
+            $this->assertSame('true', $_SERVER['PANEL_ACCOUNT_PREFERENCES_ENABLED']);
+            if (++$attempt === 2) $policy['user'] = 'legacy';
+            $data = ['theme' => ['sample' => require $file], 'frontend' => $policy];
+            file_put_contents(app()->getCachedConfigPath(), '<?php return ' . var_export($data, true) . ';');
+            return 0;
+        });
+        SettingsFile::update($file, fn () => ['accent' => 'blue']);
+        $this->assertEquals($before, array_intersect_key($_SERVER, $keys));
+        try {
+            SettingsFile::update($file, fn () => ['accent' => 'green']);
+            $this->fail('A changed UI must reject the staged cache.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Configuration verification failed.', $e->getMessage());
+        }
+        $this->assertEquals($before, array_intersect_key($_SERVER, $keys));
+        $this->assertSame($policy, (require $cache)['frontend']);
+        $this->assertSame(['accent' => 'blue'], require $file);
+    }
+
     public function test_failed_first_write_keeps_uncached_installation_uncached(): void
     {
         Artisan::shouldReceive('call')->once()->with('config:cache')->andReturn(1);

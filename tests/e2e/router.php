@@ -5,6 +5,17 @@ if ($_SERVER['HTTP_HOST'] !== '127.0.0.1:18080' || getenv('APP_ENV') !== 'testin
     exit;
 }
 $root = dirname(__DIR__, 2);
+if (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) === '/paytaro-qr/pay.php') {
+    // The test PHP server must never resolve the provider's public API.
+    if (getenv('P12_USER') !== '1') {
+        http_response_code(404);
+        exit;
+    }
+    define('PAYTARO_QR_API', 'http://test-gateway/__e2e/paytaro');
+    $_SERVER['SCRIPT_NAME'] = '/paytaro-qr/pay.php';
+    require $root . '/public/paytaro-qr/pay.php';
+    return true;
+}
 // Opt in per browser context. PHP rebuilds $_SERVER for each request.
 if (($_SERVER['HTTP_X_E2E_PANEL_LANGUAGE'] ?? '') === 'enabled') {
     $_SERVER['PANEL_LANGUAGE_ENABLED'] = 'true';

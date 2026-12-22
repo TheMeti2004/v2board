@@ -25,7 +25,8 @@ function assertTestStack(): void
     $verification = isVerificationStack();
     $port = '18080';
     if (getenv('TRIAL_P11') === '1' && isReleaseFixture()) {
-        $port = getenv('TRIAL_FRESH') === '1' ? '18081' : '18082';
+        $utcUpgrade = getenv('TRIAL_P12') === '1' && getenv('TRIAL_ZONE') === 'UTC';
+        $port = (getenv('TRIAL_FRESH') === '1' || $utcUpgrade) ? '18081' : '18082';
     }
     $expected = [
         'app.env' => 'testing',

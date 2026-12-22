@@ -263,10 +263,23 @@ test('P10.5 limited coupon can be removed without a second check', async ({ page
   expect(writes).toEqual(['check'])
 })
 
-for (const outcome of ['confirmed', 'refused', 'unknown']) {
-  test('P10.5 payment status after gateway response ' + outcome, async ({ page, request }) => {
+const unknownMessage = {
+  'en-US': 'Payment status unknown. Check the order before paying again.',
+  'fa-IR': 'نتیجهٔ پرداخت مشخص نیست. پیش از پرداخت مجدد وضعیت سفارش را بررسی کنید.',
+  'ru-RU': 'Статус платежа неизвестен. Перед повторной оплатой проверьте заказ.',
+  'zh-CN': '支付状态未知，请在再次付款前查询订单。',
+}
+for (const [outcome, locale] of [
+  ['confirmed', 'fa-IR'], ['refused', 'fa-IR'], ['unknown', 'fa-IR'],
+  ['unknown', 'en-US'], ['unknown', 'ru-RU'], ['unknown', 'zh-CN'],
+] as const) {
+  test('P10.5 payment status after gateway response ' + outcome + ' ' + locale, async ({ page, request }) => {
     await customer(request, page)
-    const writes = await setup(page)
+    if (outcome === 'unknown') {
+      await page.setExtraHTTPHeaders({ 'X-E2E-Panel-Language': 'enabled' })
+      await page.evaluate(code => localStorage.setItem('v2board.user.language.v1', code), locale)
+    }
+    const writes = await setup(page, locale)
     let status = 0
     await respond(page, 'user/order/getPaymentMethod', [
       { id: 1, name: 'Demo', payment: 'Example', handling_fee_percent: 2, handling_fee_fixed: 20 },
@@ -288,7 +301,9 @@ for (const outcome of ['confirmed', 'refused', 'unknown']) {
     await expect(page.locator('.v2board-order-info').last()).toContainText('€ 12.50 EUR')
     await pay.evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
     if (outcome === 'unknown') {
-      await expect(page.getByRole('alert')).toContainText('نتیجهٔ پرداخت مشخص نیست')
+      await expect(page.locator('html')).toHaveAttribute('lang', locale)
+      await expect(page.getByRole('alert')).toContainText(unknownMessage[locale])
+      await fits(page)
       await expect(pay).toBeDisabled()
       await expect(page.getByTestId('order-cancel')).toBeDisabled()
       await page.reload()

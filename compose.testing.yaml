@@ -61,6 +61,8 @@ x-test-app: &test-app
     LOG_CHANNEL: stderr
     E2E_PASSWORD: ${E2E_PASSWORD:?Missing test login}
     E2E_RUN: ${E2E_RUN:?Missing test run id}
+    P12_ADMIN: ${P12_ADMIN:-}
+    P12_USER: ${P12_USER:-}
   depends_on:
     test-deps:
       condition: service_completed_successfully

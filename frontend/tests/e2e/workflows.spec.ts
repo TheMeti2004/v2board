@@ -90,6 +90,37 @@ test('dashboard commission and both order-to-user filters survive language and n
   }
 })
 
+test('P12.4 returning to the legacy panel and cancelling a filtered ban leaves all users unchanged', async ({page, request}) => {
+  const token = await signIn(request, page)
+  const members = async () => (await search(request, token, 'example.test'))
+    .map(({id, banned}) => ({id, banned})).sort((a, b) => a.id - b.id)
+  const before = await members()
+  let attempts = 0
+  await page.route('**/api/**', route => {
+    if (route.request().method() === 'GET') return route.fallback()
+    attempts++
+    return route.abort()
+  })
+  await page.goto('/test-admin?ui=legacy#/user')
+  const table = page.locator('.ant-table-body tbody').first()
+  const referrer = table.locator('tr').filter({ hasText: 'sample1@example.test' }).first()
+  await expect(referrer).toBeVisible()
+  const position = await referrer.evaluate(el => (el as HTMLTableRowElement).sectionRowIndex)
+  const fixed = page.locator('.ant-table-fixed-right .ant-table-tbody tr').nth(position)
+  const source = await fixed.isVisible() ? fixed : referrer
+  await source.locator('.ant-dropdown-trigger').first().click()
+  await page.locator('.ant-dropdown:visible .anticon-usergroup-add').first().click()
+  await expect(table.locator('tr')).toHaveCount(1)
+  await expect(table).toContainText('sample2@example.test')
+  await page.locator('.v2board-table-action .anticon-select').first().hover()
+  await page.locator('.ant-dropdown:visible .anticon-stop').first().click()
+  const modal = page.locator('.ant-modal-confirm:visible').first()
+  await modal.locator('.ant-modal-confirm-btns button:not(.ant-btn-primary)').first().click()
+  await expect(modal).toBeHidden()
+  expect(await members()).toEqual(before)
+  expect(attempts).toBe(0)
+})
+
 test('bulk actions bind confirmed membership and filter across pages, no writes without scope', async ({page,request})=>{
   const token=await signIn(request,page)
   const tag='p3-batch.test'

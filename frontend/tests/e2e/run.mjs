@@ -65,6 +65,9 @@ async function browserTests() {
     compose('exec', '-T', service, 'php', 'docker/check-runtime.php', 'development')
   }
   compose('exec', '-T', 'test-web', 'php', 'tests/backend/check.php', 'negative')
+  if (env.P12_USER === '1') {
+    compose('exec', '-T', 'test-web', 'php', '-d', 'disable_functions=curl_init', 'tests/e2e/payments.php')
+  }
   const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test',
     ...process.argv.slice(2)], { cwd, env, stdio: 'inherit' })
   process.exitCode = result.status ?? 1

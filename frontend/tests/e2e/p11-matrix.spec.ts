@@ -95,6 +95,14 @@ if (process.env.P11_MATRIX === '1') {
               await expect(ready).toBeVisible()
               await expect(page).toHaveTitle(/\S/)
               await expect(page).toHaveURL(target)
+              if (panel === 'user' && process.env.P12_USER_ROUTES === '1') {
+                expect([...bundles]).toEqual([ui])
+                bundles.clear()
+                expect((await page.reload())?.status()).toBe(200)
+                await expect(ready).toBeVisible()
+                await expect(page).toHaveTitle(/\S/)
+                await expect(page).toHaveURL(target)
+              }
               if (path === 'ticket/1') await expect(page.locator('body')).toContainText('Sample question')
               // The legacy dashboard mounts its containers before the charts have
               // registered their resize listeners. Wait for the rendered page.
@@ -113,6 +121,16 @@ if (process.env.P11_MATRIX === '1') {
                 await page.evaluate(() => Promise.allSettled(document.getAnimations()
                   .filter(animation => animation instanceof CSSTransition).map(animation => animation.finished)).then(() => undefined))
                 const id = route + ' ' + width
+                const title = page.locator('#page-header .v2board-container-title:visible')
+                if (await title.count()) {
+                  const clipped = await title.evaluate(node => {
+                    const box = node.getBoundingClientRect()
+                    const header = node.closest('#page-header')!.getBoundingClientRect()
+                    return node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1 ||
+                      box.top < header.top - 1 || box.bottom > header.bottom + 1 ? node.textContent : null
+                  })
+                  expect.soft(clipped, id + ' clipped heading').toBeNull()
+                }
                 const metrics = await page.evaluate(() => ({
                   width: innerWidth, height: innerHeight, lang: document.documentElement.lang,
                   dir: document.documentElement.dir, url: location.href,

@@ -5,11 +5,27 @@ cd /site
 deploy() {
     php /tool/scripts/release.php activate "/site/releases/$1" "$2" "$(cat "/input/$1.pin")" "$(cat "/input/$1.profile")"
 }
+require_ready() {
+    # In P12 both sides must already understand 001. Never apply DDL during a switch.
+    state=$(cd "/site/releases/$1" && php artisan v2board:preferences-upgrade --no-ansi) || return 1
+    printf '%s\n' "$state" | grep -q '^001 ready\.'
+}
+wrong_calendar() {
+    case "$TRIAL_ZONE" in
+        UTC) export PANEL_OPERATIONAL_TIMEZONE=Asia/Shanghai ;;
+        Asia/Shanghai) export PANEL_OPERATIONAL_TIMEZONE=UTC ;;
+        *) exit 1 ;;
+    esac
+    export PANEL_INSTALL_VERSION=1
+}
 cache_ui() {
     # Keep a complete config available to requests draining on the old master.
     cache="$(readlink current)/bootstrap/cache"
     next="$cache/config.next.php"
-    if [ "$TRIAL_P11" = 1 ] && [ "$(readlink current)" = "/site/releases/$CANDIDATE" ]; then
+    if [ "$TRIAL_PANELS" = 1 ] && [ "$TRIAL_FRESH" = 1 ]; then
+        require_ready "$CANDIDATE"
+        export PANEL_LANGUAGE_ENABLED=true PANEL_DISPLAY_TIME_ENABLED=true PANEL_ACCOUNT_PREFERENCES_ENABLED=true
+    elif [ "$TRIAL_P11" = 1 ] && [ "$TRIAL_P12" = 0 ] && [ "$(readlink current)" = "/site/releases/$CANDIDATE" ]; then
         export PANEL_LANGUAGE_ENABLED=true PANEL_DISPLAY_TIME_ENABLED=true PANEL_ACCOUNT_PREFERENCES_ENABLED=true
     fi
     ADMIN_UI="$1" USER_UI="$2" APP_CONFIG_CACHE="$next" php current/artisan config:cache --quiet
@@ -18,7 +34,24 @@ cache_ui() {
 }
 case "$1" in
     activate)
+        if [ "$TRIAL_P12" = 1 ]; then require_ready "$2"; fi
         deploy "$2" "$2"
+        ;;
+    reject-rollback)
+        test "$TRIAL_P12" = 1
+        test "$(readlink current)" = "/site/releases/$CANDIDATE"
+        dir="/site/releases/$PREVIOUS"
+        require_ready "$PREVIOUS"
+        if php /tool/scripts/release.php activate "$dir" "$PREVIOUS" "$(cat "/input/$CANDIDATE.pin")" 2>/tmp/refusal; then exit 1; fi
+        grep -q 'Release digest mismatch' /tmp/refusal
+        if (wrong_calendar; deploy "$PREVIOUS" "$PREVIOUS") 2>/tmp/refusal; then exit 1; fi
+        grep -q 'Operational timezone mismatch' /tmp/refusal
+        file="$dir/routes/web.php"
+        mv "$file" "$file.original"
+        if deploy "$PREVIOUS" "$PREVIOUS" 2>/tmp/refusal; then exit 1; fi
+        grep -q 'Missing or changed file: routes/web.php' /tmp/refusal
+        mv "$file.original" "$file"
+        test "$(readlink current)" = "/site/releases/$CANDIDATE"
         ;;
     reject)
         test "$(readlink current)" = "/site/releases/$PREVIOUS"
@@ -51,6 +84,7 @@ case "$1" in
             }
             test "$(readlink current)" = "/site/releases/$PREVIOUS"
         }
+        if [ "$TRIAL_P12" = 1 ]; then (wrong_calendar; refuse 'Operational timezone mismatch'); fi
         for path in "$dir/public" "$dir/vendor" "$dir/config" shared/config; do
             mode=$(stat -c %a "$path")
             owner=$(stat -c %u:%g "$path")
@@ -91,12 +125,18 @@ case "$1" in
         ;;
     preferences)
         test "$TRIAL_P11" = 1
+        test "$TRIAL_P12" = 0
         test "$(readlink current)" = "/site/releases/$CANDIDATE"
         cd current
         if [ "$TRIAL_FRESH" = 1 ]; then expected=ready; else expected=pending; fi
-        php artisan v2board:preferences-upgrade | grep -q "001 $expected"
-        php artisan v2board:preferences-upgrade --apply | grep -q '001 ready'
-        php artisan v2board:preferences-upgrade --apply | grep -q '001 ready'
+        state=$(php artisan v2board:preferences-upgrade --no-ansi)
+        printf '%s\n' "$state" | grep -q "^001 $expected\."
+        if [ "$expected" = pending ]; then
+            for attempt in 1 2; do
+                state=$(php artisan v2board:preferences-upgrade --apply --no-ansi)
+                printf '%s\n' "$state" | grep -q '^001 ready\.'
+            done
+        fi
         ;;
     mode)
         cache_ui "$2" "$3"

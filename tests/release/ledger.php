@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 use Laravel\Horizon\Contracts\JobRepository;
 use Laravel\Horizon\Contracts\MasterSupervisorRepository;
+use Laravel\Horizon\Contracts\SupervisorRepository;
 use Symfony\Component\Process\Process;
 
 function ensureTrial($condition, string $label): void
@@ -78,6 +79,7 @@ try {
     }
     $env = str_starts_with($app->version(), '13.') ? 'staging' : 'local';
     $process = new Process([PHP_BINARY, 'artisan', 'horizon', '--environment=' . $env]);
+    $scheduler = null;
     $start = microtime(true);
     $process->start();
     try {
@@ -86,16 +88,63 @@ try {
             ensureTrial($process->isRunning(), 'Horizon stopped');
             ensureTrial(microtime(true) - $start < 30, 'order processing timeout');
         } while (Queue::size('order_handle') || ($mail && Queue::size('send_email')) || count($masters->all()) !== 1);
+        if (getenv('TRIAL_P12') === '1') {
+            // Workers register asynchronously. Require a live report for each queue.
+            $expected = [];
+            foreach (config("horizon.environments.$env.V2board.queue") as $queue) $expected["redis:$queue"] = 1;
+            // The package also provisions its default queue when defaults are merged.
+            if (config('horizon.defaults.supervisor-1.queue') === ['default']) $expected['redis:default'] = 1;
+            do {
+                $supervisors = app(SupervisorRepository::class)->all();
+                ensureTrial(count($masters->all()) === 1, 'duplicate masters');
+                $counts = [];
+                foreach ($supervisors as $supervisor) {
+                    foreach ($supervisor->processes as $name => $count) {
+                        $counts[$name] = ($counts[$name] ?? 0) + $count;
+                    }
+                }
+                if ($counts == $expected) break;
+                ensureTrial($process->isRunning() && microtime(true) - $start < 30, 'worker registration '.json_encode([$counts, $expected]));
+                usleep(100000);
+            } while (true);
+            $metrics['masters'] = count($masters->all());
+            $metrics['supervisors'] = count($supervisors);
+            $metrics['workers'] = $counts;
+            if (getenv('TRIAL_SWITCH') === '1') {
+                // Sample a single scheduler between minute boundaries. A real tick
+                // would run unrelated recurring jobs on the order fixtures.
+                while ((int) date('s') >= 55 || (int) date('s') < 2) usleep(100000);
+                $scheduler = new Process([PHP_BINARY, 'artisan', 'schedule:work']);
+                $scheduler->start();
+                usleep(500000);
+                ensureTrial($scheduler->isRunning() && $process->isRunning(), 'scheduler and Horizon');
+                $metrics['schedulers'] = 0;
+                foreach (glob('/proc/[0-9]*/cmdline') as $path) {
+                    $args = explode("\0", (string) @file_get_contents($path));
+                    if (in_array('schedule:work', $args, true)) $metrics['schedulers']++;
+                }
+                ensureTrial($metrics['schedulers'] === 1, 'scheduler count');
+                $scheduler->stop(1);
+                $events = app(Illuminate\Console\Scheduling\Schedule::class)->events();
+                ensureTrial(count($events) >= 10, 'scheduler definitions');
+                $metrics['schedule'] = hash('sha256', json_encode(array_map(static fn ($event) =>
+                    [$event->expression, $event->command, $event->timezone], $events), JSON_THROW_ON_ERROR));
+                $metrics['usage'] = hash('sha256', DB::table('v2_user')->orderBy('id')
+                    ->get(['id', 'u', 'd', 'transfer_enable', 'expired_at'])->toJson());
+            }
+        }
         $duration = (int) round((microtime(true) - $start) * 1000);
         $process->signal(SIGTERM);
         ensureTrial($process->setTimeout(75)->wait() === 0, 'Horizon shutdown');
     } finally {
+        if ($scheduler?->isRunning()) $scheduler->stop(1);
         if ($process->isRunning()) $process->stop(10);
     }
     ensureTrial(!$masters->all() && !DB::table('failed_jobs')->exists(), 'no worker or job failure');
     foreach (config("horizon.environments.$env.V2board.queue") as $queue) {
         ensureTrial(!Queue::size($queue), "queue $queue");
     }
+    $metrics['remaining'] = 0;
     if ($mail) {
         foreach ($pendingJobs as $name => [$id, $pushed]) {
             $record = app(JobRepository::class)->getJobs([$id])->sole();

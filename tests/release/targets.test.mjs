@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { candidate, profiles } from './targets.mjs'
+import { candidate, profiles, mergedP11, p12Targets } from './targets.mjs'
 
 const old = profiles['p8-root']
 const override = profiles['p8-php85']
@@ -40,4 +40,36 @@ test('the trusted launcher selects the candidate profile, never a package hint',
   assert.equal(next.profile,'root')
   assert.equal(next.image,'v2board-p9:php85')
   assert.equal(next.lockPath,'composer.lock')
+})
+
+const p11 = { revision:mergedP11, pin:'1'.repeat(64), full:'2'.repeat(64), assets:'3'.repeat(64), lock:record.lock }
+
+test('P12 accepts the merged P11 release with independent pins on the same PHP stack', () => {
+  const {fallback,target} = p12Targets(p11,record)
+  assert.equal(fallback.revision,'e58b6dc32a17ff32266ec92d43b447abd781e69e')
+  assert.equal(target.revision,record.revision)
+  assert.equal(fallback.lock,target.lock)
+  assert.equal(fallback.image,target.image)
+  assert.equal(fallback.profile,'root')
+  assert.notEqual(fallback.pin,target.pin)
+})
+
+test('P12 refuses the unmerged feature, P10 backport, P8, wrong lock or swapped inputs', () => {
+  for (const revision of ['c159a09e8b8dd1f61e837c5ebbbada98a5b89fce',
+    'f41ff8d809dc0c8d1a6ca26fedd443f62d22eccc',old.revision]) {
+    assert.throws(()=>p12Targets({...p11,revision},record))
+  }
+  assert.throws(()=>p12Targets({...p11,lock:override.lock},record),/Wrong P11 lock/)
+  assert.throws(()=>p12Targets(record,p11),/merged P11/)
+  assert.throws(()=>p12Targets(p11,{...record,revision:mergedP11}),/separately/)
+})
+
+test('P12 refuses missing, duplicated or cross-wired archive hashes', () => {
+  for (const key of ['pin','assets','full']) {
+    assert.throws(()=>p12Targets({...p11,[key]:null},record))
+    for (const value of [p11.full,p11.assets,p11.pin]) {
+      assert.throws(()=>p12Targets(p11,{...record,[key]:value}),/independent/)
+    }
+  }
+  assert.throws(()=>p12Targets(p11,{...record,assets:record.full}),/independent/)
 })

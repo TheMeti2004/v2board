@@ -26,6 +26,22 @@ export function candidate(record) {
   return {revision,pin,full,assets,lock,profile:'root',php:'8.5.13',laravel:'13.47.0',
     lockPath:'composer.lock',image:'v2board-p9:php85'}
 }
+// Both P12 profiles start from the merged P11 release, never its pre-merge tip
+// or the calendar-only backport used in the historical P11 upgrade trial.
+export const mergedP11 = 'e58b6dc32a17ff32266ec92d43b447abd781e69e'
+export function p12Targets(previous, next) {
+  const fallback = candidate(previous)
+  const target = candidate(next)
+  assert.equal(fallback.revision, mergedP11, 'Expected merged P11 as rollback target')
+  assert.equal(fallback.lock, '1596083b0eb7d6b78d5f489d0f4e31eda10dd08266ea57ac756ffe745019477e',
+    'Wrong P11 lock')
+  assert.notEqual(fallback.revision, target.revision, 'Build the P12 candidate separately')
+  // The Composer lock and hashed frontend chunks can legitimately be identical.
+  const hashes = [fallback,target].flatMap(t => [t.pin,t.full,t.assets])
+  assert.equal(new Set(hashes).size, hashes.length, 'Expected independent release and archive digests')
+  return {fallback,target}
+}
+
 const digest = data => createHash('sha256').update(data).digest('hex')
 export function stageInput(target, dir, input, cwd) {
   const {revision,lockPath,lock,pin,image} = target

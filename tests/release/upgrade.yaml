@@ -28,6 +28,9 @@ x-settings: &settings
   TRIAL_FRESH: ${TRIAL_FRESH:?}
   TRIAL_ZONE: ${TRIAL_ZONE:?}
   TRIAL_P11: ${TRIAL_P11:?}
+  TRIAL_P12: ${TRIAL_P12:-0}
+  TRIAL_PANELS: ${TRIAL_PANELS:-0}
+  TRIAL_SWITCH: ${TRIAL_SWITCH:-0}
   DB_CONNECTION: mysql
   DB_HOST: test-mysql
   DB_DATABASE: v2board_e2e
@@ -84,6 +87,14 @@ services:
       service: test-mysql
     volumes: !override
       - ${BUNDLES:?}/schema:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -u"$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1"']
+  test-restore:
+    extends:
+      file: ../../compose.testing.yaml
+      service: test-mysql
+    volumes: !override
+      - ./restore.sh:/restore.sh:ro
     healthcheck:
       test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -u"$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1"']
   test-redis:

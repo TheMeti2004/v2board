@@ -59,7 +59,7 @@ jobs:
           git diff --stat "$BASE" HEAD
           git diff --stat "$BASE" HEAD >> "$GITHUB_STEP_SUMMARY"
       - name: Check project layout, dependency policy, release targets and canary decisions
-        run: node --test tests/backend/audit.test.mjs tests/release/canary.test.mjs tests/release/targets.test.mjs tests/backend/layout.test.mjs
+        run: node --test tests/backend/audit.test.mjs tests/release/canary.test.mjs tests/release/targets.test.mjs tests/release/switches.test.mjs tests/backend/layout.test.mjs
       - name: Audit the development install and run PHPUnit, MySQL, Redis and PHP-FPM checks
         env:
           V2BOARD_COMPOSER_FILES: ${{ runner.temp }}/composer-files

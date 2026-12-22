@@ -23,6 +23,17 @@ function schema(cwd, env, fresh) {
   const dir = join(env.BUNDLES, 'schema')
   mkdirSync(dir, {recursive:true})
   const file = join(dir,'01-install.sql')
+  if (env.TRIAL_P12 === '1') {
+    assert(!fresh || env.TRIAL_PANELS === '1' || env.TRIAL_SWITCH === '1', 'Expected a P12 installer exercise')
+    assert.equal(previous, install, 'Review any P12 schema change before rehearsing rollback')
+    assert.equal(sql(env.PREVIOUS,'upgrades/001_user_preferences').trim(),delta001)
+    if (env.TRIAL_OLDER === '1') {
+      const historical = sql('f41ff8d809dc0c8d1a6ca26fedd443f62d22eccc','install')
+      assert.equal(historical.trimEnd(),baseline(previous))
+      writeFileSync(file,historical)
+    } else writeFileSync(file,fresh ? '-- Populated only by the installer.\n' : previous)
+    return
+  }
   writeFileSync(file, fresh ? '-- Populated only by the installer.\n' : sql(parent,'install'))
   const update = sql(env.CANDIDATE,'update')
   const before = sql(parent,'update')
@@ -75,20 +86,40 @@ export function upgradeTrial({compose, env, cwd, evidence, timing, fresh, target
     switching = false
   }
   const step = (action,...args) => {
-    const rev = action === 'activate' ? args[0] : action === 'reject' ? next : active
+    const rev = action === 'activate' ? args[0] : action === 'reject' ? next :
+      action === 'reject-rollback' ? old : active
     if (action === 'reject') {
       compose('run','--rm','--no-deps','-T','--pull','never','test-wrong-php',
         'if php /tool/scripts/release.php activate "releases/$1" "$1" "$(cat "/input/$1.pin")" 2>/tmp/error; then exit 1; fi; ' +
         'grep -q "Unexpected PHP version" /tmp/error; test "$(readlink current)" = "/site/releases/$2"', 'negative',next,old)
     }
     const result = run(rev,'sh','/checks/step.sh',action,...args)
-    if (action === 'reject') timing.rejections = ['extra .env','php','revision','pin','installed.json','installed.php',
-      'permissions','parent traversal','missing views','wrong views','linked views','asset','manifest','source']
+    if (action === 'reject' || action === 'reject-rollback') timing.rejections ??= []
+    if (action === 'reject') timing.rejections.push('extra .env','php','revision','pin','installed.json','installed.php',
+      'permissions','parent traversal','missing views','wrong views','linked views','asset','manifest','source')
+    if (action === 'reject' && env.TRIAL_P12 === '1') timing.rejections.push('candidate calendar')
+    if (action === 'reject-rollback') timing.rejections.push('rollback pin','rollback calendar','rollback source')
     if (['activate','mode','theme'].includes(action)) rotate(rev)
     if (action === 'activate') active = rev
     return result
   }
   const packages = {}
+  function backup(label) {
+    assert.equal(env.TRIAL_SWITCH,'1')
+    const database = compose('exec','-T','test-restore','sh','/restore.sh').trim()
+    assert.match(database,/^[a-f0-9]{64}$/)
+    const settings = run(active,'sh','-ec',`
+      umask 077
+      copy=$(mktemp -d)
+      cp -a shared/.env shared/config shared/public "$copy/"
+      for path in .env config public; do diff -r "shared/$path" "$copy/$path"; done
+      cd "$copy"
+      find . -type f -exec sha256sum {} + | sort | sha256sum
+    `).split(' ')[0]
+    assert.match(settings,/^[a-f0-9]{64}$/)
+    timing.backups ??= []
+    timing.backups.push({label,revision:active,database,settings})
+  }
   const checkRuntime = (rev,service) => {
     const target = targets[rev]
     const id = compose('ps','-q',service).trim()
@@ -99,9 +130,11 @@ export function upgradeTrial({compose, env, cwd, evidence, timing, fresh, target
   timing.ledger = []
   return {
     step,
+    backup,
     async start() {
       schema(cwd,env,fresh)
-      compose('up','-d','--pull','never','test-web','test-next','test-web-spare','test-next-spare')
+      const backups = env.TRIAL_SWITCH === '1' ? ['test-restore'] : []
+      compose('up','-d','--pull','never','test-web','test-next','test-web-spare','test-next-spare',...backups)
       for (const rev of [old,next]) {
         checkRuntime(rev,pool(rev))
         checkRuntime(rev,pool(rev)+'-spare')
@@ -112,6 +145,16 @@ export function upgradeTrial({compose, env, cwd, evidence, timing, fresh, target
       }
       timing.installed = packages
       run(active,'sh','/checks/start.sh')
+      if (backups.length) compose('up','--wait','--pull','never','test-restore')
+      if (env.TRIAL_OLDER === '1') {
+        assert.equal(active,old)
+        backup('before-001')
+        const check = (...args) => run(old,'sh','-ec',
+          'cd releases/"$PREVIOUS" && php artisan v2board:preferences-upgrade --no-ansi "$@"','trial',...args)
+        assert.match(check(),/^001 pending\./m)
+        for (let i=0;i<2;i++) assert.match(check('--apply'),/^001 ready\./m)
+        timing.upgrade001 = ['pending','ready','ready']
+      }
       step('activate',active)
       run(active,'sh','-ec','cd /site/current && php /checks/seed.php')
       compose('up','-d','--pull','never','test-gateway')
@@ -138,6 +181,9 @@ export function upgradeTrial({compose, env, cwd, evidence, timing, fresh, target
     reconcile(label, withMail = false) {
       const row = JSON.parse(run(active,'php','/checks/ledger.php','drain',String(timing.ledger.length + 1),...(withMail ? ['mail'] : [])))
       assert.equal(row.framework,packages[active].laravel)
+      if (env.TRIAL_SWITCH === '1' && timing.ledger.length) {
+        for (const field of ['usage','schedule']) assert.equal(row[field],timing.ledger[0][field],field)
+      }
       assert.equal(row.cancelled,['rollbackMs','restoreMs'].includes(label) ? 1 : 0)
       timing.ledger.push({label,...row})
       console.log(label, row)

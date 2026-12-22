@@ -40,7 +40,8 @@ test('isolated PHP-FPM mounts the static files required by both Blade entries', 
 
 test('setup and release guides link to files in the checkout', () => {
   for (const file of ['readme.md','CONTRIBUTING.md','docker/README.fa.md','frontend/README.fa.md',
-    'docs/assets.md','docs/changes.md','docs/release.md','docs/p9-baseline.md']) {
+    'docs/assets.md','docs/changes.md','docs/release.md','docs/p9-baseline.md',
+    'docs/admin-i18n.md','docs/p12-readiness.md','docs/p12-accessibility.md','docs/p12-payments.md']) {
     for (const [,href] of read(file).matchAll(/\]\(([^)\s]+)\)/g)) {
       if (/^(?:https?:|mailto:)/.test(href)) continue
       const url = new URL(href,new URL(file,root))

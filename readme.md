@@ -1,54 +1,113 @@
-<img src="https://avatars.githubusercontent.com/u/56885001?s=200&v=4" alt="logo" width="130" height="130" align="right"/>
+# V2Board
 
-[![](https://img.shields.io/badge/TgChat-@UnOfficialV2board讨论-blue.svg)](https://t.me/unofficialV2board)
+This fork of V2Board includes a Laravel 13 API, a customer panel and an
+administrator panel. The original interface remains the default for each
+panel. The rebuilt React interfaces are available for private evaluation.
 
-## 本分支支持的后端
- - [修改版V2bX](https://github.com/wyx2685/V2bX)
- - [v2node](https://github.com/wyx2685/v2node)
+[راهنمای نصب فارسی](docker/README.fa.md) · [راهنمای فرانت‌اند](frontend/README.fa.md) · [زبان و زمان](docs/p11-preferences.fa.md)
 
-## Development and installation for this fork
+Use **`develop`** for development and target pull requests at that branch.
+`master` is reserved for reviewed releases. Check the revision printed by Git
+against the version you intend to test. Work in progress on a feature branch
+may be ahead of both branches.
 
-This fork runs Laravel 13 on PHP 8.5. Both panels open in the original UI by default. Keep the local Docker environment private.
+## Start a new Windows development site
 
-New installations start with UTC. Upgrading preserves the existing operational calendar. English is the default for the four-language policy, with Persian, Simplified Chinese and Russian available in both panels. Read the [language and time guide](docs/p11-preferences.md) or [Persian guide](docs/p11-preferences.fa.md) before enabling the three optional features. Existing sites need schema 001 for personal settings.
+Use Git, PowerShell 7.4+ and Docker Desktop with Linux containers. Reserve
+loopback port 8080. Docker provides PHP 8.5, Composer 2, MySQL 8.4 and Redis 7.
+Keep the site private. For existing data, use the upgrade instructions below.
 
-| Starting point | First step |
-| --- | --- |
-| New Windows installation | Install Docker Desktop with Linux containers and PowerShell 7.4+. Follow the [fresh install commands](docker/README.fa.md#fresh). The user panel opens at `http://127.0.0.1:8080/`. The private admin URL and first login are in `.local-admin.txt`. |
-| Existing P8 installation | Keep the current checkout intact. Follow the [local transition guide](docker/README.fa.md#transition) from a separate checkout. Preserve the application key, data volumes, settings and old runtime. |
-| Linux server | Use the [release guide](docs/release.md). New sites need an empty database. Existing P8 sites reuse the schema and shared state. |
-| Development or review | Follow [the test commands](CONTRIBUTING.md). The tests create their own services. |
+Run one command at a time in a **new directory**. Stop on any error. If
+you already have a checkout of the candidate, start at the revision check
+inside that checkout. Do not reuse the project name or volumes of an
+existing installation.
 
-Start from the reviewed revision of [TheMeti2004/v2board](https://github.com/TheMeti2004/v2board). Use `develop` for contributions. The project root contains the Docker Compose configuration, dependency lock and PHPUnit settings.
+```powershell
+git clone --branch develop https://github.com/TheMeti2004/v2board.git
+Set-Location v2board
+git rev-parse HEAD
+./docker/setup.ps1 -Fresh
+docker compose config -q
+docker compose build app
+docker compose up -d --wait mysql redis
+docker compose run --rm --no-deps prepare
+docker compose run --rm --no-deps app php docker/local-admin.php --fresh
+docker compose up -d --wait
+docker compose exec app php artisan horizon:status
+docker compose exec app php artisan schedule:list
+Invoke-RestMethod http://127.0.0.1:8080/api/v1/health
+```
 
-- [Local Docker setup in Persian](docker/README.fa.md)
-- [Frontend preview in Persian](frontend/README.fa.md)
-- [Build, test and translate](CONTRIBUTING.md)
-- [Install from a package or Git, upgrade and roll back](docs/release.md)
-- [Unreleased changes](docs/changes.md) and [asset review](docs/assets.md)
+Check that `data.checks.mysql` and `data.checks.redis` are true. Visit
+[customer login](http://127.0.0.1:8080/#/login). Open the private administrator
+URL in `.local-admin.txt`, sign in and change the initial password. Keep the
+file private. The installer creates 29 tables and one administrator. If setup
+stops partway through, preserve the files and volumes for recovery. Never
+repeat fresh installation against a populated database.
 
-本分支的安装、升级和回滚步骤见上方部署指南。请先备份数据库、环境文件和自定义主题。不要在现有数据库上运行全新安装程序。
+Use `docker compose stop` to pause and `docker compose up -d --wait` to
+resume. Preserve the volumes and application key. See the
+[local setup guide](docker/README.fa.md#fresh) for details.
 
-# **V2Board**
+## Choose a panel
 
-Tested backend for this fork
+Set `ADMIN_UI` and `USER_UI` independently in the site's `.env`. These
+examples use supported customer routes with the default theme.
 
-- PHP 8.5.x with phpredis 6.3 and the extensions in [docker/Dockerfile](docker/Dockerfile)
-- Composer 2 with the root [lock file](composer.lock)
-- MySQL 8.4 and Redis 7
-- Laravel 13 with Horizon 5
-- PHPUnit 12 and PDO SQLite for development
+| Mode | Ordinary URL | Explicit URL |
+| --- | --- | --- |
+| `legacy` | Original | Preview requests still open the original panel |
+| `preview` | Original | `/?ui=preview#/plan` requests the rebuilt panel in local or testing environments |
+| `new` | Rebuilt when the activated release passes verification | `/?ui=legacy#/plan` opens the original panel |
 
-Run `node scripts/test-php85.mjs` to verify clean development and production dependency installs with Docker.
+For a local preview, install the Node version in [frontend/.nvmrc](frontend/.nvmrc),
+run `npm --prefix frontend ci` and `npm --prefix frontend run build`, then
+set the desired panel to `preview`. A local build alone cannot activate
+`new`. Apply changed settings in this Docker installation with
 
-## Upstream reference
-[Original V2Board site](https://v2board.com)
+```powershell
+docker compose exec -T --user www-data app php artisan config:cache
+docker compose restart app horizon scheduler
+```
 
-## Sponsors
-Thanks to the open source project license provided by [Jetbrains](https://www.jetbrains.com/)
+Keep the private admin path and put `?ui=preview` before `#/dashboard`.
+Check the browser Network tab for a JS entry under `/build/v2board/admin/`
+or `/build/v2board/user/`. The original entry loads `umi.js`. Unsupported
+routes can fall back. Custom customer themes keep their own template.
+See [panel selection and recovery](docs/release.md#p12-panel-checks).
 
-## Community
-🔔Telegram Group: [@unofficialV2board](https://t.me/unofficialV2board)  
+Fresh sites use UTC. Preserve the operational calendar on upgrade. Language,
+display time and account sync start disabled. Set `PANEL_LANGUAGE_ENABLED=true`
+to try the four-language policy with English as default, Persian, Simplified
+Chinese and Russian. Refresh configuration as above. Read the
+[preferences guide](docs/p11-preferences.md) before enabling account sync.
 
-## How to Feedback
-Follow the template in the issue to submit your question correctly, and we will have someone follow up with you.
+## Upgrade and recover
+
+- Back up the database, Redis, settings, application key, uploads and custom
+  themes. Keep the exact working release, runtime and asset versions. Restore
+  a copy and rehearse the return before changing the site.
+- For an existing Windows site follow the [Compose transition](docker/README.fa.md#transition).
+  For Linux follow the [package and Git installation guide](docs/release.md).
+  Existing sites need a [schema 001 check](docs/p11-preferences.md#schema-001-and-rollback)
+  before account sync. Avoid the upstream updater and fresh installer.
+- To return a single panel to the original interface, set its mode to
+  `legacy` and refresh configuration and workers. Saved changes persist.
+  For a failed application upgrade use the previous verified release and
+  its matching assets. Check health, sessions, orders, clock and queue.
+
+## Status and feedback
+
+Read the [change notes](docs/changes.md), [asset restrictions](docs/assets.md)
+and [outstanding device and language checks](docs/p12-accessibility.md).
+Payments in tests use simulations. See [provider limitations](docs/p12-payments.md).
+A successful local run does not authorize distribution or deployment.
+
+[Contribute or report a bug](CONTRIBUTING.md) with the revision, environment,
+panel, steps and a synthetic example. Keep secrets and personal data private.
+
+## Project references
+
+[Original project](https://v2board.com) · [Modified V2bX](https://github.com/wyx2685/V2bX) · [v2node](https://github.com/wyx2685/v2node) · [Community](https://t.me/unofficialV2board)
+
+Thanks to [JetBrains](https://www.jetbrains.com/) for the upstream open source license.

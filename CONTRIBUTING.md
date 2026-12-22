@@ -1,12 +1,19 @@
 # Contributing to this V2Board fork
 
+[Local setup in Persian](docker/README.fa.md) · [Panel guide in Persian](frontend/README.fa.md) · [English quick start](readme.md)
+
 Start from `develop` at [TheMeti2004/v2board](https://github.com/TheMeti2004/v2board). Target a small pull request at `develop`. Keep `master` for reviewed releases. Include the routes, old and new screenshots using synthetic data, commands run, known differences and a rollback step. Keep real admin paths, tokens, network captures, account details and environment files private.
 
 ## Checks before merging
 
+Run the [independent matrix and selected package checks](docs/p12-readiness.md)
+on the exact candidate before handoff. Preserve the source revision, separate
+trusted records, environment, timings, pass and failure counts and skips.
+Repeat after a merge. Use synthetic data for all public evidence.
+
 Check `backend`, `php85` and `build` for the PR revision and again after merging. Record skipped, cancelled or pending steps separately. Run `node scripts/test-php85.mjs development` and `node scripts/test-php85.mjs production` to reproduce each clean install and live Composer audit. The cache holds only package archives. A registry error requires a fresh run.
 
-Run `node --test tests/backend/audit.test.mjs tests/release/canary.test.mjs tests/release/targets.test.mjs tests/backend/layout.test.mjs` to check the dependency and rollout decisions. The frontend job runs the full browser suite and verifies both package formats. Only a manual dispatch with the repository variable `RETAIN_REVIEWED_PACKAGES` set to `true` retains those files for seven days.
+Run `node --test tests/backend/audit.test.mjs tests/release/canary.test.mjs tests/release/targets.test.mjs tests/backend/layout.test.mjs` to check the dependency and rollout decisions. The frontend job runs the full browser suite and verifies both package formats. Only a manual dispatch with the clean matrix disabled and the repository variable `RETAIN_REVIEWED_PACKAGES` set to `true` retains those files for seven days.
 
 ## Build and test
 
@@ -42,6 +49,13 @@ Keep Composer and PHPUnit settings at the root and build from `docker/Dockerfile
 
 ## Change a screen
 
+Use the [panel mode table](readme.md) and check which script loaded in the
+browser. Test both the administrator and default customer theme. A local
+`preview` needs the query before the hash. An activated `new` entry needs
+the release inventory and pin. Revert one panel with `legacy` and refresh
+the configuration and workers. For an application upgrade or rollback use
+the [release procedure](docs/release.md).
+
 1. Check the Laravel route, controller and request validation. Keep server-side authorization and amounts authoritative. Match the current layout, navigation and language behavior.
 2. Edit the appropriate folder under `frontend/src/admin/pages` or `frontend/src/user/pages`. Update the route map and the matching Blade bootstrap allowlist together if you add a route. Keep the default theme boundary. Keep shared API code under `frontend/src/shared`.
 3. Test the direct link, refresh, browser back, expired session, empty and failed responses, keyboard operation and mobile layout. Exercise pending writes and lost responses with the isolated stack. Never submit a real payment in tests.
@@ -57,4 +71,13 @@ The two panels share editable dictionaries with their respective legacy entries.
 - For the default customer theme, add the dictionary under `public/theme/default/assets/i18n/`, the import in `frontend/src/user/main.tsx`, the locale lists in the default dashboard Blade template and user loader, and language handling in `frontend/src/user/i18n.ts`. Preserve the order of language-specific arrays. Check per-page messages, the API language header, language cookie, RTL rules and server translations. A custom theme owns its translations.
 - Preserve named placeholders, handle missing translations and test switching in both directions. Extend locale coverage in `frontend/tests/e2e` and add a translation regression test. Avoid editing minified bundles.
 
-Check [asset provenance](docs/assets.md) before adding or redistributing third-party files. Report defects with synthetic reproduction steps, the commit, browser, viewport, role and locale. Use a private channel for sensitive reports.
+Check [asset provenance](docs/assets.md) before adding or redistributing third-party files.
+
+## Report a bug
+
+Open an issue on this fork for a reproducible defect. Include the commit,
+installation method, browser, viewport, panel mode, observed entry, role,
+language and time zone. Give numbered steps with synthetic data, the
+expected result and what happened. Mention whether a reload or switching
+to the original entry changed the result. Redact screenshots and use a
+private channel for sensitive reports.

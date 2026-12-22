@@ -7,9 +7,9 @@ import { useAccount } from '../../layout/Account'
 import { useSection } from '../../useSection'
 import { labels, planContent } from '../Plans/content'
 import { formatMoney, formatPrice, periodLabels, readPlan, readPriceConfig, type BillingPeriod } from '../Plans/model'
-import { label } from './messages'
+import { label, pricing } from './messages'
 import {
-  clearAttempt, discount, markAttempt, readAttempt, readCoupon, readOrders, recoverTrade,
+  clearAttempt, estimate, markAttempt, readAttempt, readCoupon, readOrders, recoverTrade,
   rejection, validTrade, type Coupon,
 } from './order'
 import './detail.css'
@@ -215,7 +215,8 @@ export function PlanDetail({ planId }: { planId: number }) {
   </div>
 
   const { symbol } = config.data
-  const reduction = discount(period.price, restricted ? undefined : coupon)
+  const applied = restricted ? undefined : coupon
+  const quote = estimate(period.price, applied, account, orders.data)
   const loading = <span className="spinner-border spinner-border-sm" role="status" aria-label={t('loading')} />
   return <div className="content content-full user-purchase user-plan-detail" data-testid="user-plan-detail">
     <div className="row" id="cashier">
@@ -279,17 +280,26 @@ export function PlanDetail({ planId }: { planId: number }) {
             <div className="col-8"><bdi>{plan.name}</bdi> x {t(periodLabels[period.key])}</div>
             <div className={'col-4 ' + (rtl ? 'text-left' : 'text-right')}><bdi dir="ltr">{symbol}{formatPrice(period.price)}</bdi></div>
           </div>
-          {coupon && !restricted && <>
+          {(applied || quote.member > 0) && <>
             <div className="pt-3 text-white-75">{rtl ? 'تخفیف' : t('折扣')}</div>
             <div className="row no-gutters py-3 border-bottom border-secondary" data-testid="plan-discount">
-              <div className="col-8"><bdi>{coupon.name}</bdi></div>
-              <div className={'col-4 ' + (rtl ? 'text-left' : 'text-right')}><bdi dir="ltr">-{symbol}{formatPrice(reduction)}</bdi></div>
+              <div className="col-8">
+                {applied && <bdi>{applied.name}</bdi>}
+                {quote.member > 0 && <div data-testid="plan-member">{pricing.member} <bdi dir="ltr">{quote.member}%</bdi></div>}
+              </div>
+              <div className={'col-4 ' + (rtl ? 'text-left' : 'text-right')}><bdi dir="ltr">-{symbol}{formatPrice(quote.discount)}</bdi></div>
             </div>
           </>}
+          {quote.wallet > 0 && <div className="row no-gutters py-3 border-bottom border-secondary" data-testid="plan-wallet">
+            <div className="col-8">{rtl ? 'پرداخت از کیف پول' : t('余额支付')}</div>
+            <div className={'col-4 ' + (rtl ? 'text-left' : 'text-right')}><bdi dir="ltr">-{symbol}{formatPrice(quote.wallet)}</bdi></div>
+          </div>}
           <div className="pt-3 text-white-75">{t('总计')} ({t('预估')})</div>
           <h1 className="text-light mt-3 mb-3" data-testid="plan-total" aria-live="polite">
-            <bdi dir="ltr">{formatMoney(period.price - reduction, config.data)}</bdi>
+            <bdi dir="ltr">{formatMoney(quote.due, config.data)}</bdi>
           </h1>
+          {quote.refund > 0 && <p className="text-white-75" data-testid="plan-refund">{pricing.refund}</p>}
+          {change && <p className="text-white-75">{pricing.adjustment}</p>}
           <button type="button" className="btn btn-block btn-primary" data-testid="plan-submit"
             disabled={locked || unverified} onClick={() => submit()}>
             {busy === 'order' ? loading : <span><i className="far fa-check-circle" aria-hidden="true" /> {t('下单')}</span>}

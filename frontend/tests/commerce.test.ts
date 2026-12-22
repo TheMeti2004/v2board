@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatMoney, readPlan, readPlans, readPriceConfig } from '../src/user/pages/Plans/model'
-import { clearAttempt, discount, markAttempt, readAttempt, readCoupon, readOrders, recoverTrade } from '../src/user/pages/PlanDetail/order'
+import { clearAttempt, estimate, markAttempt, readAttempt, readCoupon, readOrders, recoverTrade } from '../src/user/pages/PlanDetail/order'
 import { checkoutUrl, handlingFee, readMethods, readOrder, readStatus } from '../src/user/pages/OrderDetail/model'
 
 const plan = {id:1, name:'Basic', show:1, capacity_limit:null, month_price:1000, onetime_price:0}
@@ -27,9 +27,31 @@ describe('subscription purchase', () => {
 
   it('caps the displayed discount at the selected price', () => {
     const coupon = readCoupon({id:1,name:'Trial',type:1,value:1050},'SAVE')
-    expect(discount(1000,coupon)).toBe(1000)
-    expect(discount(1000,{...coupon,type:2,value:25})).toBe(250)
-    expect(discount(1000)).toBe(0)
+    expect(estimate(1000,coupon,{}).discount).toBe(1000)
+    expect(estimate(1000,{...coupon,type:2,value:25},{}).discount).toBe(250)
+    expect(estimate(1000,undefined,{}).discount).toBe(0)
+  })
+
+  it('rounds combined discounts once and never spends more than the wallet or net price', () => {
+    const coupon = readCoupon({id:1,name:'Trial',type:2,value:10},'SAVE')
+    expect(estimate(12345665,coupon,{discount:10,balance:4500})).toEqual({
+      member:10,discount:2469133,wallet:4500,refund:0,due:9872032,
+    })
+    expect(estimate(105,{...coupon,type:1},{discount:10,balance:500})).toEqual({
+      member:10,discount:21,wallet:84,refund:0,due:0,
+    })
+    expect(estimate(105,coupon,{discount:95,balance:500})).toMatchObject({discount:105,wallet:0,due:0})
+    expect(estimate(105,undefined,{discount:10,balance:-1})).toMatchObject({discount:11,wallet:0,due:94})
+  })
+
+  it('includes only the hold released when replacing one pending order', () => {
+    const account = {balance:0,discount:10}
+    const previous = {...row, balance_amount:4500}
+    expect(estimate(12345665,undefined,account,readOrders([previous])).due).toBe(11106598)
+    for (const status of [1,2,3,4]) {
+      expect(estimate(12345665,undefined,account,readOrders([{...previous,status}])).wallet).toBe(0)
+    }
+    expect(estimate(12345665,undefined,account,readOrders([previous,previous])).wallet).toBe(0)
   })
 
   it('recovers only one new matching trade without storing a coupon code',() => {

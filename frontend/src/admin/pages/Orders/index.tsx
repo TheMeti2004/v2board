@@ -3,6 +3,7 @@ import { adminList, adminPost, tr } from '../../api'
 import { AdminModal } from '../../components/GroupDialog'
 import { goFiltered, Pager, readFilters } from '../../components/Records'
 import { previewLabels } from '../../locales/preview'
+import { useSiteCurrency } from '../../useCurrencySymbol'
 import { FilterDrawer, validFilter } from '../Users/Filters'
 import { AssignOrder } from './AssignOrder'
 import { OrderDetails } from './OrderDetails'
@@ -59,7 +60,7 @@ function Status({ row, commission, choose }: { row: Order, commission?: boolean,
     </>
 }
 
-function Confirm({ change, close }: { change: Change, close: (reload: boolean) => void }) {
+function Confirm({ change, unit, close }: { change: Change, unit: string, close: (reload: boolean) => void }) {
     const { row, action } = change
     const { t } = window.adminI18n
     const [busy, setBusy] = useState(false)
@@ -89,7 +90,7 @@ function Confirm({ change, close }: { change: Change, close: (reload: boolean) =
     return <AdminModal kind="confirm" title={title} busy={busy} disabled={lock.current}
         onSubmit={submit} onClose={() => close(!!error)} danger={action === 'cancel'} submit={t('确定')}
         feedback={error && <div role="alert" className="ant-alert ant-alert-error">{error}</div>}>
-        <p><bdi dir="ltr">{row.trade_no}</bdi> · <bdi dir="ltr">{amount(commission ? row.commission_balance : row.total_amount)}</bdi></p>
+        <p><bdi dir="ltr">{row.trade_no}</bdi> · <bdi dir="ltr">{amount(commission ? row.commission_balance : row.total_amount, unit)}</bdi></p>
         {commission && <strong>{actionLabel(action)}</strong>}
         {action === 'paid' && <div>{t(orderHint)}</div>}
         {action === 1 && <div>{t(commissionHint)}</div>}
@@ -98,6 +99,7 @@ function Confirm({ change, close }: { change: Change, close: (reload: boolean) =
 
 export function Orders() {
     const { t } = window.adminI18n
+    const { unit, symbol } = useSiteCurrency()
     const fields = orderFields()
     const [filter] = useState(() => readFilters().filter(item => validFilter(item, fields)))
     const [pagination, setPagination] = useState({ current: 1, pageSize: 10 })
@@ -171,9 +173,9 @@ export function Orders() {
                                         <td>{t(types[row.type] ?? '-')}</td>
                                         <td><bdi>{row.plan_name}</bdi></td>
                                         <td className="text-center"><span className="ant-tag">{cycle(row.period)}</span></td>
-                                        <td className="text-right"><bdi dir="ltr">{amount(row.total_amount)}</bdi></td>
+                                        <td className="text-right"><bdi dir="ltr">{amount(row.total_amount, unit)}</bdi></td>
                                         <td><Status row={row} choose={setDialog} /></td>
-                                        <td className="text-right">{hasCommission ? amount(row.commission_balance) : '-'}</td>
+                                        <td className="text-right"><bdi dir="ltr">{hasCommission ? amount(row.commission_balance, unit) : '-'}</bdi></td>
                                         <td>{hasCommission ? <Status row={row} commission choose={setDialog} /> : '-'}</td>
                                         <td className="text-right"><bdi dir="ltr">{timestamp(row.created_at)}</bdi></td>
                                     </tr>
@@ -188,9 +190,9 @@ export function Orders() {
         </div>
         {dialog === 'filters' && <FilterDrawer fields={fields} applied={filter} onClose={close}
             onApply={next => { close(); goFiltered('/order', next) }} />}
-        {dialog === 'assign' && <AssignOrder onClose={close} onAssigned={() => { close(); reload(1) }} />}
+        {dialog === 'assign' && <AssignOrder symbol={symbol} onClose={close} onAssigned={() => { close(); reload(1) }} />}
         {dialog && typeof dialog === 'object' && ('action' in dialog
-            ? <Confirm change={dialog} close={refresh => { close(); if (refresh) reload() }} />
-            : <OrderDetails row={dialog.row} onClose={close} />)}
+            ? <Confirm change={dialog} unit={unit} close={refresh => { close(); if (refresh) reload() }} />
+            : <OrderDetails row={dialog.row} unit={unit} onClose={close} />)}
     </div>
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { adminGet } from '../../api'
+import { fetchSiteCurrency } from '../../useCurrencySymbol'
 import { getStats } from '../Queue/data'
 
 // Each block owns its request and retry. A slow chart never delays the totals or shortcuts.
@@ -32,9 +33,7 @@ function numeric(value: unknown) {
 }
 
 export async function currency(signal: AbortSignal) {
-    const config = await adminGet<{ site: { currency: string } }>('config/fetch', { key: 'site' }, signal)
-    if (typeof config.site.currency !== 'string' || !config.site.currency.trim()) throw new TypeError('Invalid currency')
-    return config.site.currency
+    return (await fetchSiteCurrency(signal)).unit
 }
 
 export async function overview(signal: AbortSignal) {

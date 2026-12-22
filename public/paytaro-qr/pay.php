@@ -45,11 +45,11 @@ function paytaro_qr_fetch($path)
         ]);
         $body = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
     } else {
         $ctx = stream_context_create(['http' => ['method' => 'GET', 'timeout' => 15, 'header' => "Accept: application/json\r\n", 'ignore_errors' => true]]);
         $body = @file_get_contents($url, false, $ctx);
-        if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
+        $headers = http_get_last_response_headers();
+        if (isset($headers[0]) && preg_match('/\s(\d{3})\s/', $headers[0], $m)) {
             $code = (int) $m[1];
         }
     }

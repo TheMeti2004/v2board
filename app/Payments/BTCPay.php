@@ -4,6 +4,8 @@ namespace App\Payments;
 
 
 class BTCPay {
+    private $config;
+
     public function __construct($config) {
         $this->config = $config;
     }
@@ -114,7 +116,6 @@ class BTCPay {
             $ch, CURLOPT_HTTPHEADER, array('Authorization:' .'token '.$this->config['btcpay_api_key'], 'Content-Type: application/json')
         );
         $result = curl_exec($ch);
-        curl_close($ch);
         return $result;
     }
 

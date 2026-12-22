@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Exceptions\PanelError;
+use App\Http\Controllers\V1\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\V1\Guest\PaymentController;
 use App\Http\Controllers\V1\User\OrderController;
 use App\Jobs\OrderHandleJob;
@@ -67,6 +68,49 @@ class PaymentFlowTest extends TestCase
         $this->app['router']->post('/_test/checkout', [OrderController::class, 'checkout']);
         $this->app['router']->get('/_test/check', [OrderController::class, 'check']);
         $this->app['router']->post('/_test/notify/{method}/{uuid}', [PaymentController::class, 'notify']);
+    }
+
+    public function test_offline_gateway_inventory_and_configuration_round_trip(): void
+    {
+        $drivers = [
+            'AlipayF2F', 'BEasyPaymentUSDT', 'BTCPay', 'CoinPayments', 'Coinbase', 'EPay', 'EPayQrcode', 'Epusdt',
+            'Paytaro', 'PaytaroQR', 'StripeALL', 'StripeAlipay', 'StripeCheckout', 'StripeCredit', 'StripeWepay', 'WechatPayNative',
+        ];
+        $this->app['router']->get('/_test/methods', [AdminPaymentController::class, 'getPaymentMethods']);
+        $this->app['router']->get('/_test/form', [AdminPaymentController::class, 'getPaymentForm']);
+        $listed = $this->getJson('/_test/methods')->assertOk()->json('data');
+        sort($listed, SORT_STRING);
+        $this->assertSame($drivers, $listed);
+        $defaults = [];
+        foreach ($drivers as $index => $driver) {
+            $url = '/_test/form?payment=' . $driver;
+            $form = $this->getJson($url)->assertOk()->json('data');
+            $defaults[$driver] = $form;
+            $values = [];
+            foreach ($form as $key => $field) {
+                if ($field['type'] === 'alert') {
+                    $this->assertNotEmpty($field['content'], $driver);
+                    continue;
+                }
+                $this->assertNotEmpty($field['label'], $driver);
+                $this->assertSame('input', $field['type'], $driver . '/' . $key);
+                $values[$key] = 'fixture-' . $driver . '-' . $key;
+            }
+            $this->assertNotEmpty($values, $driver);
+            $id = $index + 1;
+            DB::table('v2_payment')->insert(['id' => $id, 'payment' => $driver, 'enable' => 0,
+                'uuid' => 'offline-' . $id, 'config' => json_encode($values, JSON_THROW_ON_ERROR)]);
+            $saved = $this->getJson($url . '&id=' . $id)->assertOk()->json('data');
+            foreach ($values as $key => $value) {
+                $this->assertSame($value, $saved[$key]['value'], $driver . '/' . $key);
+            }
+        }
+        // Every ID below exists, but belongs to the next driver in the register.
+        foreach ($drivers as $index => $driver) {
+            $otherId = ($index + 1) % count($drivers) + 1;
+            $form = $this->getJson('/_test/form?payment=' . $driver . '&id=' . $otherId)->assertOk()->json('data');
+            $this->assertSame($defaults[$driver], $form, $driver);
+        }
     }
 
     public function test_verified_receipt_for_cancelled_order_is_flagged_for_reconciliation(): void

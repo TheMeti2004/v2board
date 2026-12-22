@@ -169,6 +169,24 @@ foreach (['cancel', 'pay'] as $contender) {
 }
 echo "Three two-connection races, discount, refund, late receipt and bonus passed.\n";
 
+// Reserve the delivery without running it, as if a worker stopped after claiming the job.
+$before = $balance();
+$interrupted = $save(['period' => 'deposit', 'plan_id' => 0, 'deposit_amount' => 500]);
+SyntheticReceipt::$trade = $interrupted->trade_no;
+check(api($notify, '', []) === 'success', 'receipt before interruption');
+$reserved = Queue::pop('order_handle');
+check($reserved && $interrupted->refresh()->status === 1 && $balance() === $before,
+    'payment recorded but no credit while the worker is down');
+check(Artisan::call('check:order') === 0, 'scheduled order recovery');
+$reserved->release(0);
+check(Queue::size('order_handle') === 2, 'recovery and redelivery are both queued');
+drain(['order_handle']);
+check($interrupted->refresh()->status === 3 && $balance() === $before + 529
+    && !DB::table('failed_jobs')->exists(), 'one credit after recovery and redelivery');
+check(api($notify, '', []) === 'success' && Queue::size('order_handle') === 0 && $balance() === $before + 529,
+    'receipt replay after recovery');
+echo "Interrupted order delivery, scheduled repair and Redis redelivery credited once.\n";
+
 // Replay the same synthetic Laravel 8 envelope twice on the actual Redis worker.
 $before = $balance();
 $legacyOrder = $save(['period' => 'deposit', 'plan_id' => 0, 'deposit_amount' => 500]);

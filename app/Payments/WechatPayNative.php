@@ -6,6 +6,8 @@ use Omnipay\Omnipay;
 use Omnipay\WechatPay\Helper;
 
 class WechatPayNative {
+    private $config;
+
     public function __construct($config)
     {
         $this->config = $config;

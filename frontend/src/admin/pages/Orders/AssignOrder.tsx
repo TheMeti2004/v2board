@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { adminGet, adminPost, tr } from '../../api'
 import { AdminModal } from '../../components/GroupDialog'
+import { useSiteCurrency } from '../../useCurrencySymbol'
 import { previewLabels } from '../../locales/preview'
 import { message } from '../Plans/messages'
 import { useUnsavedChanges } from '../Plans/usePlanActions'
@@ -8,18 +9,21 @@ import { orderError, periods } from './model'
 
 interface Props {
     email?: string
+    symbol?: string
     onAssigned: () => void
     onClose: () => void
 }
 
 interface Option { id: number, name: string }
 
-export function AssignOrder({ email, onAssigned, onClose }: Props) {
+export function AssignOrder({ email, symbol: listSymbol, onAssigned, onClose }: Props) {
     const { t } = window.adminI18n
     const [plans, setPlans] = useState<Option[]>()
     const [failed, setFailed] = useState(false)
     const [attempt, setAttempt] = useState(0)
-    const [symbol, setSymbol] = useState('')
+    // The Users page can also open this form without an Orders table.
+    const fallback = useSiteCurrency(listSymbol === undefined)
+    const symbol = listSymbol ?? fallback.symbol
     const [busy, setBusy] = useState(false)
     const [dirty, setDirty] = useState(false)
     const [error, setError] = useState('')
@@ -34,9 +38,6 @@ export function AssignOrder({ email, onAssigned, onClose }: Props) {
             if (!Array.isArray(rows)) throw new TypeError()
             if (!signal.aborted) setPlans(rows)
         }).catch(() => { if (!signal.aborted) setFailed(true) })
-        adminGet<{ site: { currency_symbol: string } }>('config/fetch', { key: 'site' }, signal)
-            .then(({ site }) => { if (!signal.aborted) setSymbol(site.currency_symbol) })
-            .catch(() => { /* The currency label is optional. */ })
         return () => controller.abort()
     }, [attempt])
 

@@ -20,9 +20,23 @@ export function readCoupon(value: unknown, code: string) {
 }
 export type Coupon = ReturnType<typeof readCoupon>
 
-export function discount(price: number, coupon?: Coupon) {
-  if (!coupon) return 0
-  return Math.min(price, coupon.type === 1 ? coupon.value : Math.round(price * coupon.value / 100))
+function positive(value: unknown) {
+  const n = Number(value)
+  return Number.isSafeInteger(n) && n > 0 ? n : 0
+}
+
+export function estimate(price: number, coupon: Coupon | undefined,
+  account: { discount?: number | null, balance?: number }, orders: Orders = []) {
+  // Match setVipDiscount: both percentages use the original price, rounded once in minor units.
+  const member = Math.min(100, positive(account.discount))
+  const percent = Math.min(100, member + (coupon?.type === 2 ? coupon.value : 0))
+  const fixed = coupon?.type === 1 ? coupon.value : 0
+  const discount = Math.min(price, fixed + Math.round(price * percent / 100))
+  // Only a single pending order can be replaced. Cancellation returns its held balance first.
+  const active = orders.filter(order => order.status < 2)
+  const refund = active.length === 1 && active[0]?.status === 0 ? active[0].held : 0
+  const wallet = Math.min(price - discount, positive(account.balance) + refund)
+  return { member, discount, wallet, refund, due: price - discount - wallet }
 }
 
 export function validTrade(value: unknown): value is string {
@@ -38,6 +52,7 @@ export function readOrders(value: unknown) {
     if (status > 4 || typeof row.period !== 'string') throw Error('Invalid order')
     return {
       trade: row.trade_no as string, status, planId: integer(row.plan_id), period: row.period as string,
+      held: positive(row.balance_amount),
       couponId: row.coupon_id == null ? 0 : integer(row.coupon_id),
     }
   })

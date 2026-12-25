@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { Plans } from '../src/admin/pages/Plans'
 import { fetchPlans } from '../src/admin/pages/Plans/planApi'
+import { currency } from '../src/admin/pages/Dashboard/data'
 
 beforeEach(() => {
   vi.stubGlobal('adminI18n', { locale: 'en-US', t: (key: string) => key, rtl: false })
@@ -37,6 +38,18 @@ it('preserves names, zero and blank fields and the group ID when parsing fails t
     plan.name, '0', '30 GB', '-', '5.25', '0.00',
     '-', '-', '-', '-', '-', '-', '3',
   ])
+})
+
+it('keeps the dashboard unit consistent when a site clears its currency code', async () => {
+  const send = vi.fn()
+    .mockResolvedValueOnce(Response.json({data:{site:{currency:null, currency_symbol:'€'}}}))
+    .mockResolvedValueOnce(Response.json({data:{site:{currency:null, currency_symbol:null}}}))
+    .mockResolvedValueOnce(Response.json({data:{site:{currency:[], currency_symbol:'€'}}}))
+  vi.stubGlobal('fetch', send)
+  const read = () => currency(new AbortController().signal)
+  await expect(read()).resolves.toBe('€')
+  await expect(read()).resolves.toBe('')
+  await expect(read()).rejects.toThrow()
 })
 
 it('distinguishes loading, error, and an empty result', () => {

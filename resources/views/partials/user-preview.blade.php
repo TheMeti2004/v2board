@@ -12,8 +12,7 @@
     function fallback() {
         if (leaving) return;
         leaving = true;
-        // The account-aware Legacy loader is already the fallback. Avoid a reload loop.
-        if (!assets) return window.panelAccount?.loadFailed();
+        if (!preview) return window.panelLoadFailed();
         const url = new URL(location.href);
         url.searchParams.set('ui', 'legacy');
         location.replace(url.href);
@@ -35,10 +34,13 @@
         }
     }, true);
 
+    const integrity = @json($legacyIntegrity);
     function load(tag, property, url) {
         return new Promise(function (resolve, reject) {
             const node = document.createElement(tag);
             if (tag === 'link') node.rel = 'stylesheet';
+            const digest = integrity[url.split('?')[0]];
+            if (digest) node.integrity = digest;
             node.onload = resolve;
             node.onerror = reject;
             node[property] = url;
@@ -59,13 +61,16 @@
         files.reduce(function (chain, file) {
             if (file === 'vendors.async.js') {
                 for (const url of [
-                    '/assets/legacy-language.js?v={{filemtime(public_path("assets/legacy-language.js"))}}',
-                    '/assets/legacy-tables.js?v={{filemtime(public_path("assets/legacy-tables.js"))}}',
-                    '/assets/legacy-accessibility.js?v={{filemtime(public_path("assets/legacy-accessibility.js"))}}'
+                    '/assets/legacy-language.js?v={{(@filemtime(public_path("assets/legacy-language.js")) ?: $version)}}',
+                    '/assets/legacy-tables.js?v={{(@filemtime(public_path("assets/legacy-tables.js")) ?: $version)}}',
+                    '/assets/legacy-accessibility.js?v={{(@filemtime(public_path("assets/legacy-accessibility.js")) ?: $version)}}'
                 ]) chain = chain.then(() => load('script', 'src', url));
             }
-            return chain.then(() => load('script', 'src', base + file + version));
-        }, ready).then(() => load('script', 'src', '/theme/default/assets/legacy-commerce.js?v={{filemtime(public_path("theme/default/assets/legacy-commerce.js"))}}'))
+            const query = file === 'legacy-customer.js'
+                ? '?v={{(@filemtime(public_path("theme/default/assets/legacy-customer.js")) ?: $version)}}'
+                : version;
+            return chain.then(() => load('script', 'src', base + file + query));
+        }, ready).then(() => load('script', 'src', '/theme/default/assets/legacy-commerce.js?v={{(@filemtime(public_path("theme/default/assets/legacy-commerce.js")) ?: $version)}}'))
             .then(loadCustom, fallback);
         return;
     }
@@ -76,6 +81,6 @@
         if (leaving || !enabled()) return;
         app.mount();
         loadCustom();
-    }).catch(fallback);
+    }, fallback).catch(window.panelLoadFailed);
 })();
 </script>

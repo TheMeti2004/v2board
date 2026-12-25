@@ -29,8 +29,9 @@ export function cycle(key: string) {
     return Object.hasOwn(periods, key) ? window.adminI18n.t(periods[key as keyof typeof periods]) : '-'
 }
 
-export function amount(value: number | null) {
-    return value !== undefined && Number.isFinite(Number(value)) ? (Number(value) / 100).toFixed(2) : '-'
+export function amount(value: number | null, unit = '') {
+    if (value === undefined || !Number.isFinite(Number(value))) return '-'
+    return (Number(value) / 100).toFixed(2) + (unit ? ' ' + unit : '')
 }
 
 export function timestamp(seconds: number, detail = false) {

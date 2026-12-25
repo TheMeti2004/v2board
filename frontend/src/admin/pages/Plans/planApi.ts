@@ -84,12 +84,13 @@ export async function fetchPlans(signal: AbortSignal) {
         get(`${window.settings.secure_path}/config/fetch?key=site`, signal),
     ])
     if (!isRecord(user) || typeof user.email !== 'string' || !isRecord(config) ||
-        !isRecord(config.site) || typeof config.site.currency !== 'string' ||
-        typeof config.site.currency_symbol !== 'string') {
+        !isRecord(config.site) ||
+        (config.site.currency !== null && typeof config.site.currency !== 'string') ||
+        (config.site.currency_symbol !== null && typeof config.site.currency_symbol !== 'string')) {
         throw new TypeError('Invalid admin or site response')
     }
     return { email: user.email, plans, groupNames,
-        currency: config.site.currency, symbol: config.site.currency_symbol }
+        currency: config.site.currency?.trim() ?? '', symbol: config.site.currency_symbol?.trim() ?? '' }
 }
 
 export async function write(

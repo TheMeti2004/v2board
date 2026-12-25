@@ -1,0 +1,58 @@
+{
+  "fontawesome": {
+    "count": 30,
+    "sha256": "76a94bf9b07318f7efe1e9524c699f10fc6557805fec13b867630239614334f7"
+  },
+  "simpleline": {
+    "count": 10,
+    "sha256": "ad046fbafc6aa4d6949f830d362507e837c86401a2394d61dee8ca2dc5db4617"
+  },
+  "legacy-css": {
+    "count": 12,
+    "sha256": "66dc4ccdc655c3c7a1f55a3300da00f90146f2be0df2fa768d634e639a7685a8"
+  },
+  "legacy-js": {
+    "count": 6,
+    "sha256": "456510c860d7833a914ea0e376d6e1abb409115b60f8930cbcce946ea63d7583"
+  },
+  "logos": {
+    "count": 14,
+    "sha256": "cdab1c1ca3b886cae2c6eb7a5ee991be149532bc9cbec731d8e78d5ad99d9c47"
+  },
+  "paytaro": {
+    "count": 4,
+    "sha256": "4995e22c8f573885b8da54c8703682496e28ae60489a7cc283034a5e539f5763"
+  },
+  "artwork": {
+    "count": 1,
+    "sha256": "1774ea45f1a6b30a8b548775a0c435f759831ea2c09e81f43b29d8715cfb2491"
+  },
+  "admin-text": {
+    "count": 3,
+    "sha256": "6b9069dc07175200baf1cd403c64c31accd2063e6ce820c93385cfdaee089c33"
+  },
+  "user-text": {
+    "count": 8,
+    "sha256": "ea09780e36c8c6397c76b97cce48d35e61f0e1ff3016ecf909125d850407f283"
+  },
+  "rules": {
+    "count": 7,
+    "sha256": "95d9f78f8bb7fe79a7e59d6903c82dd40597103f785638e31cad6e79a3c5bc53"
+  },
+  "notices": {
+    "count": 5,
+    "sha256": "11c146dd193342c7c65836d605d32e40f62d4342c2502337aee8c4021da879f5"
+  },
+  "composer": {
+    "count": 2,
+    "sha256": "ecb3d5c6e8b28ffcbd19dc9aa85309919ed93fc5e8e52281c13c592a65dd2d3e"
+  },
+  "npm": {
+    "count": 2,
+    "sha256": "eedaf3231e332ed3c11d89b5a31c03e956db544869efed7c53b62343acf0cbda"
+  },
+  "npm-notices": {
+    "count": 1,
+    "sha256": "194287c2ee46ff9489e2bac39167d5dd659ef4fac24fcf15e8e9101bb8c6bf5f"
+  }
+}

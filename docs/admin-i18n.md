@@ -1,5 +1,18 @@
 # Admin panel translations
 
+The admin and customer switches are independent. In `preview`, request
+`?ui=preview#/dashboard` on the private admin path in local or testing.
+In `new`, a verified release uses the rebuilt entry on supported routes.
+`?ui=legacy#/dashboard` requests the original entry. See the
+[mode and fallback checks](release.md#p12-panel-checks).
+
+The theme editor translates the built-in default theme's label keys.
+Preserve the stored keys and values in
+[config.json](../public/theme/default/config.json). Customer text comes
+from the default theme dictionaries and React pages. A custom theme owns
+its template and translations. Changing the admin language does not
+translate plan names, articles or customer content.
+
 The admin panel defaults to English. With the four-language picker enabled, the login and header menus save the selection in `v2board.admin.language.v1`. The earlier picker uses `v2board.admin.locale`. The preference applies to everyone using the same browser profile and site. The customer panel keeps its own language preference.
 
 ## Editing labels

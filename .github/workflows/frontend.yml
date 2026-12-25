@@ -1,9 +1,19 @@
 name: Frontend
 on:
   workflow_dispatch:
+    inputs:
+      clean_matrix:
+        description: Run the four-language matrix on a separate clean seed
+        type: boolean
+        default: false
   # Backend, Docker and test changes can affect both panels and the release inventory.
   push:
+    branches: [develop, master]
   pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -21,9 +31,30 @@ jobs:
           node-version-file: frontend/.nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Check release inventory rules and audit the complete npm lock
+        run: |
+          node --test tests/release/assets.test.mjs
+          node scripts/check-npm-audit.mjs
       - run: npm --prefix frontend ci
       - run: npm --prefix frontend test
-      - run: node --test tests/admin-i18n.test.js
+      - run: node --test tests/admin-i18n.test.js tests/release/readiness.test.mjs
+      - name: Run the isolated language and viewport matrix
+        if: github.event_name == 'workflow_dispatch' && inputs.clean_matrix
+        run: node scripts/test-readiness.mjs matrix "$RUNNER_TEMP/panel-matrix"
+      - name: Record synthetic matrix results
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.clean_matrix
+        run: |
+          cd "$RUNNER_TEMP/panel-matrix"
+          {
+            echo '#### Panel matrix'
+            for file in summary.json cases.json; do
+              if test -f "$file"; then
+                echo '```json'
+                cat "$file"
+                echo '```'
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
       # test:e2e builds both panels. Keep the loopback ports exclusive to this step.
       - name: Build both panels and run the complete browser suite
         run: npm --prefix frontend run test:e2e -- --forbid-only --reporter=list
@@ -32,8 +63,10 @@ jobs:
           node scripts/package.mjs "$GITHUB_SHA" "$RUNNER_TEMP/packages"
           cd "$RUNNER_TEMP/packages"
           sha256sum --check SHA256SUMS
-          mkdir full from-git
+          mkdir full from-git overlay
           tar -xzf "v2board-$GITHUB_SHA.tar.gz" -C full
+          tar -xzf "v2board-$GITHUB_SHA-assets.tar.gz" -C overlay
+          node "$GITHUB_WORKSPACE/scripts/check-assets.mjs" full overlay "$GITHUB_SHA" "$(cat release.sha256)"
           git -C "$GITHUB_WORKSPACE" -c core.autocrlf=false -c core.eol=lf archive "$GITHUB_SHA" | tar -xf - -C from-git
           tar -xzf "v2board-$GITHUB_SHA-assets.tar.gz" -C from-git
           for tree in full from-git; do
@@ -41,9 +74,14 @@ jobs:
             test -s "$tree/composer.lock"
             php "$GITHUB_WORKSPACE/scripts/release.php" verify "$tree" "$GITHUB_SHA" "$(cat release.sha256)"
           done
+      # Retaining an artifact on a public fork also requires cleared provenance.
+      - name: Require documented clearance before retaining packages
+        if: github.event_name == 'workflow_dispatch' && !inputs.clean_matrix && vars.RETAIN_REVIEWED_PACKAGES == 'true'
+        working-directory: ${{ runner.temp }}/packages
+        run: node "$GITHUB_WORKSPACE/scripts/check-assets.mjs" full overlay "$GITHUB_SHA" "$(cat release.sha256)" --public
       # Only a deliberate manual run retains the candidate. No release or deploy.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'workflow_dispatch' && vars.RETAIN_REVIEWED_PACKAGES == 'true'
+        if: github.event_name == 'workflow_dispatch' && !inputs.clean_matrix && vars.RETAIN_REVIEWED_PACKAGES == 'true'
         with:
           name: v2board-${{ github.sha }}
           path: |

@@ -4,6 +4,10 @@
     'use strict';
     const root = document.documentElement;
     const text = window.settings.i18n[root.lang];
+    const membership = {
+        'en-US': 'Membership discount', 'fa-IR': 'تخفیف عضویت',
+        'ru-RU': 'Скидка участника', 'zh-CN': '会员折扣'
+    }[root.lang] || text['折扣'];
     const pendingCheckout = 'v2board:order:pending-checkout';
     let store;
     let lastPath;
@@ -97,23 +101,56 @@
         if (price) price.data = (minor / 100).toFixed(2);
     }
 
+    function adjustment(label, key, title, minor, config) {
+        let row = label.parentElement.querySelector('.estimate-' + key);
+        if (!minor) {
+            row?.remove();
+            return;
+        }
+        if (!row) {
+            row = document.createElement('div');
+            row.className = 'estimate-' + key + ' row no-gutters py-3 border-bottom border-secondary';
+            const name = document.createElement('div');
+            const value = document.createElement('bdi');
+            name.className = 'col-8';
+            value.className = 'col-4 text-right';
+            value.dir = 'ltr';
+            row.append(name, value);
+            label.before(row);
+        }
+        replace(row.firstElementChild, title);
+        replace(row.lastElementChild, '-' + (config.currency_symbol || '') + (minor / 100).toFixed(2));
+    }
+
     function estimate(main, state) {
         const { plan, selectPeriod } = state.plan;
         const price = Number(plan?.[selectPeriod]);
         if (!Number.isSafeInteger(price) || price < 0) return;
         const total = main.querySelector('#cashier .text-light > h1');
         if (!total) return;
-        replace(total.previousElementSibling, text['总计'] + ' (' + text['预估'] + ')');
-        // Round the reduction once in minor units, before subtraction.
+        const label = total.previousElementSibling;
+        replace(label, text['总计'] + ' (' + text['预估'] + ')');
+        // Match PlanDetail/order.ts. Keep the original coupon row and show the
+        // remainder of the combined discount so the rows add up to the cent.
         const offer = state.coupon.coupon;
-        let reduction = 0;
-        if (offer.name) {
-            const value = Number(offer.value);
-            if (!Number.isSafeInteger(value) || value < 0) return;
-            reduction = Math.min(price, Number(offer.type) === 1 ? value : Math.round(price * value / 100));
-            setPrice(total.parentElement.querySelector(':scope > div > .row .col-4'), reduction);
-        }
-        setPrice(total, price - reduction);
+        const account = state.user.userInfo || {};
+        const positive = raw => {
+            const n = Number(raw);
+            return Number.isSafeInteger(n) && n > 0 ? n : 0;
+        };
+        const member = Math.min(100, positive(account.discount));
+        const value = offer.name ? positive(offer.value) : 0;
+        const fixed = Number(offer.type) === 1 ? value : 0;
+        const percent = Number(offer.type) === 2 ? Math.min(100, value) : 0;
+        const coupon = Math.min(price, fixed + Math.round(price * percent / 100));
+        const reduction = Math.min(price, fixed + Math.round(price * Math.min(100, percent + member) / 100));
+        const active = (state.order.orders || []).filter(order => order.status < 2);
+        const refund = active.length === 1 && active[0].status === 0 ? positive(active[0].balance_amount) : 0;
+        const wallet = Math.min(price - reduction, positive(account.balance) + refund);
+        if (offer.name) setPrice(total.parentElement.querySelector(':scope > div > .row .col-4'), coupon);
+        adjustment(label, 'member', membership + ' (' + member + '%)', reduction - coupon, state.comm.config);
+        adjustment(label, 'wallet', text['余额支付'], wallet, state.comm.config);
+        setPrice(total, price - reduction - wallet);
     }
 
     function coupon(main, state) {
@@ -323,6 +360,10 @@
             const state = store.getState();
             const config = state.comm.config;
             if (path === '#/order' && lastPath !== path) store.dispatch({ type: 'comm/config' });
+            // A navigation inside the old UI can reuse the balance cached before a save or refund.
+            if (path.startsWith('#/plan/') && lastPath !== path && state.user.userInfo?.email && !state.user.getUserInfoLoading) {
+                store.dispatch({ type: 'user/getUserInfo' });
+            }
             lastPath = path;
             main.classList.toggle('customer-orders', path === '#/order');
             if (path.startsWith('#/plan/')) coupon(main, state);

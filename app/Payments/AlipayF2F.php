@@ -6,6 +6,8 @@
 namespace App\Payments;
 
 class AlipayF2F {
+    private $config;
+
     public function __construct($config)
     {
         $this->config = $config;

@@ -1,5 +1,29 @@
 import { locale } from '../../i18n'
 
+const summary = {
+  'en-US': {
+    member: 'Membership discount',
+    refund: 'This estimate assumes you cancel the pending order and recover the amount held in your wallet.',
+    adjustment: 'The invoice will account for any remaining subscription credit before using your wallet.',
+  },
+  'fa-IR': {
+    member: 'تخفیف عضویت',
+    refund: 'این برآورد با فرض لغو سفارش قبلی و بازگشت مبلغ کسرشده از کیف پول است.',
+    adjustment: 'در فاکتور، اعتبار باقی‌ماندهٔ اشتراک پیش از کسر از کیف پول محاسبه می‌شود.',
+  },
+  'ru-RU': {
+    member: 'Скидка участника',
+    refund: 'Расчёт предполагает отмену неоплаченного заказа и возврат средств на баланс.',
+    adjustment: 'В счёте остаток по подписке будет учтён до списания средств с баланса.',
+  },
+  'zh-CN': {
+    member: '会员折扣',
+    refund: '此估算假设您取消待支付订单，已扣余额将退回钱包。',
+    adjustment: '账单会先抵扣剩余订阅价值，再使用钱包余额。',
+  },
+}
+export const pricing = summary[locale as keyof typeof summary] ?? summary['en-US']
+
 // Additional states absent from the theme dictionaries.
 const labels = {
   'en-US': {

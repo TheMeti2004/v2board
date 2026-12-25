@@ -95,8 +95,22 @@ final class SettingsFile
         // rebuild never clears or partially overwrites the last working cache.
         $cache = app()->getCachedConfigPath();
         $stage = $cache . '.' . bin2hex(random_bytes(12)) . '.tmp';
-        $original = $_SERVER['APP_CONFIG_CACHE'] ?? null;
-        $_SERVER['APP_CONFIG_CACHE'] = $stage;
+        // A theme initialization or a site settings save is not a deployment.
+        // Use the published selectors even if FPM started with different defaults.
+        // A deliberate artisan config:cache outside this writer still changes them.
+        $overrides = ['APP_CONFIG_CACHE' => $stage];
+        $frontend = is_file($cache) ? ((require $cache)['frontend'] ?? null) : null;
+        if (is_array($frontend)) {
+            $overrides += [
+                'ADMIN_UI' => $frontend['admin'],
+                'USER_UI' => $frontend['user'],
+                'PANEL_LANGUAGE_ENABLED' => $frontend['preferences']['language'] ? 'true' : 'false',
+                'PANEL_DISPLAY_TIME_ENABLED' => $frontend['preferences']['display'] ? 'true' : 'false',
+                'PANEL_ACCOUNT_PREFERENCES_ENABLED' => $frontend['preferences']['account'] ? 'true' : 'false',
+            ];
+        }
+        $original = array_intersect_key($_SERVER, $overrides);
+        $_SERVER = $overrides + $_SERVER;
         try {
             if (app()->getCachedConfigPath() !== $stage || Artisan::call('config:cache') !== 0 || !is_file($stage)) {
                 throw new RuntimeException('Configuration rebuild failed.');
@@ -104,13 +118,12 @@ final class SettingsFile
             $compiled = require $stage;
             $value = $path === config_path('v2board.php') ? ($compiled['v2board'] ?? null)
                 : ($compiled['theme'][basename($path, '.php')] ?? null);
-            if ($value !== $expected) {
+            if ($value !== $expected || ($frontend !== null && ($compiled['frontend'] ?? null) !== $frontend)) {
                 throw new RuntimeException('Configuration verification failed.');
             }
             self::publish($stage, $cache);
         } finally {
-            if ($original === null) unset($_SERVER['APP_CONFIG_CACHE']);
-            else $_SERVER['APP_CONFIG_CACHE'] = $original;
+            $_SERVER = $original + array_diff_key($_SERVER, $overrides);
             if (is_file($stage)) unlink($stage);
         }
     }

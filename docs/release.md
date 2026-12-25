@@ -4,7 +4,7 @@ This runbook targets Linux with a local filesystem supporting atomic rename and 
 
 The two panels still default to `legacy`. Preparing a candidate, changing a panel setting, publishing a release and deleting the fallback are separate decisions. Review [the outstanding asset and dependency items](assets.md) first. Do not run `init.sh` or the upstream updater on an existing installation. Release activation makes no schema changes. Keep account sync disabled on existing installations until the separate [schema 001 rehearsal and upgrade](p11-preferences.md#schema-001-and-rollback) is complete.
 
-Run `node scripts/test-php85.mjs` before packaging. This verifies both dependency sets in fresh containers, including health checks through PHP-FPM. Keep the P8 checkout and its images, dependencies and caches separate.
+Run `node scripts/test-php85.mjs` before packaging. This verifies both dependency sets in fresh containers, including health checks through PHP-FPM. Also run `node scripts/check-npm-audit.mjs` and the [two-archive inventory](assets.md) before considering distribution. Keep the P8 checkout and its images, dependencies and caches separate.
 
 ### Choose the installation path
 
@@ -27,7 +27,7 @@ node scripts/package.mjs "$REV" "$OUT" "$RECORD"
 (cd "$OUT" && sha256sum --check SHA256SUMS)
 ```
 
-The Frontend workflow verifies both formats. Only a manual run with repository variable `RETAIN_REVIEWED_PACKAGES=true` retains the candidate as a workflow artifact. Keep this disabled until the contents are approved for redistribution. No workflow deploys a version.
+The Frontend workflow verifies both formats. Only a manual run with the clean matrix disabled and repository variable `RETAIN_REVIEWED_PACKAGES=true` retains the candidate as a workflow artifact. Keep this disabled until the contents are approved for redistribution. No workflow deploys a version.
 
 Keep the separate build record outside the package directory. The record pins both archives, the inventory and the root lock from the same commit. Keep the contents of `SHA256SUMS`, `release.sha256` and the full Git SHA in a trusted release record. Validate them through an independent trusted channel before extraction. A digest from an untrusted download alone cannot establish provenance. Use the same build for both formats. The release inventory includes the Node version, commit, file hashes, Vite manifest and assets. Composer uses the committed lockfile. Neither delivery path needs Node on the server.
 
@@ -179,6 +179,262 @@ php artisan schedule:list
 ```
 
 Check the health endpoint, the scheduler heartbeat, failed jobs, pending orders and wallet totals. On rollback repeat the same process with the old PHP version and its dependencies. Never reimport historical SQL or flush shared Redis to change versions.
+
+<a id="p12-rollback"></a>
+
+## P12 rollback to merged P11
+
+Use this rehearsal for existing P11 installations with schema 001. Keep the P11
+and P9 exercises below for older sources. The trial uses disposable MySQL, Redis
+and FPM services and synthetic accounts. Never point it at a live install.
+Keep all output private, including screenshots and trusted records.
+
+1. Build the merged P11 revision `e58b6dc32a17ff32266ec92d43b447abd781e69e` in
+   its own clean checkout using step 1. Keep its directory and independent build
+   record as `P11` and `P11_RECORD`. The unmerged feature tip and the pre-P11
+   calendar backport cannot stand in for the merge.
+2. Build the committed candidate separately. Use the actual candidate checkout
+   to run the commands below. Its HEAD must descend from the merge. The same
+   lock and JS chunks may appear on both sides, but the revision, inventory
+   pin and both archive hashes must distinguish the two releases. Validate the
+   [asset register](assets.md) separately. Rebuild and repeat after any merge.
+3. Prepare the browser prerequisites, pinned PHP 8.5 image, PHP 8.2 negative
+   test image and Composer cache directories described below. Each cache must
+   contain a `files` subdirectory. A shared read-only download cache is fine
+   for identical locks. Never share installed vendor trees. Reserve loopback
+   18081 for UTC and 18082 for Shanghai. Create a new private `EVIDENCE` parent.
+
+```sh
+set -eu
+node --test tests/release/targets.test.mjs
+node tests/backend/install.mjs
+node tests/release/trial.mjs "$P11" "$OUT" "$OLD_CACHE" "$NEW_CACHE" "$RECORD" "$EVIDENCE/utc" p12-utc matrix both "$P11_RECORD"
+node tests/release/trial.mjs "$P11" "$OUT" "$OLD_CACHE" "$NEW_CACHE" "$RECORD" "$EVIDENCE/shanghai" p12-shanghai matrix both "$P11_RECORD"
+```
+
+The installer test separately checks a backup restored into a disposable
+pre-001 database. The preview leaves 28 tables, applying the change twice leaves
+29, and an incompatible table must stop the upgrade with its original data intact.
+In the P12 rehearsal the previous release already has 001. Every switch requires
+a successful read-only `001 ready` check. Do not repair a pending or incompatible
+installation as part of activation.
+
+For each zone inspect both `package-p12-<zone>/package.json` and
+`git-p12-<zone>/git.json` inside the corresponding evidence directory.
+The first uses two full archives. The second uses each Git export with its own
+matching overlay. Require all four results from the same pair of trusted records.
+
+- Confirm both installed revisions, digests and the expected operational clock.
+  The trial verifies the serving FPM pool and the shared settings after each
+  switch. The UTC site has installation markers. The Shanghai site predates them.
+- Check 35 routes, ticket reads during pool changes, the retained authenticated
+  tab and the refusal list. A wrong pin, incompatible calendar or damaged
+  rollback source must leave the candidate serving requests.
+- Within each run require one unchanged preference digest from P11 through the
+  upgrade, refused rollback, successful rollback and return. The synthetic user
+  chooses Persian and Asia/Tehran before switching. A different user creates
+  and cancels an order on P12. The same open tab must read the same order from
+  both releases. Compare its four digests within that run. Order numbers vary
+  between independent fixtures.
+- Check the four ledger checkpoints. Each intentionally processes one new
+  500-unit test deposit exactly once. Pending amount stays at 700, paid total
+  ends at 3000, wallet at 2000 and one cancelled browser order remains.
+  Do not restore an old database snapshot to undo a release switch.
+
+<a id="p12-switch"></a>
+
+## P12 private switch rehearsal
+
+Use the two independent records, caches and isolated runner from the
+[P11 rollback exercise](#p12-rollback). Choose an empty
+private directory for `EVIDENCE`. Run each profile on its own disposable
+database. Reserve 18081 for fresh and UTC, and 18082 for both Shanghai
+profiles and the two traffic runs. Never include a live environment file,
+database, mail transport or payment provider.
+
+```sh
+set -eu
+node --test tests/release/switches.test.mjs tests/release/canary.test.mjs
+for profile in fresh utc shanghai older
+do
+  node tests/release/trial.mjs "$P11" "$OUT" "$OLD_CACHE" "$NEW_CACHE" "$RECORD" \
+    "$EVIDENCE/$profile" "p12-$profile" --switch both "$P11_RECORD"
+done
+node tests/release/trial.mjs "$P11" "$OUT" "$OLD_CACHE" "$NEW_CACHE" "$RECORD" \
+  "$EVIDENCE/progressive" p12-shanghai --canary package "$P11_RECORD"
+node tests/release/trial.mjs "$P11" "$OUT" "$OLD_CACHE" "$NEW_CACHE" "$RECORD" \
+  "$EVIDENCE/stop" p12-shanghai --rehearse-stop package "$P11_RECORD"
+node tests/release/switches.mjs "$EVIDENCE" "$P11_RECORD" "$RECORD"
+```
+
+Each profile runs once with the complete archives and once with Git exports
+and their own matching asset archives. Fresh installs use the real installer
+and opt into the three preference flags after installation. Existing sites
+start on merged P11 with either the UTC marker or the original Shanghai
+calendar. The older case starts with the pre-001 schema from `f41ff8d8`,
+tests a restore, and uses merged P11 to preview and apply 001 twice before
+activation. Keep the historical P11 runtime rehearsal as separate evidence.
+
+The test restores each dump on a second MySQL service and compares a repeat
+dump. It also compares copies of the shared settings and public overrides.
+Only hashes survive teardown. The older case adds a pre-001 copy. The two
+normal copies cover the initial state and the state before rollback. Keep the
+live test database and Redis in place through both version changes. Back up
+real uploads and Redis separately before any deployment.
+
+On the candidate, verify both legacy interfaces, the new admin alone, both
+legacy interfaces again, the new customer interface alone and finally both
+new interfaces. Chrome reloads the same authenticated plan tabs without UI
+overrides. Check the visible control and loaded scripts as well as HTML.
+Each checkpoint drains a synthetic 500-unit deposit and records the worker
+counts, queue remainder, usage, expiry and schedule. The scheduler sample
+checks one running process between minute boundaries. It does not exercise a
+full daily cycle. Roll back to merged P11 with its own assets, configuration
+cache and FPM pool. Require both legacy entries, a working retained order tab,
+the original session, unchanged preferences and receipts. Return to the
+candidate and repeat the checks. Never revert data to undo a UI switch.
+
+The traffic exercise is separate. Only the Shanghai upgrade package supports
+these P12 percentages. Keep the legacy interfaces on both pools. Verify 20
+synthetic cohorts at 0, 5, 25, 50 and 100 percent, including account roles,
+health, email and deposit reconciliation. In the stop run only the copy of the
+5 percent wallet measurement changes by one unit. Require an immediate return
+to merged P11 for all 20 original sessions with the original ledger intact.
+Any unexpected error still fails the run. Keep manual and distribution holds
+open even when all automated checks pass.
+
+<a id="p12-panel-checks"></a>
+
+## P12 interface selection and recovery
+
+Use the [repeatable source and package checks](p12-readiness.md) to test
+one selected format on a fresh install and through a P11 rollback.
+
+A setting alone cannot confirm which UI was served. Keep the installer and the
+live site's flags unchanged during this exercise. Use the same isolated builder,
+trusted records and dependencies as the P12 rollback rehearsal. With a new
+private output parent and the candidate checked out, run these two commands.
+
+```sh
+node tests/release/trial.mjs "$P11" "$OUT" "$OLD_CACHE" "$NEW_CACHE" "$RECORD" "$EVIDENCE/fresh" p12-fresh --panels package "$P11_RECORD"
+node tests/release/trial.mjs "$P11" "$OUT" "$OLD_CACHE" "$NEW_CACHE" "$RECORD" "$EVIDENCE/existing" p12-shanghai --panels git "$P11_RECORD"
+```
+
+The fresh profile uses the real installer and verifies the unchanged defaults.
+Only after a successful read-only check for schema 001 does the disposable site
+enable all three features in its test cache. English, Persian, Simplified Chinese
+and Russian are available. The upgrade starts on merged P11 with a Shanghai
+calendar, language and display enabled and account synchronization disabled.
+The switch must preserve the site's decisions. An existing UTC site can also be
+tested with `p12-utc --panels`. Use `both` for both formats of each profile.
+
+| Configured mode | Ordinary supported route | Explicit preview in local or testing | Explicit legacy |
+| --- | --- | --- | --- |
+| `legacy` | Original | Original | Original |
+| `preview` | Original | Rebuilt when available | Original |
+| `new` | Verified rebuilt entry | Verified rebuilt entry | Original |
+
+The query parameter precedes the hash. For example, `/?ui=preview#/plan`
+requests a local preview and `/?ui=legacy#/plan` requests the original user
+page. Production ignores preview requests in preview mode. Custom themes keep
+their own template. Unsupported hash routes may still need the original UI.
+
+The test-only CLI reads the effective settings and checks the entry, CSS, shared
+chunks and original bundles in an activated release. Its fault operations are
+restricted to the disposable candidate. The browser independently checks actual
+network resources, visible controls, the destination, language, title and layout
+on direct navigation and reload. Each private `panels.json` contains the mode,
+query type, file checks and observed UI without credentials or administrator
+paths. Treat a mismatch as a failure even on HTTP 200.
+
+- A damaged panel entry or stylesheet affects that panel alone. A damaged shared
+  dependency can require both panels to use the original UI. A packaged preview
+  observes the release pin. An unpackaged local preview checks file availability
+  and has no independent integrity record.
+- When a new entry cannot be fetched at startup the browser can switch once to
+  the original entry. If the original is also unavailable, a localized message
+  and keyboard-accessible retry remain. The loader never replays a form or
+  retries a payment. Fix the assets before retrying. Do not retry an uncertain
+  payment without checking the order first.
+- Automatic theme initialization and site saves must retain the deployed frontend
+  modes and preference flags. Make intentional changes through the deployment
+  configuration, rebuild the cache explicitly and verify both entries again.
+  The custom theme check exercises its first request and then opens the admin
+  panel with the same configuration.
+
+Run `frontend/tests/e2e/p12-recovery.spec.ts` with the normal browser suite to
+exercise network failures with account sync disabled. Full package corruption
+tests run only inside the private release exercise.
+
+## P12.4 administrator checks
+
+Use the [browser prerequisites](../CONTRIBUTING.md) and a private checkout. The
+build replaces assets under `public/build`. Keep the running site's checkout and
+its data separate. Run one project at a time on loopback port 18080. Set
+`P124_CAPTURE` to an empty private directory outside the repository to keep
+screenshots and per-interface JSON records. The variable is optional.
+
+```sh
+P12_ADMIN=empty npm --prefix frontend run test:e2e -- p12-admin.spec.ts
+P12_ADMIN=full npm --prefix frontend run test:e2e -- p12-admin.spec.ts p12-controls.spec.ts p12-admin-money.spec.ts
+```
+
+In PowerShell set `$env:P12_ADMIN` for each run and remove it with
+`Remove-Item Env:P12_ADMIN` before using the standard seed. Both commands
+create disposable MySQL, Redis and Laravel services. The alternate seed is
+for these specs only. Run the normal browser suite separately for group and
+plan changes, nodes, routing, payment configuration, themes, queues, settings
+tabs, filtering across pages, lost replies and independent panel recovery.
+
+The route check covers both the original and rebuilt scripts. Each pass
+checks 19 routes at 1440, 768, 390 and 320 CSS pixels. It verifies the loaded
+script, rendered interface, route, title, content, overlays, horizontal overflow
+and browser errors. It blocks mutations while recording pages. Use the
+[package drill above](#p12-panel-checks) for activation and
+rollback with verified release files.
+
+| Surface | Empty fixture | Full fixture |
+| --- | --- | --- |
+| Login, root, dashboard | Empty email, default currency and no order history | Filled email, EUR and synthetic activity |
+| System settings and theme | Default settings and installed theme | Named site and installed theme |
+| Plans, groups, users and orders | No plans, groups or orders. The admin remains signed in, so Laravel receives a filter matching nobody. | Three plans, two groups, two admins, seven customers and a completed order |
+| Notices, knowledge, tickets and thread | No posts, empty open inbox, closed ticket without messages | Notice, article, open ticket and question |
+| Coupons and gift cards | Empty tables | Fixed amounts and validity windows with seconds |
+| Payments, routing and nodes | Empty tables | Disabled gateway, rule and inactive node with a reserved hostname |
+| Queue | Idle test service | Simulated workload for the six configured Horizon queues |
+
+Two independent administrator sessions edit the same language policy. The
+second save must preserve the newer policy and the stale draft until reload.
+The rebuilt bulk workflow checks a cancelled preview, membership changes,
+cross-admin consent, customer denials, double clicks and replay. Verify exact
+member IDs before and after each operation. The original interface retains
+its earlier confirmation flow. Run `workflows.spec.ts` with the normal seed
+to repeat the [baseline](p12-baseline.md) filtered cancellation check.
+The original queue monitor can leave an unknown
+custom queue name blank. The rebuilt monitor displays the name. The workload
+fixture covers the names in `config/horizon.php`.
+
+Prices and commissions use the site's current display unit. Changing the
+display setting does not convert balances or reconstruct historical currencies.
+Reopen a saved plan, coupon, gift card and order. Compare minor units, validity
+timestamps and cancellation status with the API. Read the ticket reply after
+reload and again in the original panel. These checks use synthetic accounts,
+no live payment and no external delivery.
+
+## P12 customer checks
+
+Use the [customer and payment drill](p12-payments.md) for all 16 routes,
+wallet and coupon reconciliation, the gateway inventory, standalone QR,
+Redis redelivery and per-recipient message checks. Run the special seed
+separately from ordinary workflows. Keep provider sandbox approval and
+deployment support for the standalone page as separate evidence.
+
+## P12.6 languages and accessibility
+
+Run the [browser and accessibility checks](p12-accessibility.md) on the
+candidate. Keep the four language reviews, administrator and customer
+explanations, phone checks and screen-reader results separate from automation.
+Record outstanding items before making any public readiness claim.
 
 ## P11 release rehearsal
 

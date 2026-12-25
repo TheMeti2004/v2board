@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { adminList, adminPost, tr } from '../../api'
+import { dialogTrigger } from '../../../shared/dialog'
 import { AdminModal } from '../../components/GroupDialog'
 import { Pager } from '../../components/Records'
 import { previewLabels } from '../../locales/preview'
@@ -183,7 +184,7 @@ export function Tickets() {
                                             href={'#/ticket/' + row.id + ticketQuery(filters)}>{t('查看')}</a>
                                         <span className="ant-divider ant-divider-vertical" aria-hidden="true" />
                                         <button className="ticket-link ant-btn-link" type="button" data-testid="ticket-close"
-                                            disabled={!!row.status || busy} onClick={() => setTarget(row)}>{t('关闭')}</button>
+                                            disabled={!!row.status || busy} onClick={dialogTrigger(() => setTarget(row))}>{t('关闭')}</button>
                                     </td>
                                 </tr>
                             })}</tbody>

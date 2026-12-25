@@ -141,6 +141,8 @@ The version covers both language policies and the enabled display policy. A chan
 
 Run `npm --prefix frontend run test:e2e -- p11-settings.spec.ts settings.spec.ts` to exercise both interfaces against an isolated site. The language tests opt in with a separate test-only cache. No changes to the local installation are required.
 
+<a id="api-language"></a>
+
 ## API language
 
 Request localization works independently of the browser picker switch. The application's base and fallback locale is `en-US`. Send one complete enabled code in `Content-Language`. Preview and the enabled Legacy integration also send `X-V2Board-Panel` on same-origin API requests. With the switch off, the old admin bundle requests English for Persian.

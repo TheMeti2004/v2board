@@ -140,7 +140,8 @@ export function PlanDrawer({ plan, actions, feedback, onCancel, onSaved }: Props
                                     <span className="ant-divider-inner-text">
                                         {t('售价设置 ')}
                                         <i className="si si-info" aria-hidden="true" title={t('将金额留空则不会进行出售')} />
-                                        <span className="sr-only">{t('将金额留空则不会进行出售')} {data.currency}</span>
+                                        <span className="sr-only">{t('将金额留空则不会进行出售')}</span>
+                                        {(data.currency || data.symbol) && <> · <bdi>{data.currency || data.symbol}</bdi></>}
                                     </span>
                                 </div>
                                 <div className="ant-row">

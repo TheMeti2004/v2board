@@ -244,6 +244,22 @@ final class NotificationTest extends TestCase
         $this->assertCount(2, $inbox->messages());
     }
 
+    public function test_expiry_reminders_use_elapsed_seconds_even_across_a_clock_change(): void
+    {
+        $this->install();
+        $this->prefer(1, 'user', 'fa-IR', 'Europe/Berlin');
+        $recipient = User::findOrFail(1);
+        $recipient->expired_at = strtotime('2028-03-26 12:00:00 Europe/Berlin');
+        $mail = new MailService();
+        foreach ([86401 => 0, 86400 => 0, 86399 => 1, 1 => 1, 0 => 0, -1 => 0] as $seconds => $expected) {
+            Queue::fake();
+            $this->travelTo(now()->setTimestamp($recipient->expired_at - $seconds), function () use ($recipient, $mail, $expected) {
+                $mail->remindExpire($recipient);
+                $this->assertCount($expected, Queue::pushed(SendEmailJob::class));
+            });
+        }
+    }
+
     public function test_scheduled_reminders_keep_their_owners_across_batches(): void
     {
         $this->install();

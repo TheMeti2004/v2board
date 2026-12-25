@@ -31,7 +31,7 @@ function Row({ label, children }: { label: string, children: ReactNode }) {
     return <div className="order-field"><span>{window.adminI18n.t(label)}</span><bdi>{children}</bdi></div>
 }
 
-export function OrderDetails({ row, onClose }: { row: Order, onClose: () => void }) {
+export function OrderDetails({ row, unit, onClose }: { row: Order, unit: string, onClose: () => void }) {
     const { t } = window.adminI18n
     const [order, setOrder] = useState<Details>()
     const [buyer, setBuyer] = useState<string>()
@@ -78,19 +78,19 @@ export function OrderDetails({ row, onClose }: { row: Order, onClose: () => void
                             <Row label="订阅计划">{row.plan_name ?? '-'}</Row>
                             <Row label="回调单号">{order.callback_no || '-'}</Row>
                             <div className="ant-divider ant-divider-horizontal" />
-                            <Row label="支付金额">{amount(order.total_amount)}</Row>
-                            <Row label="余额支付">{amount(order.balance_amount)}</Row>
-                            <Row label="优惠金额">{amount(order.discount_amount)}</Row>
-                            <Row label="退回金额">{amount(order.refund_amount)}</Row>
-                            <Row label="折抵金额">{amount(order.surplus_amount)}</Row>
+                            <Row label="支付金额">{amount(order.total_amount, unit)}</Row>
+                            <Row label="余额支付">{amount(order.balance_amount, unit)}</Row>
+                            <Row label="优惠金额">{amount(order.discount_amount, unit)}</Row>
+                            <Row label="退回金额">{amount(order.refund_amount, unit)}</Row>
+                            <Row label="折抵金额">{amount(order.surplus_amount, unit)}</Row>
                             <div className="ant-divider ant-divider-horizontal" />
                             <Row label="创建时间"><bdi dir="ltr">{timestamp(order.created_at, true)}</bdi></Row>
                             <Row label="更新时间"><bdi dir="ltr">{timestamp(order.updated_at, true)}</bdi></Row>
                             {!!order.invite_user_id && Number(order.status) === 3 && <>
                                 <div className="ant-divider ant-divider-horizontal" />
                                 <Row label="邀请人"><Email email={inviter} referrer /></Row>
-                                <Row label="佣金金额">{amount(order.commission_balance)}</Row>
-                                {!!order.actual_commission_balance && <Row label="实际发放">{amount(order.actual_commission_balance)}</Row>}
+                                <Row label="佣金金额">{amount(order.commission_balance, unit)}</Row>
+                                {!!order.actual_commission_balance && <Row label="实际发放">{amount(order.actual_commission_balance, unit)}</Row>}
                                 <Row label="佣金状态">{t(commissions[order.commission_status] ?? '-')}</Row>
                             </>}
                         </>}

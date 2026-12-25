@@ -1,6 +1,6 @@
 // Exercise a package and a clean Git export in temporary Compose projects.
 import { execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { connect } from 'node:net'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -12,21 +12,28 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { upgradeTrial } from './upgrade.mjs'
 import { canaryTrial } from './canary.mjs'
-import { profiles, candidate as release, stageInput } from './targets.mjs'
+import { panelTrial } from './panels.mjs'
+import { profiles, p12Targets, candidate as release, stageInput } from './targets.mjs'
 
 const { chromium, expect } = createRequire(new URL('../../frontend/package.json',import.meta.url))('@playwright/test')
 const [before, after, cache82, cache85, record, output, source = 'all', rollout = 'matrix', format = 'both', fallbackRecord] = process.argv.slice(2)
 const p11 = ['p11-utc', 'p11-upgrade'].includes(source)
-if (!output || (!p11 && !['all','fresh',...Object.keys(profiles)].includes(source)) ||
-    p11 !== !!fallbackRecord || (source === 'p11-utc' && rollout !== 'matrix') ||
-    !['matrix','--canary','--rehearse-stop'].includes(rollout) || !['both','package','git'].includes(format) ||
-    (rollout !== 'matrix' && (source === 'fresh' || format === 'git'))) {
-  throw Error('Usage: node tests/release/trial.mjs PREVIOUS_DIR NEW_DIR OLD_CACHE NEW_CACHE TRUSTED_RECORD OUTPUT [all|fresh|p8-root|p8-php85|p11-utc|p11-upgrade] [matrix|--canary|--rehearse-stop] [both|package|git] [P11_FALLBACK_RECORD]')
+const panels = rollout === '--panels'
+const switching = rollout === '--switch'
+const p12 = ['p12-utc','p12-shanghai','p12-fresh','p12-older'].includes(source)
+const utc = source === 'p11-utc' || source === 'p12-utc' || source === 'p12-fresh'
+if (!output || (!p11 && !p12 && !['all','fresh',...Object.keys(profiles)].includes(source)) ||
+    (p11 || p12) !== !!fallbackRecord || !['both','package','git'].includes(format) ||
+    ((panels || switching) && !p12) || (!panels && !switching && source === 'p12-fresh') ||
+    (!switching && source === 'p12-older') ||
+    (!panels && !switching && rollout !== 'matrix' && (utc || (p12 && (source !== 'p12-shanghai' || format !== 'package')) || source === 'fresh' || format === 'git' ||
+      !['--canary','--rehearse-stop'].includes(rollout)))) {
+  throw Error('Usage: node tests/release/trial.mjs PREVIOUS_DIR NEW_DIR OLD_CACHE NEW_CACHE TRUSTED_RECORD OUTPUT [all|fresh|p8-root|p8-php85|p11-utc|p11-upgrade|p12-utc|p12-shanghai|p12-fresh|p12-older] [matrix|--panels|--switch|--canary|--rehearse-stop] [both|package|git] [FALLBACK_RECORD]')
 }
 const cwd = fileURLToPath(new URL('../..',import.meta.url))
 const input = mkdtempSync(join(tmpdir(),'v2board-trial-'))
-// Keep the two P11 rehearsals independent of each other and the browser suite.
-const port = source === 'p11-utc' ? '18081' : source === 'p11-upgrade' ? '18082' : '18080'
+// Run only one rehearsal per calendar at a time.
+const port = utc ? '18081' : p11 || p12 ? '18082' : '18080'
 const origin = 'http://127.0.0.1:' + port
 // The controller blocks on Compose while old Nginx workers drain. Never reuse
 // one of its idle sockets across generations. Browser traffic stays untouched.
@@ -50,20 +57,23 @@ const userPages = [
   ['knowledge','user-knowledge'],['ticket','user-tickets'],['ticket/1','user-ticket-thread'],
 ]
 async function trial(method, old, target, install) {
-  const fresh = install === 'fresh' || install === 'p11-utc'
+  const fresh = install === 'fresh' || install === 'p11-utc' || install === 'p12-fresh'
   const previous = old.revision, candidate = target.revision
   const evidence = join(output, method+'-'+install)
   mkdirSync(evidence)
   const run = randomBytes(10).toString('hex')
   const env = {...process.env, BUNDLES: input, METHOD:method, PREVIOUS:previous, CANDIDATE:candidate,
     PHP_CACHE:resolve(old.profile === 'root' ? cache82 : cache85), NEXT_CACHE:resolve(cache85),
-    TRIAL_ZONE:install === 'p11-utc' ? 'UTC' : 'Asia/Shanghai', TRIAL_P11:p11 ? '1' : '0', TRIAL_PORT:port,
+    TRIAL_ZONE:utc ? 'UTC' : 'Asia/Shanghai', TRIAL_P11:p11 || p12 ? '1' : '0',
+    TRIAL_P12:p12 ? '1' : '0', TRIAL_PANELS:panels ? '1' : '0', TRIAL_PORT:port,
+    TRIAL_SWITCH:switching ? '1' : '0', TRIAL_OLDER:source==='p12-older' ? '1' : '0',
     PREVIOUS_IMAGE:old.image, CANDIDATE_IMAGE:target.image, TRIAL_FRESH:fresh ? '1' : '0',
     E2E_RUN:run, E2E_APP_KEY:'base64:'+randomBytes(32).toString('base64'),
     E2E_PASSWORD:randomBytes(24).toString('hex'), E2E_DB_PASSWORD:randomBytes(24).toString('hex')}
   for (const key of Object.keys(env)) if (/^(COMPOSE_|APP_|DB_|MYSQL_|REDIS_)/i.test(key)) delete env[key]
   const compose = (...args) => execFileSync('docker',['compose','-p','v2board-trial-'+run,
     '--env-file','.env.example','-f','tests/release/upgrade.yaml',...args],{cwd,env,encoding:'utf8',stdio:['ignore','pipe','pipe']})
+  const started = performance.now()
   const timing = {method,install,calendar:env.TRIAL_ZONE}
   const targets = {[previous]:old,[candidate]:target}
   const upgrade = upgradeTrial({compose,env,cwd,evidence,timing,fresh,targets})
@@ -107,8 +117,12 @@ async function trial(method, old, target, install) {
       assert.equal(state.users.length,8)
     }
     await health()
-    if (rollout !== 'matrix') {
-      await canaryTrial({upgrade,compose,env,origin,evidence,drill:rollout==='--rehearse-stop'})
+    if (panels) {
+      await panelTrial({upgrade,compose,env,origin,evidence,ready,health,fresh})
+      return
+    }
+    if (!switching && rollout !== 'matrix') {
+      await canaryTrial({upgrade,compose,env,origin,evidence,installed:timing.installed,drill:rollout==='--rehearse-stop'})
       return
     }
     const login = await request('/api/v1/passport/auth/login',{method:'POST',redirect:'error',
@@ -121,7 +135,7 @@ async function trial(method, old, target, install) {
     assert.equal((await request('/')).status,200,'first theme initialization')
     const snapshot = step('snapshot')
     const activate = async (version, key) => {
-      if (key === 'upgradeMs') upgrade.enqueue()
+      if (key === 'upgradeMs' && !switching) upgrade.enqueue()
       const start = performance.now()
       step('activate',version)
       await ready()
@@ -131,7 +145,7 @@ async function trial(method, old, target, install) {
       const check = await request('/api/v1/user/checkLogin',{headers:{Authorization:session},redirect:'error'})
       assert.equal(check.status,200)
       assert.equal((await check.json()).data.is_login,true)
-      if (key !== 'upgradeMs') upgrade.enqueue()
+      if (key !== 'upgradeMs' || switching) upgrade.enqueue()
       upgrade.reconcile(key)
     }
     const admin = '/test-admin'
@@ -152,6 +166,36 @@ async function trial(method, old, target, install) {
     }
     await entry(admin,false)
     await entry('/',false)
+    const preference = async body => {
+      const result = await request('/api/v1/user/preferences', {
+        method:body ? 'POST' : 'GET', redirect:'error',
+        headers:{Authorization:session, Accept:'application/json','Content-Type':'application/json'},
+        body:body ? JSON.stringify(body) : undefined,
+      })
+      assert.equal(result.status,200)
+      return (await result.json()).data
+    }
+    let saved
+    async function savePreference() {
+      const {version} = await preference()
+      saved = await preference({version, language:'fa-IR',display:{timeZone:'Asia/Tehran'}})
+      assert.equal(saved.language,'fa-IR')
+      assert.equal(saved.display.timeZone,'Asia/Tehran')
+      assert.deepEqual(await preference(), saved)
+    }
+    const fingerprint = data => createHash('sha256').update(JSON.stringify(data)).digest('hex')
+    const confirmPreference = async label => {
+      const current = await preference()
+      assert.deepEqual(current,saved)
+      timing.preferences[label] = fingerprint(current)
+    }
+    if (p12) {
+      // Save on the starting installation. All later comparisons are reads.
+      await savePreference()
+      timing.preferences = {original:fingerprint(saved)}
+      timing.orders = {}
+      if (switching) upgrade.backup('start')
+    }
     if (!fresh) {
       step('reject')
       await health()
@@ -165,25 +209,50 @@ async function trial(method, old, target, install) {
       assert.equal(await (await request(oldJs)).text(),oldBytes)
     }
     if (p11) step('preferences')
-    await mode('new','legacy')
-    await mode('new','new')
-    const preference = async body => {
-      const result = await request('/api/v1/user/preferences', {
-        method:body ? 'POST' : 'GET', redirect:'error',
-        headers:{Authorization:session, Accept:'application/json','Content-Type':'application/json'},
-        body:body ? JSON.stringify(body) : undefined,
-      })
-      assert.equal(result.status,200)
-      return (await result.json()).data
+    if (switching) {
+      browser = await chromium.launch({channel:'chrome'})
+      const tabs = []
+      for (const [path,index] of [[admin,0],['/',2]]) {
+        const page = await browser.newPage({baseURL:origin,serviceWorkers:'block'})
+        tabs.push(page)
+        await page.route('**/*',r=>new URL(r.request().url()).origin===origin ? r.continue() : r.abort())
+        const result = await page.request.post('/api/v1/passport/auth/login',{maxRedirects:0,form:{
+          email:'sample'+index+'@example.test',password:index ? env.E2E_PASSWORD : upgrade.password()}})
+        assert.equal(result.status(),200)
+        await page.goto('/api/v1/health')
+        await page.evaluate(token=>localStorage.setItem('authorization',token),(await result.json()).data.auth_data)
+      }
+      timing.switches = []
+      for (const [a,u] of [['legacy','legacy'],['new','legacy'],['legacy','legacy'],['legacy','new'],['new','new']]) {
+        await mode(a,u)
+        await health()
+        for (const [index,page] of tabs.entries()) {
+          const path = index ? '/#/plan' : admin+'#/plan'
+          const rebuilt = (index ? u : a) === 'new'
+          if (timing.switches.length) await page.reload()
+          else await page.goto(path)
+          const marker = rebuilt ? page.getByTestId(index ? 'user-plans' : 'plan-add')
+            : page.locator(index ? '.block-header.plan' : '.ant-table-tbody td')
+          await expect(marker.first()).toBeVisible()
+          await expect(page).toHaveURL(origin+path)
+          const files = await page.evaluate(()=>performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname))
+          assert.equal(files.some(f=>f.endsWith('/umi.js')),!rebuilt)
+          assert.equal(files.some(f=>f.startsWith('/build/v2board/'+(index?'user':'admin')+'/main-')),rebuilt)
+        }
+        assert.equal(step('snapshot'),snapshot)
+        const label = 'stage-'+timing.switches.length
+        await confirmPreference(label)
+        upgrade.enqueue()
+        upgrade.reconcile(label)
+        timing.switches.push({admin:a,user:u,healthy:true,revision:candidate})
+      }
+      await browser.close()
+    } else {
+      await mode('new','legacy')
+      await mode('new','new')
     }
-    let saved
-    if (p11) {
-      const {version} = await preference()
-      saved = await preference({version, language:'fa-IR',display:{timeZone:'Asia/Tehran'}})
-      assert.equal(saved.language,'fa-IR')
-      assert.equal(saved.display.timeZone,'Asia/Tehran')
-      assert.deepEqual(await preference(), saved)
-    }
+    if (p11) await savePreference()
+    if (p12) await confirmPreference('upgrade')
     await entry(admin+'?ui=legacy',false)
     await entry('/?ui=legacy',false)
     await mode('legacy','new')
@@ -354,7 +423,44 @@ async function trial(method, old, target, install) {
     await mode('new','new')
     const retained = await open(4)
     await screen(retained,order,'order-status')
+    let orderDigest
+    const confirmOrder = async label => {
+      // Do not reload or reauthenticate this tab. The retained UI and its original
+      // token must still be able to read the same order from the newly active pool.
+      assert.equal(retained.url(),origin+order)
+      await expect(retained.getByTestId('order-status')).toHaveAttribute('data-status','2')
+      const trade = order.split('/').at(-1)
+      const details = await retained.evaluate(async id => {
+        const response = await fetch('/api/v1/user/order/detail?trade_no='+encodeURIComponent(id), {
+          headers:{Authorization:localStorage.authorization}, redirect:'error',cache:'no-store',
+        })
+        if (!response.ok) throw Error('Retained tab order read failed')
+        const {trade_no,status,total_amount,plan_id,period} = (await response.json()).data
+        return {trade_no,status,total_amount,plan_id,period}
+      },trade)
+      assert.equal(details.trade_no,trade)
+      assert.equal(details.status,2)
+      assert.equal(details.plan_id,1)
+      assert.equal(details.total_amount,500)
+      assert.equal(details.period,'month_price')
+      const digest = fingerprint(details)
+      orderDigest ??= digest
+      assert.equal(digest,orderDigest,'Order changed during release transition')
+      timing.orders[label] = digest
+    }
+    if (p12) {
+      await confirmOrder('created')
+      if (switching) upgrade.backup('before-rollback')
+      step('reject-rollback')
+      await health()
+      await confirmPreference('refused')
+      await confirmOrder('refused')
+    }
     await activate(previous,'rollbackMs')
+    if (p12) {
+      await confirmPreference('rollback')
+      await confirmOrder('rollback')
+    }
     assert.equal(await retained.getByTestId('order-status').getAttribute('data-status'),'2')
     const stillLoggedIn = await retained.evaluate(async () => {
       const response = await fetch('/api/v1/user/checkLogin', {headers:{Authorization:localStorage.authorization}})
@@ -381,6 +487,11 @@ async function trial(method, old, target, install) {
     await expect(returning.getByTestId('order-status')).toHaveAttribute('data-status','2')
     await activate(candidate,'restoreMs')
     await mode('new','new')
+    if (p12) {
+      await confirmPreference('return')
+      await confirmOrder('return')
+      timing.preferenceRestored = true
+    }
     if (p11) {
       assert.deepEqual(await preference(), saved)
       timing.preferenceRestored = true
@@ -390,6 +501,7 @@ async function trial(method, old, target, install) {
     await screen(staff,admin+'#/plan','plan-add')
     assert.equal(step('snapshot'),snapshot)
     assert.deepEqual(problems,[])
+    timing.elapsedMs = Math.round(performance.now()-started)
     writeFileSync(join(evidence,method+'.json'),JSON.stringify(timing,null,2))
     console.log(timing)
   } catch (error) {
@@ -413,11 +525,17 @@ async function trial(method, old, target, install) {
 }
 try {
   mkdirSync(output)
-  const target = stageInput(release(JSON.parse(readFileSync(record,'utf8'))),after,input,cwd)
-  assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd,encoding:'utf8'}).trim(),target.revision)
+  const next = JSON.parse(readFileSync(record,'utf8'))
+  const pair = p12 ? p12Targets(JSON.parse(readFileSync(fallbackRecord,'utf8')),next) : null
+  assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd,encoding:'utf8'}).trim(),next.revision)
+  if (pair) {
+    assert.notEqual(resolve(before),resolve(after),'Keep P11 and P12 builds separate')
+    execFileSync('git',['merge-base','--is-ancestor',pair.fallback.revision,pair.target.revision],{cwd})
+  }
+  const target = stageInput(pair?.target ?? release(next),after,input,cwd)
   const cases = source !== 'all' ? [source] : [...(rollout === 'matrix' ? ['fresh'] : []),...Object.keys(profiles)]
   for (const install of cases) {
-    let fallback = profiles[install === 'fresh' ? 'p8-root' : install]
+    let fallback = pair?.fallback ?? profiles[install === 'fresh' ? 'p8-root' : install]
     if (p11) {
       fallback = release(JSON.parse(readFileSync(fallbackRecord,'utf8')))
       assert.notEqual(fallback.revision, target.revision)
@@ -426,7 +544,7 @@ try {
       assert.equal(diff.trim(), 'config/app.php', 'Expected the isolated P10 calendar backport')
     }
     const old = stageInput(fallback,before,input,cwd)
-    const methods = rollout !== 'matrix' ? ['package'] : format === 'both' ? ['package','git'] : [format]
+    const methods = !panels && !switching && rollout !== 'matrix' ? ['package'] : format === 'both' ? ['package','git'] : [format]
     for (const method of methods) await trial(method,old,target,install)
   }
 } finally {

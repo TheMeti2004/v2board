@@ -10,6 +10,7 @@ id=$1
 profile=$(cat "/input/$id.profile")
 case "$id" in
     "$PREVIOUS") test "$COMPOSER_CACHE_DIR" = /previous-cache; method=package
+        if [ "$TRIAL_P12" = 1 ]; then method=$METHOD; fi
         if [ "$profile" = p8-php85 ]; then method=git; fi ;;
     "$CANDIDATE") test "$COMPOSER_CACHE_DIR" = /candidate-cache; method=$METHOD ;;
     *) exit 1 ;;

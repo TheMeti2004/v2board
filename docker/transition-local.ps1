@@ -23,7 +23,7 @@ $p8 = @{
 }
 # P9 dependency updates must not change the archived P8 PHP 8.5 fingerprints.
 $p9Manifest = '4062bdaa76d0e863d3a884ae6a9e149bcb7019698745a7c876d5cf70eb100929'
-$p9Lock = '1596083b0eb7d6b78d5f489d0f4e31eda10dd08266ea57ac756ffe745019477e'
+$p9Lock = '1387df33deb72bf556fe76af6a3b5a0cd8a8a14defa52fe0213ad808df533c85'
 $p9Dockerfile = '5340bfbe19d6cdf8e72b809d9100b207ebeffe3158b6d85cf2fc440fd13a8ca0'
 $php85 = @{
     'composer.json' = '8e8e1488fe48d778e9670f14a303b7302cc32196818df0be3dae0d2a0ec715bf'

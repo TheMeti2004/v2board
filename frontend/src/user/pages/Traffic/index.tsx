@@ -35,6 +35,7 @@ function readTraffic(value: unknown) {
 export function Traffic() {
   const { data, failed, reload } = useSection('user/stat/getTrafficLog', readTraffic)
   const loading = !data && !failed
+  const trigger = useRef<HTMLButtonElement>(null)
   const tooltip = useRef<HTMLDivElement>(null)
   const formula = t('公式：(实际上行 + 实际下行) x 扣费倍率 = 扣除流量')
 
@@ -45,6 +46,10 @@ export function Traffic() {
       return
     }
     if (!tip.matches(':popover-open')) tip.showPopover()
+    positionFormula(button, tip)
+  }
+
+  function positionFormula(button: HTMLButtonElement, tip: HTMLDivElement) {
     const rect = button.getBoundingClientRect()
     const left = rtl ? rect.left : rect.right - tip.offsetWidth
     tip.style.left = Math.max(0, Math.min(left, document.documentElement.clientWidth - tip.offsetWidth)) + 'px'
@@ -54,11 +59,22 @@ export function Traffic() {
   function hideFormula() { tooltip.current?.hidePopover?.() }
 
   useEffect(() => {
-    window.addEventListener('scroll', hideFormula, true)
-    window.addEventListener('resize', hideFormula)
+    function updateFormula() {
+      const tip = tooltip.current
+      const button = trigger.current
+      // Focus can itself scroll the table. Never reopen a dismissed popover.
+      if (!tip?.showPopover || !tip.matches(':popover-open')) return
+      if (!button || document.activeElement !== button) return hideFormula()
+      const rect = button.getBoundingClientRect()
+      if (rect.bottom <= 0 || rect.top >= window.innerHeight ||
+          rect.right <= 0 || rect.left >= window.innerWidth) return hideFormula()
+      positionFormula(button, tip)
+    }
+    window.addEventListener('scroll', updateFormula, true)
+    window.addEventListener('resize', updateFormula)
     return () => {
-      window.removeEventListener('scroll', hideFormula, true)
-      window.removeEventListener('resize', hideFormula)
+      window.removeEventListener('scroll', updateFormula, true)
+      window.removeEventListener('resize', updateFormula)
     }
   }, [])
 
@@ -84,8 +100,10 @@ export function Traffic() {
                     <th scope="col">{t('实际上行')}</th>
                     <th scope="col">{t('实际下行')}</th>
                     <th scope="col" className="text-center">{t('扣费倍率')}</th>
-                    <th scope="col" onMouseLeave={hideFormula}>
-                      <button type="button" disabled={loading} aria-describedby="traffic-formula"
+                    <th scope="col" onMouseLeave={() => {
+                      if (document.activeElement !== trigger.current) hideFormula()
+                    }}>
+                      <button ref={trigger} type="button" disabled={loading} aria-describedby="traffic-formula"
                         onFocus={event => showFormula(event.currentTarget)} onBlur={hideFormula}
                         onMouseEnter={event => showFormula(event.currentTarget)}
                         onClick={event => showFormula(event.currentTarget)}>

@@ -110,7 +110,7 @@ export function UserLayout({path, children}: {path:string; children:ReactNode}) 
               <i className="fa fa-fw fa-angle-down ml-1" />
             </button>
             {expanded && <div className="dropdown-menu dropdown-menu-right show p-2">
-              <a className="dropdown-item" href="#/profile" onClick={() => setExpanded(false)}>
+              <a className="dropdown-item" href="#/profile" tabIndex={0} onClick={() => setExpanded(false)}>
                 <i className="far fa-fw fa-user mr-1" /> {t('个人中心')}</a>
               <button type="button" className="dropdown-item" data-testid="user-logout" onClick={() => {
                 if (window.dispatchEvent(new Event('user:leave',{cancelable:true}))) signOut()

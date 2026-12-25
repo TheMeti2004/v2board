@@ -27,7 +27,7 @@ export function TicketThread({ ticketId }: { ticketId: number }) {
 
   return <main className="user-ticket-thread d-flex flex-column bg-white" data-testid="user-ticket-thread">
     <header className="block-content-full bg-gray-lighter p-3 d-flex align-items-center">
-      <a className="thread-subject text-black text-truncate" href="#/ticket"
+      <a className="thread-subject text-black text-truncate" href="#/ticket" tabIndex={0}
         data-testid="thread-back" title={t('返回工单列表')}>
         <i className="fa fa-arrow-left ticket-arrow" aria-hidden="true" />
         <span className="sr-only">{t('返回工单列表')} · </span><bdi className="text-truncate">{ticket.subject}</bdi>

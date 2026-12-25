@@ -35,6 +35,8 @@ function monitor(page: Page) {
 }
 
 async function change(page: Page, panel: Panel, ui: UI, code: Locale) {
+  // Changing languages navigates. Let the previous page finish loading its icon fonts first.
+  await page.evaluate(() => document.fonts.ready)
   if (panel === 'user' && ui === 'legacy') {
     await page.locator('.v2board-login-i18n-btn').click()
     const menu = page.locator('.ant-dropdown-menu-item')
@@ -66,6 +68,7 @@ for (const panel of ['admin', 'user'] as const) {
         await change(page, panel, ui, code)
         await finish(address)
       }
+      await page.evaluate(() => document.fonts.ready)
       await page.reload()
       await expect(page.locator('html')).toHaveAttribute('lang', 'ru-RU')
       await expect(page.locator(submit).first()).toHaveText('Войти')

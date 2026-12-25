@@ -27,14 +27,14 @@ export function assess(row, baseline, index) {
   }
 }
 
-export async function canaryTrial({upgrade,compose,env,origin,evidence,drill}) {
+export async function canaryTrial({upgrade,compose,env,origin,evidence,installed,drill}) {
   assert.equal(origin,env.TRIAL_P11 === '1' ? 'http://127.0.0.1:18082' : 'http://127.0.0.1:18080')
   const rows = []
   const sessions = new Map()
   const file = join(evidence,'canary.json')
   let injected, restored
   const report = result => writeFileSync(file,JSON.stringify({
-    previous:env.PREVIOUS,candidate:env.CANDIDATE,result,rows,restored,
+    previous:env.PREVIOUS,candidate:env.CANDIDATE,installed,result,rows,restored,
   },null,2))
   const request = (cohort,path,opts={}) => fetch(origin+path,{
     ...opts,redirect:'error',signal:AbortSignal.timeout(10000),
@@ -101,12 +101,21 @@ export async function canaryTrial({upgrade,compose,env,origin,evidence,drill}) {
       if (admin) assert.equal((await plans.json()).data.length,3)
       else await plans.text()
       const previous = await checked('/api/v1/user/checkLogin',{headers:{Authorization:sessions.get(c)}})
-      assert.equal(!!(await previous.json()).data.is_admin,admin)
+      const identity = (await previous.json()).data
+      assert.equal(identity.is_login,true)
+      assert.equal(!!identity.is_admin,admin)
       const html = await (await checked(admin ? '/test-admin' : '/')).text()
       assert.match(html,/umi\.js/)
       assert.doesNotMatch(html,/build\/v2board\//)
     }
     row.loginP95Ms = durations.sort((a,b)=>a-b)[18]
+    for (const cohort of percent > 0 && percent < 100 ? [1,20] : [1]) {
+      const response = await request(cohort,'/api/v1/health')
+      assert.equal(response.status,200)
+      assert.equal(response.headers.get('x-trial-pool'),pool(cohort,percent))
+      assert.deepEqual((await response.json()).data.checks,{mysql:true,redis:true})
+    }
+    row.healthy = true
     upgrade.enqueue(true)
     row.ledger = upgrade.reconcile('traffic-'+percent,true)
     return row
@@ -147,6 +156,7 @@ export async function canaryTrial({upgrade,compose,env,origin,evidence,drill}) {
       if(sessions.has(c)) {
         const restored = await request(c,'/api/v1/user/checkLogin',{headers:{Authorization:sessions.get(c)}})
         assert.equal(restored.status,200)
+        assert.equal(restored.headers.get('x-trial-pool'),'previous_php')
         assert.equal((await restored.json()).data.is_login,true)
       }
     }

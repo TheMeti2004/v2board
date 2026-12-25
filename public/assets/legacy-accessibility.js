@@ -86,6 +86,12 @@
             [header.querySelector('button:has(.fa-language)'), '界面语言'],
         ];
         for (const [node, key] of actions) node?.setAttribute('aria-label', t(key));
+        const heading = header.querySelector('.v2board-container-title');
+        if (heading) {
+            heading.setAttribute('role', 'heading');
+            heading.setAttribute('aria-level', '1');
+        }
+        header.querySelector('button:has(.fa-search)')?.setAttribute('aria-label', t('搜索'));
         if (!admin) languageMenu(header);
         toggle?.setAttribute('aria-expanded', String(opened));
         toggle?.setAttribute('aria-controls', 'sidebar');
@@ -115,6 +121,10 @@
         theme?.setAttribute('aria-pressed', String(!!theme.querySelector('.fa-moon')));
         const account = header.querySelector('button:has(.fa-user-circle)');
         if (account) {
+            // WebKit can skip anchors when tabbing through a disclosure.
+            for (const item of account.parentElement.querySelectorAll('a.dropdown-item:not([aria-disabled=true])')) {
+                item.tabIndex = 0;
+            }
             account.removeAttribute('aria-haspopup');
             account.setAttribute('aria-label', account.textContent.trim() || t('账户菜单'));
             account.setAttribute('aria-expanded', String(!!account.parentElement.querySelector('.dropdown-menu.show')));
@@ -132,6 +142,7 @@
             header.classList.add('thread-controls');
             link = document.createElement('a');
             link.href = '#/ticket';
+            link.tabIndex = 0;
             link.className = 'thread-back';
             link.title = t('返回工单列表');
             const arrow = document.createElement('i');
@@ -344,9 +355,64 @@
         }
     }
 
+    // Index of the human-readable record name in the original Ant table.
+    const nameColumns = new Map([
+        ['#/plan', 3], ['#/server/manage', 2], ['#/notice', 2],
+        ['#/knowledge', 3], ['#/config/payment', 2], ['#/coupon', 2],
+    ]);
+
+    function controlNames(main, path) {
+        if (!admin) {
+            const search = main.querySelector('.v2board-knowledge-search-bar');
+            if (search) {
+                search.setAttribute('role', 'search');
+                for (const node of search.querySelectorAll('input, button.ant-input-search-button')) {
+                    node.setAttribute('aria-label', t('搜索文档'));
+                }
+                search.querySelector('.anticon-search')?.setAttribute('aria-hidden', 'true');
+            }
+            return;
+        }
+        if (path === '#/server/manage' || path === '#/ticket') {
+            const input = main.querySelector('input.ant-input[placeholder]');
+            if (input?.placeholder) input.setAttribute('aria-label', input.placeholder);
+        }
+        if (path === '#/server/manage') {
+            main.querySelector('button:has(.anticon-plus)')?.setAttribute('aria-label', t('新建节点'));
+            // Mobile user agents receive an Ant list in place of the table.
+            for (const item of main.querySelectorAll('.v2board_node_mobile')) {
+                const name = item.querySelector('.ant-list-item-meta-title')?.textContent.trim();
+                if (name) item.querySelector('button[role=switch]')?.setAttribute('aria-label', t('显隐') + ' · ' + name);
+            }
+        }
+        if (path === '#/user') {
+            main.querySelector('button:has(.anticon-user-add)')?.setAttribute('aria-label', t('创建用户'));
+        }
+        if (path === '#/config/system') {
+            for (const field of main.querySelectorAll('.row > .col-lg-6.text-right')) {
+                const title = field.previousElementSibling?.firstElementChild?.textContent.trim();
+                const controls = field.querySelectorAll('input.form-control, textarea, [role=switch]');
+                if (title && controls.length === 1 && !controls[0].matches('[aria-label],[aria-labelledby]')) {
+                    controls[0].setAttribute('aria-label', title);
+                }
+            }
+        }
+        const nameColumn = nameColumns.get(path);
+        if (nameColumn === undefined) return;
+        for (const control of main.querySelectorAll('tbody td button[role=switch]')) {
+            const cell = control.closest('td');
+            const header = cell.closest('table').tHead?.rows[0]?.cells[cell.cellIndex];
+            const name = cell.parentElement.cells[nameColumn]?.textContent.trim();
+            const action = header?.textContent.trim();
+            if (action && name) control.setAttribute('aria-label', action + ' · ' + name);
+        }
+    }
+
     function update() {
         const container = find('#page-container');
         if (container) navigation(container);
+        const main = find('#main-container');
+        if (main) controlNames(main, location.hash.split('?')[0].replace(/\/$/, ''));
         if (admin && /^#\/config\/theme\/?(?:\?|$)/.test(location.hash)) themeSettings();
         if (/^#\/ticket\/?(?:\?|$)/.test(location.hash)) ticketActions();
         if (/^#\/ticket\/\d+/.test(location.hash)) thread();

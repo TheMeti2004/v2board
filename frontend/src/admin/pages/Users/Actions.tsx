@@ -40,7 +40,9 @@ export function useActions(close: (reload: boolean) => void): Actions {
                 setError(message('invalid'))
             } else {
                 setLocked(true)
-                setError(reason instanceof Changed ? changedText() : message('unknown'))
+                const stale = reason instanceof Changed || (reason instanceof HttpError &&
+                    reason.status === 409 && reason.code === 'admin_refresh_selection')
+                setError(stale ? changedText() : message('unknown'))
             }
         } finally {
             if (!controller.signal.aborted) setBusy(false)

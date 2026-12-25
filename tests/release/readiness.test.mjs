@@ -51,6 +51,17 @@ test('package evidence binds the revision, format, actual panel choices and roll
   assert.throws(() => rollbackResult({ ...back, rollbackMs:undefined }, 'git','abc'))
 })
 
+test('feature branches run via PR and only superseded PR runs are cancelled', () => {
+  for (const name of ['frontend', 'backend']) {
+    const workflow = read(`.github/workflows/${name}.yml`).replaceAll('\r\n', '\n')
+    assert.match(workflow, /^  pull_request:\n(?!    )/m)
+    assert.match(workflow, /^  push:\n    branches: \[develop, master\]\n(?!    )/m)
+    assert.match(workflow, /^  workflow_dispatch:$/m)
+    assert.ok(workflow.includes('  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}\n'))
+    assert.ok(workflow.includes("  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n"))
+  }
+})
+
 test('the manual matrix stays independent of the three ordinary checks', () => {
   const frontend = read('.github/workflows/frontend.yml')
   const backend = read('.github/workflows/backend.yml')

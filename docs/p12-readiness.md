@@ -37,6 +37,11 @@ the Linux engine. Run the release verifier in Linux. It checks canonical
 Linux paths and permissions. A Windows PHP process can report a path
 mismatch even for a file with the correct digest.
 
+Open a draft pull request for automatic checks on a working branch.
+Each new revision supersedes the earlier runs for that PR. Pushes to
+`develop` and `master` still verify the integrated revision. Manual runs
+and scheduled checks remain independent of PR updates.
+
 In GitHub Actions, where this workflow is available, choose **Frontend**,
 select the reviewed ref and enable **clean_matrix** for a manual run. The
 ordinary build and the two backend checks keep their names. The matrix runs
